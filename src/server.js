@@ -1,0 +1,294 @@
+'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
+const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
+const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
+const { createMailer } = require('./mailer');
+const { sanitize, createDataStore } = require('./data');
+
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
+
+function loadConfig(env = process.env) {
+  return {
+    port: Number(env.PORT) || 3000,
+    dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    trustProxy: env.TRUST_PROXY !== '0',
+    google: { id: env.GOOGLE_CLIENT_ID || '', secret: env.GOOGLE_CLIENT_SECRET || '', authUrl: env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token' },
+    env,
+  };
+}
+
+function createServer(cfg) {
+  const users = createUsers(cfg.dataDir);
+  const store = createDataStore(cfg.dataDir);
+  const secret = loadSecret(cfg.dataDir, cfg.env);
+  const sessions = createSessions(secret);
+  const mailer = createMailer(cfg.env);
+  const googleOn = Boolean(cfg.google.id && cfg.google.secret);
+  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }) };
+  const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
+  let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
+  hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
+
+  const isHttps = (req) => (cfg.publicUrl ? cfg.publicUrl.startsWith('https') : (cfg.trustProxy && req.headers['x-forwarded-proto'] === 'https') || Boolean(req.socket.encrypted));
+  const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'ip';
+  const baseUrl = (req) => cfg.publicUrl || `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`;
+
+  function setSession(req, res, user) { appendCookie(res, serializeCookie('nb_session', sessions.sign(user.id, user.sessionVersion), { secure: isHttps(req), maxAge: sessions.days * 86400 })); }
+  function clearSession(req, res) { appendCookie(res, serializeCookie('nb_session', '', { secure: isHttps(req), maxAge: 0 })); }
+  function currentUser(req, res) {
+    const p = sessions.verify(parseCookies(req.headers.cookie).nb_session);
+    const u = p && users.get(p.u);
+    if (!u || (u.sessionVersion || 0) !== (p.sv || 0)) return null;
+    if (res && sessions.needsRefresh(p)) setSession(req, res, u);
+    return u;
+  }
+
+  function headers(req, res) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
+  // Pedidos que alteram dados só valem vindos do próprio site.
+  function sameOrigin(req) {
+    const site = req.headers['sec-fetch-site'];
+    if (site && site !== 'same-origin' && site !== 'none') return false;
+    const origin = req.headers.origin;
+    if (origin) { try { return new URL(origin).host === req.headers.host; } catch { return false; } }
+    return true;
+  }
+
+  async function serveStatic(req, res, pathname) {
+    let rel = PAGES[pathname] || decodeURIComponent(pathname).replace(/^\/+/, '');
+    const file = path.resolve(PUBLIC_DIR, rel);
+    if (!file.startsWith(PUBLIC_DIR + path.sep) || path.basename(file).startsWith('.')) return false;
+    let st; try { st = fs.statSync(file); } catch { return false; }
+    if (!st.isFile()) return false;
+    const ext = path.extname(file).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', 'Content-Length': st.size });
+    if (req.method === 'HEAD') return res.end(), true;
+    fs.createReadStream(file).pipe(res);
+    return true;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const started = Date.now();
+    try {
+      headers(req, res);
+      const url = new URL(req.url, 'http://x');
+      const pathname = url.pathname;
+      const m = req.method;
+
+      if (pathname === '/health') return sendJson(res, 200, { status: 'ok' });
+
+      if (pathname.startsWith('/api/') || pathname.startsWith('/auth/')) {
+        if (m !== 'GET' && m !== 'HEAD' && !sameOrigin(req)) return sendJson(res, 403, { error: 'Origem não permitida.' });
+        return await api(req, res, pathname, url, m);
+      }
+
+      if (m !== 'GET' && m !== 'HEAD') { res.writeHead(405); return res.end(); }
+      const user = (pathname === '/app' || pathname === '/entrar') ? currentUser(req, res) : null;
+      if (pathname === '/app' && !user) { res.writeHead(302, { Location: '/entrar' }); return res.end(); }
+      if (pathname === '/entrar' && user) { res.writeHead(302, { Location: '/app' }); return res.end(); }
+      if (await serveStatic(req, res, pathname)) return;
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(fs.readFileSync(path.join(PUBLIC_DIR, '404.html')));
+    } catch (err) {
+      log({ level: 'error', event: 'unhandled', message: String(err && err.message), stack: cfg.env.NAIRBO_DEBUG ? String(err && err.stack) : undefined });
+      if (!res.headersSent) sendJson(res, 500, { error: 'Algo deu errado. Tente de novo.' }); else res.end();
+    } finally { if (cfg.env.NODE_ENV !== 'test' && req.url !== '/health') log({ event: 'request', method: req.method, path: req.url.split('?')[0], status: res.statusCode, ms: Date.now() - started }); }
+  });
+
+  async function api(req, res, pathname, url, m) {
+    // ---------- públicas ----------
+    if (pathname === '/api/config' && m === 'GET') return sendJson(res, 200, { google: googleOn, mail: mailer.enabled });
+
+    if (pathname === '/api/auth/register' && m === 'POST') {
+      const b = await readJson(req, res); if (!b) return;
+      if (!L.register.take(clientIp(req)).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde um pouco.' });
+      const name = cleanName(b.name);
+      if (!validName(name)) return sendJson(res, 400, { error: 'Use de 2 a 40 caracteres no nome (letras, números, espaço, ponto, hífen).' });
+      const pw = passwordProblem(b.password); if (pw) return sendJson(res, 400, { error: pw });
+      if (users.loginTaken(name)) return sendJson(res, 409, { error: 'Esse nome já está em uso. Escolha outro.' });
+      const user = users.create({ name, login: loginKey(name), password: await hashPassword(b.password) });
+      setSession(req, res, user);
+      return sendJson(res, 201, { user: publicUser(user) });
+    }
+
+    if (pathname === '/api/auth/login' && m === 'POST') {
+      const b = await readJson(req, res); if (!b) return;
+      const key = loginKey(b.name);
+      const ip = clientIp(req);
+      const a = L.login.take(`${ip}|${key}`), c = L.loginIp.take(ip);
+      if (!a.ok || !c.ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' }, { 'Retry-After': String((a.retryAfter || c.retryAfter) | 0) });
+      const user = key && typeof b.password === 'string' ? users.byLogin(key) : null;
+      const okPw = await verifyPassword(typeof b.password === 'string' ? b.password : '', user ? user.password : dummyHash);
+      if (!user || !user.password || !okPw) return sendJson(res, 401, { error: 'Nome ou senha incorretos.' });
+      L.login.reset(`${ip}|${key}`);
+      setSession(req, res, user);
+      return sendJson(res, 200, { user: publicUser(user) });
+    }
+
+    if (pathname === '/api/auth/logout' && m === 'POST') { clearSession(req, res); return sendJson(res, 200, { ok: true }); }
+
+    // Google: fluxo de código no servidor
+    if (pathname === '/auth/google' && m === 'GET') {
+      if (!googleOn) { res.writeHead(302, { Location: '/entrar?erro=google_off' }); return res.end(); }
+      const nonce = newId(16);
+      appendCookie(res, serializeCookie('nb_oauth', nonce, { secure: isHttps(req), maxAge: 600 }));
+      const q = new URLSearchParams({ client_id: cfg.google.id, redirect_uri: `${baseUrl(req)}/auth/google/callback`, response_type: 'code', scope: 'openid email profile', state: sessions.signState(nonce), prompt: 'select_account' });
+      res.writeHead(302, { Location: `${cfg.google.authUrl}?${q}` }); return res.end();
+    }
+    if (pathname === '/auth/google/callback' && m === 'GET') {
+      const fail = (code) => { res.writeHead(302, { Location: `/entrar?erro=${code}` }); res.end(); };
+      const nonce = parseCookies(req.headers.cookie).nb_oauth;
+      appendCookie(res, serializeCookie('nb_oauth', '', { secure: isHttps(req), maxAge: 0 }));
+      if (url.searchParams.get('error')) return fail('google_negado');
+      if (!nonce || !sessions.checkState(url.searchParams.get('state'), nonce)) return fail('google_estado');
+      const code = url.searchParams.get('code'); if (!code) return fail('google_estado');
+      let g;
+      try {
+        const r = await fetch(cfg.google.tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: cfg.google.id, client_secret: cfg.google.secret, redirect_uri: `${baseUrl(req)}/auth/google/callback`, grant_type: 'authorization_code' }), signal: AbortSignal.timeout(15_000) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.id_token) throw new Error('recusado');
+        const c = JSON.parse(Buffer.from(j.id_token.split('.')[1], 'base64url').toString('utf8'));
+        if (c.aud !== cfg.google.id || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss) || c.exp * 1000 < Date.now() || c.email_verified !== true || !c.sub) throw new Error('inválido');
+        g = { sub: String(c.sub), email: cleanEmail(c.email), name: cleanName(c.name || String(c.email).split('@')[0]).slice(0, 40) };
+      } catch { return fail('google_falhou'); }
+      let user = users.byGoogle(g.sub);
+      if (!user) {
+        const sameEmail = g.email && users.byEmail(g.email);
+        if (sameEmail && sameEmail.emailVerified) { user = sameEmail; user.googleSub = g.sub; users.save(user); }
+        else user = users.create({ name: g.name || 'Usuário', googleSub: g.sub, email: g.email && !users.emailTaken(g.email) ? g.email : '', emailVerified: Boolean(g.email && !users.emailTaken(g.email)) });
+      }
+      setSession(req, res, user);
+      res.writeHead(302, { Location: '/app' }); return res.end();
+    }
+
+    // Recuperação de senha: só para contas com e-mail verificado e envio configurado
+    if (pathname === '/api/password/forgot' && m === 'POST') {
+      const b = await readJson(req, res); if (!b) return;
+      if (!L.forgot.take(clientIp(req)).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde um pouco.' });
+      if (!mailer.enabled) return sendJson(res, 503, { error: 'A recuperação por e-mail não está disponível neste momento.' });
+      const user = users.byLogin(b.name);
+      if (user && user.password && user.email && user.emailVerified) {
+        const code = newCode();
+        user.reset = { codeHash: hashCode(code, secret), exp: Date.now() + 10 * 60_000, tries: 0 }; users.save(user);
+        mailer.send({ to: user.email, subject: 'Seu código da Nairbo', text: `Seu código para criar uma nova senha é ${code}. Ele vale por 10 minutos. Se você não pediu, ignore este e-mail.` }).catch(() => {});
+      }
+      return sendJson(res, 200, { ok: true }); // resposta igual exista ou não a conta
+    }
+    if (pathname === '/api/password/reset' && m === 'POST') {
+      const b = await readJson(req, res); if (!b) return;
+      if (!L.forgot.take(`r|${clientIp(req)}`).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde um pouco.' });
+      const pw = passwordProblem(b.password); if (pw) return sendJson(res, 400, { error: pw });
+      const user = users.byLogin(b.name);
+      const bad = () => sendJson(res, 400, { error: 'Código inválido ou expirado.' });
+      if (!user || !user.reset || user.reset.exp < Date.now() || user.reset.tries >= 5) return bad();
+      user.reset.tries++;
+      if (hashCode(String(b.code || '').trim(), secret) !== user.reset.codeHash) { users.save(user); return bad(); }
+      user.password = await hashPassword(b.password); user.sessionVersion = (user.sessionVersion || 0) + 1; delete user.reset; users.save(user);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // ---------- com login ----------
+    const user = currentUser(req, res);
+    if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
+
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
+
+    if (pathname === '/api/data' && m === 'GET') return sendJson(res, 200, store.read(user.id));
+    if (pathname === '/api/data' && m === 'PUT') {
+      const b = await readJson(req, res, 4 * 1024 * 1024); if (!b) return;
+      const r = sanitize(b.data); if (!r.ok) return sendJson(res, 400, { error: `Dados inválidos (${r.error}).` });
+      const w = store.write(user.id, r.data, Number.isInteger(b.baseRev) ? b.baseRev : -1);
+      return sendJson(res, w.conflict ? 409 : 200, { data: w.data, rev: w.rev, conflict: w.conflict });
+    }
+
+    if (pathname === '/api/profile' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      const name = cleanName(b.name);
+      if (!validName(name)) return sendJson(res, 400, { error: 'Use de 2 a 40 caracteres no nome.' });
+      if (user.password && loginKey(name) !== user.login && users.loginTaken(name)) return sendJson(res, 409, { error: 'Esse nome já está em uso.' });
+      user.name = name; if (user.password) user.login = loginKey(name);
+      users.save(user); return sendJson(res, 200, { user: publicUser(user) });
+    }
+
+    if (pathname === '/api/email/start' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      if (!L.email.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde um pouco.' });
+      const email = cleanEmail(b.email);
+      if (!EMAIL_RE.test(email) || email.length > 120) return sendJson(res, 400, { error: 'Digite um e-mail válido.' });
+      if (users.emailTaken(email, user.id)) return sendJson(res, 409, { error: 'Esse e-mail já está em uso em outra conta.' });
+      if (!mailer.enabled) { user.email = email; user.emailVerified = false; delete user.pending; users.save(user); return sendJson(res, 200, { ok: true, sent: false }); }
+      const code = newCode();
+      user.pending = { email, codeHash: hashCode(code, secret), exp: Date.now() + 10 * 60_000, tries: 0 }; users.save(user);
+      const sent = await mailer.send({ to: email, subject: 'Confirme seu e-mail na Nairbo', text: `Seu código de confirmação é ${code}. Ele vale por 10 minutos.` }).catch(() => false);
+      if (!sent) return sendJson(res, 502, { error: 'Não consegui enviar o e-mail agora. Tente de novo em instantes.' });
+      return sendJson(res, 200, { ok: true, sent: true });
+    }
+    if (pathname === '/api/email/verify' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      const p = user.pending; const bad = () => sendJson(res, 400, { error: 'Código inválido ou expirado.' });
+      if (!p || p.exp < Date.now() || p.tries >= 5) return bad();
+      p.tries++;
+      if (hashCode(String(b.code || '').trim(), secret) !== p.codeHash) { users.save(user); return bad(); }
+      user.email = p.email; user.emailVerified = true; delete user.pending; users.save(user);
+      return sendJson(res, 200, { user: publicUser(user) });
+    }
+    if (pathname === '/api/email/remove' && m === 'POST') {
+      if (!user.password && user.googleSub) return sendJson(res, 400, { error: 'Sua conta usa o Google, o e-mail não pode ser removido.' });
+      user.email = ''; user.emailVerified = false; delete user.pending; users.save(user); return sendJson(res, 200, { user: publicUser(user) });
+    }
+
+    // Resumo do mês por e-mail: só para conta com e-mail confirmado e envio ativo
+    if (pathname === '/api/email/summary' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      if (!mailer.enabled) return sendJson(res, 503, { error: 'O envio de e-mails não está ativo neste site.' });
+      if (!user.email || !user.emailVerified) return sendJson(res, 400, { error: 'Confirme seu e-mail em Configurações para receber o resumo.' });
+      if (!L.email.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde um pouco.' });
+      const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b.month)) ? b.month : new Date().toISOString().slice(0, 7);
+      const { data } = store.read(user.id); let inc = 0, out = 0; const cats = {};
+      for (const t of data.transactions) { if (!t.date.startsWith(month)) continue; if (t.type === 'in') inc += t.cents; else if (t.type === 'out') { out += t.cents; cats[t.cat] = (cats[t.cat] || 0) + t.cents; } }
+      const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const top = Object.entries(cats).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([c, v]) => `- ${c}: ${brl(v)}`).join('\n') || '- sem despesas';
+      const text = `Resumo de ${month.split('-').reverse().join('/')} na Nairbo\n\nReceitas: ${brl(inc)}\nDespesas: ${brl(out)}\nResultado: ${brl(inc - out)}\n\nMaiores categorias de despesa:\n${top}`;
+      const sent = await mailer.send({ to: user.email, subject: `Seu resumo de ${month.split('-').reverse().join('/')}`, text }).catch(() => false);
+      return sent ? sendJson(res, 200, { ok: true }) : sendJson(res, 502, { error: 'Não consegui enviar o e-mail agora.' });
+    }
+
+    if (pathname === '/api/password/change' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      if (!user.password) return sendJson(res, 400, { error: 'Sua conta entra pelo Google e não tem senha.' });
+      if (!L.login.take(`pw|${user.id}`).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
+      if (!(await verifyPassword(String(b.current || ''), user.password))) return sendJson(res, 403, { error: 'A senha atual está incorreta.' });
+      const pw = passwordProblem(b.next); if (pw) return sendJson(res, 400, { error: pw });
+      user.password = await hashPassword(b.next); user.sessionVersion = (user.sessionVersion || 0) + 1; users.save(user);
+      setSession(req, res, user); return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/sessions/revoke' && m === 'POST') { user.sessionVersion = (user.sessionVersion || 0) + 1; users.save(user); setSession(req, res, user); return sendJson(res, 200, { ok: true }); }
+
+    if (pathname === '/api/account/delete' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      if (b.confirm !== 'EXCLUIR') return sendJson(res, 400, { error: 'Digite EXCLUIR para confirmar.' });
+      if (user.password && !(await verifyPassword(String(b.password || ''), user.password))) return sendJson(res, 403, { error: 'A senha está incorreta.' });
+      store.remove(user.id); users.remove(user.id); clearSession(req, res);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    return sendJson(res, 404, { error: 'Não encontrado.' });
+  }
+
+  server.users = users; server.mailer = mailer;
+  return server;
+}
+
+module.exports = { createServer, loadConfig };
