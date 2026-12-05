@@ -1,0 +1,52 @@
+name: Desempacotar projeto Nairbo
+
+on:
+  push:
+    paths:
+      - 'nairbo.zip'
+      - '.github/workflows/desempacotador.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Verificar ZIP
+        run: |
+          if [ ! -f nairbo.zip ]; then
+            echo 'Arquivo nairbo.zip não encontrado na raiz do repositório.'
+            exit 1
+          fi
+
+      - name: Descompactar na raiz
+        run: |
+          mkdir -p _nairbo_temp
+          unzip -q nairbo.zip -d _nairbo_temp
+
+          if [ -d _nairbo_temp/nairbo ]; then
+            rsync -a --exclude='.git/' _nairbo_temp/nairbo/ ./
+          else
+            rsync -a --exclude='.git/' _nairbo_temp/ ./
+          fi
+
+          rm -rf _nairbo_temp
+
+      - name: Salvar arquivos no GitHub
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Nenhuma alteração para salvar.'
+          else
+            git commit -m 'Descompactar e atualizar projeto Nairbo'
+            git push
+          fi
