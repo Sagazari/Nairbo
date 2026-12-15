@@ -1,11 +1,11 @@
 /* Nairbo: base visual. Laranja da marca, preto e branco, tema claro e escuro. */
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --orange: #ff7416; --orange-600: #e5620a; --orange-soft: rgba(255, 116, 22, .12);
+  --orange: #ff8a00; --orange-600: #e97800; --orange-soft: rgba(255, 138, 0, .12);
   --ink: #0e0e0c; --paper: #f6f4ef;
-  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-head: "Manrope", "DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-head: "Manrope", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --r-sm: 10px; --r: 14px; --r-lg: 20px;
   --ease: cubic-bezier(.22, .61, .36, 1);
   --header-h: 64px;
@@ -43,7 +43,7 @@ img { max-width: 100%; display: block; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 
 /* ---------- Logo ---------- */
-.logo { display: block; height: 28px; aspect-ratio: 1200 / 201; background: var(--logo-wordmark) left center / contain no-repeat; }
+.logo { display: block; height: 28px; aspect-ratio: 1172 / 261; background: var(--logo-wordmark) left center / contain no-repeat; }
 .logo-mark { display: block; width: 34px; aspect-ratio: 512 / 384; background: var(--logo-mark) center / contain no-repeat; }
 
 /* ---------- Botões ---------- */

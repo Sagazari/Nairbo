@@ -20,6 +20,7 @@ npm test                # testes automatizados
   - 16 ferramentas: calculadora, juros compostos, quanto guardar por mês, financiamento (Price e SAC), porcentagem e desconto, dividir a conta, álcool ou gasolina, conversor de unidades, conversor de moeda (cotação manual), datas e idade, gerador de senhas, validar CPF e CNPJ, recibo, reserva de emergência, valor da hora e contador de texto.
   - Busca rápida (Ctrl+K), tema claro e escuro, ocultar valores, funcionamento no celular.
   - Configurações: nome, e-mail, tema, senha, sair de todos os aparelhos, backup (exportar e importar JSON) e excluir conta.
+- **Compartilhamento**: prévia de link com título, descrição e banner 1200×630 para WhatsApp, Discord e outras plataformas (Open Graph/Twitter Cards). O endereço público é montado automaticamente a partir do domínio usado na requisição ou de `PUBLIC_URL`.
 - **Carregamento**: círculo giratório laranja, no estilo do Google, em todo o site.
 
 ## Configuração (variáveis de ambiente)
@@ -62,3 +63,15 @@ No Render, `render.yaml` já está pronto. Atenção: no plano gratuito o disco 
 - Sem cotação de moedas ao vivo (a cotação é digitada) e sem ligação com bancos.
 - Os textos de Termos, Privacidade e Cookies são modelos e precisam de revisão profissional antes do uso comercial.
 - Dois aparelhos editando o mesmo item ao mesmo tempo: vale a alteração mais recente.
+
+## Atualização Nairbo — planos e organização
+
+A interface agora inclui:
+- Central de planos Personal, Business e Enterprise, com separação de escopo e preços de referência Personal (R$ 19,90/mês), Business (R$ 59,90/mês) e Enterprise sob consulta.
+- Espaço de trabalho com telas para Equipe Team, Chats, Salas, Automações, Webhooks e Integrações.
+- Configurações ampliadas para organização, telefone internacional, país, moeda, fuso horário, notificações por e-mail, políticas de acesso e preferências de trabalho.
+- Manrope aplicada como tipografia geral, aproximando a interface da geometria do wordmark Nairbo.
+- Wordmark e símbolo substituídos pela marca enviada na conversa, com versões para tema claro e escuro.
+
+### Importante: estado funcional
+Esta atualização é uma primeira camada de interface e estrutura. Seleção de plano, equipe e salas são demonstrações locais; não contratam nem cobram. Chat em tempo real, convites por e-mail, permissões efetivas no servidor, automações executáveis, webhooks assinados, integrações OAuth, SSO/SCIM, auditoria e políticas empresariais ainda exigem endpoints, banco de dados, filas, controles de segurança e serviços externos. As configurações locais deixam isso explícito para não aparentar que controles ainda não conectados já protegem dados.

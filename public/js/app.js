@@ -5,6 +5,7 @@
     { group: null, items: [['', 'Início', 'home', 'home']] },
     { group: 'Finanças', items: [['lancamentos', 'Lançamentos', 'list', 'lancamentos'], ['carteiras', 'Carteiras', 'wallet', 'carteiras'], ['orcamentos', 'Orçamentos', 'pie', 'orcamentos'], ['metas', 'Metas', 'target', 'metas'], ['contas', 'Contas a pagar', 'calendar', 'contas'], ['relatorios', 'Relatórios', 'chart', 'relatorios']] },
     { group: 'Rotina', items: [['tarefas', 'Tarefas', 'tasks', 'tarefas'], ['notas', 'Notas', 'note', 'notas'], ['habitos', 'Hábitos', 'habit', 'habitos'], ['compras', 'Compras', 'cart', 'compras'], ['foco', 'Foco', 'timer', 'foco']] },
+    { group: 'Organização', items: [['workspace', 'Espaço de trabalho', 'users', 'workspace'], ['planos', 'Planos', 'layers', 'planos']] },
     { group: 'Mais', items: [['ferramentas', 'Ferramentas', 'tools', 'ferramentas'], ['config', 'Configurações', 'settings', 'config']] },
   ];
   const ALL = NAV.flatMap((g) => g.items); const TITLES = Object.fromEntries(ALL.map(([r, t]) => [r || 'home', t]));

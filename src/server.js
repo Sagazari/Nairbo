@@ -73,8 +73,17 @@ function createServer(cfg) {
     let st; try { st = fs.statSync(file); } catch { return false; }
     if (!st.isFile()) return false;
     const ext = path.extname(file).toLowerCase();
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', 'Content-Length': st.size });
+      return res.end(), true;
+    }
+    if (pathname === '/') {
+      const html = fs.readFileSync(file, 'utf8').replaceAll('{{PUBLIC_URL}}', baseUrl(req));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': Buffer.byteLength(html) });
+      res.end(html);
+      return true;
+    }
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', 'Content-Length': st.size });
-    if (req.method === 'HEAD') return res.end(), true;
     fs.createReadStream(file).pipe(res);
     return true;
   }
