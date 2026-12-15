@@ -1,12 +1,16 @@
-
-name: Atualizar projeto automaticamente
+name: Desempacotar projeto Nairbo
 
 on:
   push:
     paths:
-      - '**.zip'
+      - '*.zip'
       - '.github/workflows/desempacotador.yml'
   workflow_dispatch:
+    inputs:
+      zip_name:
+        description: 'Nome exato do ZIP na raiz do repositório (ex.: nairbo-corrigida-raiz.zip)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -14,73 +18,89 @@ permissions:
 jobs:
   unpack:
     runs-on: ubuntu-latest
-
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Identificar ZIPs atualizados
-        id: zips
+      - name: Escolher somente o ZIP desta atualização
+        id: choose
         shell: bash
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' > /tmp/zips.txt
-          else
-            BEFORE="${{ github.event.before }}"
+          set -euo pipefail
 
-            if [[ "$BEFORE" =~ ^0+$ ]]; then
-              find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' > /tmp/zips.txt
-            else
-              git diff --name-only "$BEFORE" "$GITHUB_SHA" -- '*.zip' |
-                while IFS= read -r file; do
-                  [ -f "$file" ] && [ "$(dirname "$file")" = "." ] && basename "$file"
-                done > /tmp/zips.txt
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -n "${{ inputs.zip_name }}" ]; then
+            zip_name="${{ inputs.zip_name }}"
+            if [ "$(dirname "$zip_name")" != "." ] || [[ "$zip_name" != *.zip ]]; then
+              echo "Informe apenas o nome de um ZIP localizado na raiz."
+              exit 1
             fi
-          fi
-
-          cat /tmp/zips.txt
-
-          if [ ! -s /tmp/zips.txt ]; then
-            echo "Nenhum ZIP novo encontrado."
+            [ -f "$zip_name" ] || { echo "ZIP não encontrado: $zip_name"; exit 1; }
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            before="${{ github.event.before }}"
+            if [[ "$before" =~ ^0+$ ]]; then
+              echo "Primeiro push: execute manualmente e informe zip_name."
+              exit 1
+            fi
+            mapfile -t changed < <(git diff --name-only "$before" "$GITHUB_SHA" -- '*.zip' | grep -E '^[^/]+\.zip$' || true)
+            if [ "${#changed[@]}" -ne 1 ]; then
+              echo "Esperava exatamente 1 ZIP alterado na raiz; encontrei ${#changed[@]}."
+              printf '%s\\n' "${changed[@]}"
+              exit 1
+            fi
+            zip_name="${changed[0]}"
+          else
+            echo "Informe zip_name ao executar manualmente."
             exit 1
           fi
 
-      - name: Extrair ZIPs na raiz do projeto
+          echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
+          echo "ZIP selecionado: $zip_name"
+
+      - name: Extrair diretamente na raiz
         shell: bash
+        env:
+          ZIP_NAME: ${{ steps.choose.outputs.zip_name }}
         run: |
-          while IFS= read -r zip; do
-            [ -z "$zip" ] && continue
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
 
-            echo "Extraindo: $zip"
+          unzip -q "$ZIP_NAME" -d "$temp"
 
-            temp=$(mktemp -d)
-            unzip -q "$zip" -d "$temp"
+          # O ZIP deve conter public/, src/, package.json etc. diretamente.
+          if [ -d "$temp/nairbo" ] && [ -f "$temp/nairbo/package.json" ] && [ ! -f "$temp/package.json" ]; then
+            echo "Detectada pasta externa nairbo/. Removendo apenas essa camada."
+            rsync -a "$temp/nairbo/" "$temp/"
+            rm -rf "$temp/nairbo"
+          fi
 
-            # Detecta uma única pasta principal.
-            mapfile -d '' entries < <(
-              find "$temp" -mindepth 1 -maxdepth 1 -print0
-            )
+          if [ ! -f "$temp/package.json" ]; then
+            echo "Estrutura inválida: package.json não está na raiz do ZIP."
+            find "$temp" -maxdepth 2 -type f | head -80
+            exit 1
+          fi
 
-            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
-              echo "Removendo pasta externa: $(basename "${entries[0]}")"
-              rsync -a --exclude='.git' "${entries[0]}/" ./
-            else
-              rsync -a --exclude='.git' "$temp/" ./
-            fi
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='*.zip' \
+            --exclude='.env' \
+            "$temp/" ./
 
-            rm -rf "$temp"
-          done < /tmp/zips.txt
+          echo "Estrutura extraída:"
+          ls -la
+          test -f package.json
+          test -d public
 
       - name: Salvar alterações no GitHub
         shell: bash
         run: |
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-
           git add -A
-
           if git diff --cached --quiet; then
             echo "Nenhuma alteração para salvar."
           else
