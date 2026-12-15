@@ -1,5 +1,5 @@
 
-name: Desempacotar qualquer ZIP
+name: Atualizar projeto automaticamente
 
 on:
   push:
@@ -18,39 +18,63 @@ jobs:
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Descompactar ZIPs diretamente na raiz
+      - name: Identificar ZIPs atualizados
+        id: zips
         shell: bash
         run: |
-          mapfile -d '' zips < <(
-            find . -maxdepth 1 -type f -iname '*.zip' -print0
-          )
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' > /tmp/zips.txt
+          else
+            BEFORE="${{ github.event.before }}"
 
-          if [ ${#zips[@]} -eq 0 ]; then
-            echo "Nenhum ZIP encontrado."
+            if [[ "$BEFORE" =~ ^0+$ ]]; then
+              find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' > /tmp/zips.txt
+            else
+              git diff --name-only "$BEFORE" "$GITHUB_SHA" -- '*.zip' |
+                while IFS= read -r file; do
+                  [ -f "$file" ] && [ "$(dirname "$file")" = "." ] && basename "$file"
+                done > /tmp/zips.txt
+            fi
+          fi
+
+          cat /tmp/zips.txt
+
+          if [ ! -s /tmp/zips.txt ]; then
+            echo "Nenhum ZIP novo encontrado."
             exit 1
           fi
 
-          for zip in "${zips[@]}"; do
+      - name: Extrair ZIPs na raiz do projeto
+        shell: bash
+        run: |
+          while IFS= read -r zip; do
+            [ -z "$zip" ] && continue
+
             echo "Extraindo: $zip"
 
             temp=$(mktemp -d)
             unzip -q "$zip" -d "$temp"
 
+            # Detecta uma única pasta principal.
             mapfile -d '' entries < <(
               find "$temp" -mindepth 1 -maxdepth 1 -print0
             )
 
             if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
-              rsync -a --exclude='.git/' "${entries[0]}/" ./
+              echo "Removendo pasta externa: $(basename "${entries[0]}")"
+              rsync -a --exclude='.git' "${entries[0]}/" ./
             else
-              rsync -a --exclude='.git/' "$temp/" ./
+              rsync -a --exclude='.git' "$temp/" ./
             fi
 
             rm -rf "$temp"
-          done
+          done < /tmp/zips.txt
 
-      - name: Salvar arquivos no GitHub
+      - name: Salvar alterações no GitHub
+        shell: bash
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -58,9 +82,8 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "Nenhuma alteração."
+            echo "Nenhuma alteração para salvar."
           else
-            git commit -m "Atualizar projeto automaticamente"
+            git commit -m "Atualizar projeto Nairbo"
             git push
           fi
-          
