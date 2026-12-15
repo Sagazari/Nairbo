@@ -1,32 +1,49 @@
 /* Estrutura do app: menu, rotas, busca rápida (Ctrl+K), estado de salvamento. */
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
+  const selectedPlan = (() => { try { return localStorage.getItem('nairbo.plan') || 'personal'; } catch { return 'personal'; } })();
+  const businessMenu = [
+    ['workspace/team','Equipe Team','users','workspace'], ['workspace/chats','Chats','message-circle','workspace'],
+    ['workspace/rooms','Salas','messages-square','workspace'], ['workspace/departments','Departamentos','network','workspace'],
+    ['workspace/projects','Projetos','briefcase-business','workspace'], ['workspace/calendar','Calendário da equipe','calendar-days','workspace'],
+    ['workspace/approvals','Aprovações','clipboard-check','workspace'], ['workspace/crm','CRM e clientes','contact-round','workspace'],
+    ['workspace/suppliers','Fornecedores e compras','truck','workspace'], ['workspace/inventory','Estoque e produtos','package','workspace'],
+    ['workspace/automations','Automações','workflow','workspace'], ['workspace/webhooks','Webhooks e eventos','webhook','workspace'],
+    ['workspace/integrations','Integrações','plug','workspace'], ['workspace/api','API e chaves','key-round','workspace']
+  ];
+  const enterpriseMenu = [
+    ['workspace/companies','Empresas e filiais','building-2','workspace'], ['workspace/permissions','Permissões avançadas','shield-check','workspace'],
+    ['workspace/audit','Auditoria e atividades','file-search','workspace'], ['workspace/security','Segurança e SSO','lock-keyhole','workspace'],
+    ['workspace/policies','Políticas e governança','scale','workspace'], ['workspace/automation-center','Central de automações','workflow','workspace'],
+    ['workspace/analytics','Análises executivas','chart-no-axes-combined','workspace'], ['workspace/backup','Backup e continuidade','database-backup','workspace']
+  ];
+  const orgItems = [['workspace','Visão geral','layout-dashboard','workspace'], ...(selectedPlan === 'business' || selectedPlan === 'enterprise' ? businessMenu : []), ...(selectedPlan === 'enterprise' ? enterpriseMenu : []), ['planos','Planos','layers','planos']];
   const NAV = [
     { group: null, items: [['', 'Início', 'home', 'home']] },
     { group: 'Finanças', items: [['lancamentos', 'Lançamentos', 'list', 'lancamentos'], ['carteiras', 'Carteiras', 'wallet', 'carteiras'], ['orcamentos', 'Orçamentos', 'pie', 'orcamentos'], ['metas', 'Metas', 'target', 'metas'], ['contas', 'Contas a pagar', 'calendar', 'contas'], ['relatorios', 'Relatórios', 'chart', 'relatorios']] },
     { group: 'Rotina', items: [['tarefas', 'Tarefas', 'tasks', 'tarefas'], ['notas', 'Notas', 'note', 'notas'], ['habitos', 'Hábitos', 'habit', 'habitos'], ['compras', 'Compras', 'cart', 'compras'], ['foco', 'Foco', 'timer', 'foco']] },
-    { group: 'Organização', items: [['workspace', 'Espaço de trabalho', 'users', 'workspace'], ['planos', 'Planos', 'layers', 'planos']] },
+    { group: selectedPlan === 'personal' ? 'Organização pessoal' : 'Empresa e equipe', items: orgItems },
     { group: 'Mais', items: [['ferramentas', 'Ferramentas', 'tools', 'ferramentas'], ['config', 'Configurações', 'settings', 'config']] },
   ];
-  const ALL = NAV.flatMap((g) => g.items); const TITLES = Object.fromEntries(ALL.map(([r, t]) => [r || 'home', t]));
+  const ALL = NAV.flatMap((g) => g.items); const TITLES = Object.fromEntries(ALL.map(([r, t]) => [String(r).split('/')[0] || 'home', t]));
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
 
   const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const [name, ...rest] = raw.split('/'); const key = name || 'home'; return { key: P[key] ? key : 'home', param: rest.join('/') || '' }; };
   const go = (r) => { location.hash = '#/' + r; };
   let seq = 0;
   async function render() {
-    const { key, param } = route(); const my = ++seq; const ctx = { go, param, rerender: render };
-    document.querySelectorAll('[data-route]').forEach((a) => { const on = a.dataset.route === key || (key === 'home' && a.dataset.route === 'home'); a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    document.getElementById('page-title').textContent = TITLES[key] || 'Nairbo'; document.title = (TITLES[key] || 'Nairbo') + ' | Nairbo';
+    const { key, param } = route(); const my = ++seq; const ctx = { go, param, rerender: render }; const routeId = key === 'workspace' && param ? key + '/' + param : key;
+    document.querySelectorAll('[data-route]').forEach((a) => { const on = a.dataset.route === routeId || (key === 'home' && a.dataset.route === 'home');  a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    const navTitle = ALL.find(([r]) => (r || 'home') === routeId)?.[1]; const pageTitle = navTitle || TITLES[key] || 'Nairbo'; document.getElementById('page-title').textContent = pageTitle; document.title = pageTitle + ' | Nairbo';
     const scroll = window.scrollY; let node;
     try { node = P[key](ctx); if (node && node.then) node = await node; } catch (e) { console.error(e); node = h('div', { class: 'page' }, h('div', { class: 'panel' }, h('h2', { text: 'Algo deu errado' }), h('p', { class: 'muted', text: 'Não consegui abrir esta tela. Tente de novo.' }))); }
     if (my !== seq) return; main.replaceChildren(node); node.classList.add('enter'); if (route().key === key && scroll && document.body.dataset.last === key) window.scrollTo(0, scroll); else window.scrollTo(0, 0); document.body.dataset.last = key; closeDrawer(); main.focus({ preventScroll: true });
   }
 
   function buildNav() {
-    nav.replaceChildren(...NAV.map((g) => h('div', { class: 'nav-group' }, g.group ? h('p', { class: 'nav-title', text: g.group }) : null, ...g.items.map(([r, t, ic, d]) => h('a', { class: 'nav-link rip-host', href: '#/' + r, 'data-route': d }, icon(ic), h('span', { text: t }))))));
+    nav.replaceChildren(...NAV.map((g) => h('div', { class: 'nav-group' }, g.group ? h('p', { class: 'nav-title', text: g.group }) : null, ...g.items.map(([r, t, ic, d]) => h('a', { class: 'nav-link rip-host', href: '#/' + r, 'data-route': (r || 'home'), title: t }, icon(ic), h('span', { text: t }))))));
     const tabs = [['', 'Início', 'home', 'home'], ['lancamentos', 'Finanças', 'wallet', 'lancamentos'], ['tarefas', 'Rotina', 'tasks', 'tarefas'], ['ferramentas', 'Ferramentas', 'tools', 'ferramentas']];
-    tabbar.replaceChildren(...tabs.map(([r, t, ic, d]) => h('a', { class: 'tab rip-host', href: '#/' + r, 'data-route': d }, icon(ic), h('span', { text: t }))), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Menu' })));
+    tabbar.replaceChildren(...tabs.map(([r, t, ic, d]) => h('a', { class: 'tab rip-host', href: '#/' + r, 'data-route': (r || 'home') }, icon(ic), h('span', { text: t }))), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Menu' })));
   }
   function openDrawer() { document.body.classList.add('drawer-open'); }
   function closeDrawer() { document.body.classList.remove('drawer-open'); }
