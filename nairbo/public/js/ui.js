@@ -1,0 +1,109 @@
+/* Peças de interface compartilhadas: criar elementos, ícones, onda no clique, carregamento, avisos e janelas. */
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  // Cria elementos. Todo texto entra por textContent, nunca como HTML.
+  function h(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'text') n.textContent = v;
+      else if (k === 'class') n.className = v;
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else if (k === 'value') n.value = v;
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    append(n, kids); return n;
+  }
+  function append(n, kids) { for (const k of kids.flat(Infinity)) if (k != null && k !== false) n.append(k.nodeType ? k : document.createTextNode(String(k))); return n; }
+  function svg(tag, attrs, ...kids) { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v)); append(n, kids); return n; }
+
+  // Ícones (traço único, estilo simples). Cada um é uma lista de caminhos.
+  const PATHS = {
+    home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', wallet: 'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0V6a2 2 0 012-2h11M17 14h.01', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+    pie: 'M12 3v9h9a9 9 0 11-9-9zM15 3.5A9 9 0 0120.5 9H15z', target: 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-5a4 4 0 100-8 4 4 0 000 8zm0-3a1 1 0 100-2 1 1 0 000 2z', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', check: 'M5 12l5 5L20 7', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h9', note: 'M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6',
+    habit: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z', cart: 'M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M17 20h.01', timer: 'M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16z', tools: 'M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-3 3-2.4-.6-.6-2.4z',
+    settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+    plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.8M6.5 6.5A16 16 0 002 12s4 7 10 7a9.6 9.6 0 004.1-.9M9.9 9.9a3 3 0 004.2 4.2',
+    moon: 'M21 13a9 9 0 11-10-10 7 7 0 0010 10z', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', menu: 'M4 6h16M4 12h16M4 18h16',
+    search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 21h16', upload: 'M12 21V9m0 0l-4 4m4-4l4 4M4 3h16',
+    up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 5v14M19 12l-7 7-7-7', swap: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7', lock: 'M6 11h12v10H6zM8 11V7a4 4 0 118 0v4', mail: 'M3 5h18v14H3zM3 7l9 6 9-6', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', logout: 'M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M16 8l4 4-4 4M20 12H9',
+    chevron: 'M9 6l6 6-6 6', left: 'M15 6l-6 6 6 6', alert: 'M12 9v4m0 4h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', info: 'M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z',
+    percent: 'M19 5L5 19M7 9a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', calc: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', key: 'M15 7a4 4 0 11-3.9 5H3v-2h2v-2h2V8h4.1A4 4 0 0115 7z', fuel: 'M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16M4 21h10M14 9h2a2 2 0 012 2v6a1.5 1.5 0 003 0V8l-3-3M7 8h4', ruler: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2', coin: 'M12 21a9 9 0 100-18 9 9 0 000 18zM14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5', receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', cloud: 'M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0117.5 18z', bell: 'M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', reset: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5', dots: 'M5 12h.01M12 12h.01M19 12h.01', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4', book: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13',
+  };
+  function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
+
+  // Carregando (círculo giratório laranja, no estilo do Google)
+  function loader(size, cls) { const s = svg('svg', { class: 'nb-loader ' + (size || '') + ' ' + (cls || ''), viewBox: '0 0 50 50', role: 'progressbar', 'aria-label': 'Carregando' }); s.append(svg('circle', { cx: 25, cy: 25, r: 20 })); return s; }
+  function skeleton(n = 3, height = 64) { return h('div', { class: 'skel-list', 'aria-busy': 'true', 'aria-label': 'Carregando' }, Array.from({ length: n }, () => { const d = h('div', { class: 'shimmer' }); d.style.height = height + 'px'; d.style.marginBottom = '10px'; return d; })); }
+  // Botão ocupado: mostra o círculo e bloqueia cliques até a promessa terminar.
+  async function busy(btn, fn) {
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    const old = [...btn.childNodes]; const w = btn.offsetWidth; btn.style.minWidth = w + 'px';
+    btn.setAttribute('aria-busy', 'true'); btn.replaceChildren(loader('sm', btn.classList.contains('btn-primary') ? 'on-accent' : ''));
+    try { return await fn(); } finally { btn.replaceChildren(...old); btn.removeAttribute('aria-busy'); btn.style.minWidth = ''; }
+  }
+
+  // Onda branca no clique, nascendo onde a pessoa toca.
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest && e.target.closest('.btn, .icon-btn, .rip-host');
+    if (!el || el.disabled || el.getAttribute('aria-busy') === 'true') return;
+    const r = el.getBoundingClientRect(); const size = Math.max(r.width, r.height) * 2.2;
+    const w = h('span', { class: 'rip', 'aria-hidden': 'true' });
+    w.style.width = w.style.height = size + 'px'; w.style.left = (e.clientX - r.left - size / 2) + 'px'; w.style.top = (e.clientY - r.top - size / 2) + 'px';
+    el.append(w); setTimeout(() => w.remove(), 800);
+  }, { passive: true });
+
+  // Avisos curtos
+  let toasts;
+  function toast(text, { error = false, action, ms = 4200 } = {}) {
+    if (!toasts) { toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(toasts); }
+    const t = h('div', { class: 'toast' + (error ? ' error' : '') }, h('span', { text }));
+    if (action) t.append(action.href ? h('a', { href: action.href, text: action.label }) : h('button', { type: 'button', text: action.label, onclick: () => { action.run(); t.remove(); } }));
+    toasts.append(t); setTimeout(() => t.remove(), ms);
+  }
+
+  // Janela. Devolve uma promessa com o valor entregue em close(valor) ou null se cancelar.
+  function modal({ title, body, actions, onOpen }) {
+    return new Promise((resolve) => {
+      const prev = document.activeElement;
+      const close = (v) => { back.remove(); document.removeEventListener('keydown', key); if (prev && prev.focus) prev.focus(); resolve(v === undefined ? null : v); };
+      const dlg = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', {}, h('h2', { text: title }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: () => close(null) }, icon('x'))),
+        h('div', { class: 'body' }, body));
+      const foot = h('footer', {}); for (const a of actions || []) foot.append(a(close)); if (foot.childNodes.length) dlg.append(foot);
+      const back = h('div', { class: 'modal-back', onmousedown: (e) => { if (e.target === back) close(null); } }, dlg);
+      const key = (e) => { if (e.key === 'Escape') close(null); if (e.key === 'Tab') { const f = [...dlg.querySelectorAll('button, input, select, textarea, a[href]')].filter((x) => !x.disabled && x.offsetParent !== null); if (!f.length) return; const first = f[0], last = f.at(-1); if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } } };
+      document.addEventListener('keydown', key); document.body.append(back);
+      const first = dlg.querySelector('input, select, textarea') || dlg.querySelector('button'); if (first) first.focus();
+      if (onOpen) onOpen(dlg, close);
+    });
+  }
+  const confirmBox = (title, text, okLabel = 'Confirmar', danger = false) => modal({ title, body: h('p', { text }), actions: [(c) => h('button', { class: 'btn btn-ghost', type: 'button', text: 'Cancelar', onclick: () => c(false) }), (c) => h('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), type: 'button', text: okLabel, onclick: () => c(true) })] }).then((v) => v === true);
+
+  // Campo de formulário padrão
+  function field(label, input, hint) { const id = 'f' + Math.random().toString(36).slice(2, 8); input.id = id; return h('div', { class: 'field' }, h('label', { for: id, text: label }), input, hint ? h('p', { class: 'hint', text: hint }) : null); }
+  function passwordField(label, { autocomplete = 'current-password', name } = {}) {
+    const input = h('input', { class: 'input', type: 'password', autocomplete, name, required: true, maxlength: 128 });
+    const t = h('button', { class: 'pw-toggle', type: 'button', 'aria-label': 'Mostrar senha', 'aria-pressed': 'false' }, icon('eye'));
+    t.addEventListener('click', () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; t.setAttribute('aria-pressed', String(show)); t.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha'); t.replaceChildren(icon(show ? 'eyeoff' : 'eye')); });
+    const wrap = h('div', { class: 'pw-wrap' }, input, t); const f = field(label, wrap); f.querySelector('label').setAttribute('for', input.id = 'p' + Math.random().toString(36).slice(2, 8)); wrap.removeAttribute('id'); return { el: f, input };
+  }
+  async function api(method, path, body) {
+    const res = await fetch(path, { method, credentials: 'same-origin', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 401 && json.code === 'auth_required') { location.href = '/entrar'; throw Object.assign(new Error('Sessão expirada'), { status: 401 }); }
+    if (!res.ok && res.status !== 409) throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
+    return { status: res.status, ...json };
+  }
+  function setTheme(t) { try { localStorage.setItem('nb.theme', t); } catch { /* sem armazenamento */ } document.documentElement.setAttribute('data-theme', t); }
+  const currentTheme = () => document.documentElement.getAttribute('data-theme');
+  function themeButton() {
+    const b = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Alternar tema claro e escuro', title: 'Alternar tema' });
+    const paint = () => b.replaceChildren(icon(currentTheme() === 'dark' ? 'sun' : 'moon'));
+    b.addEventListener('click', () => { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); paint(); b.dispatchEvent(new CustomEvent('nb:theme', { bubbles: true })); }); paint(); return b;
+  }
+  function hideSplash() { const s = document.querySelector('.splash'); if (s) { s.classList.add('done'); setTimeout(() => s.remove(), 400); } }
+
+  window.UI = { h, svg, icon, loader, skeleton, busy, toast, modal, confirmBox, field, passwordField, api, setTheme, currentTheme, themeButton, hideSplash, append };
+})();

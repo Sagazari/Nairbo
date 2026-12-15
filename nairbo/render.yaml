@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: nairbo
+    runtime: node
+    plan: free
+    buildCommand: "echo sem build"
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+    # Para as contas e os dados NÃO sumirem a cada reinício, use um plano pago com disco:
+    #   plan: starter
+    #   disk: { name: nairbo-data, mountPath: /var/data, sizeGB: 1 }
+    #   e defina DATA_DIR=/var/data
