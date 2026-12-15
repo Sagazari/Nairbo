@@ -1,10 +1,10 @@
 {
   "name": "nairbo",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Nairbo: finanças pessoais, produtividade e ferramentas do dia a dia em um só lugar.",
   "private": true,
   "license": "UNLICENSED",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node server.js",
     "test": "node --test --test-timeout=30000 test/*.test.js"

@@ -1,49 +1,70 @@
 /* Estrutura do app: menu, rotas, busca rápida (Ctrl+K), estado de salvamento. */
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
-  const selectedPlan = (() => { try { return localStorage.getItem('nairbo.plan') || 'personal'; } catch { return 'personal'; } })();
-  const businessMenu = [
-    ['workspace/team','Equipe Team','users','workspace'], ['workspace/chats','Chats','message-circle','workspace'],
-    ['workspace/rooms','Salas','messages-square','workspace'], ['workspace/channels','Categorias e canais','folder-tree','workspace'], ['workspace/departments','Departamentos','network','workspace'],
-    ['workspace/projects','Projetos','briefcase-business','workspace'], ['workspace/calendar','Calendário da equipe','calendar-days','workspace'],
-    ['workspace/approvals','Aprovações','clipboard-check','workspace'], ['workspace/crm','CRM e clientes','contact-round','workspace'],
-    ['workspace/suppliers','Fornecedores e compras','truck','workspace'], ['workspace/inventory','Estoque e produtos','package','workspace'],
-    ['workspace/automations','Automações','workflow','workspace'], ['workspace/webhooks','Webhooks e eventos','webhook','workspace'],
-    ['workspace/integrations','Integrações','plug','workspace'], ['workspace/api','API e chaves','key-round','workspace']
-  ];
-  const enterpriseMenu = [
-    ['workspace/companies','Empresas e filiais','building-2','workspace'], ['workspace/permissions','Permissões avançadas','shield-check','workspace'],
-    ['workspace/audit','Auditoria e atividades','file-search','workspace'], ['workspace/security','Segurança e SSO','lock-keyhole','workspace'],
-    ['workspace/policies','Políticas e governança','scale','workspace'], ['workspace/automation-center','Central de automações','workflow','workspace'],
-    ['workspace/analytics','Análises executivas','chart-no-axes-combined','workspace'], ['workspace/backup','Backup e continuidade','database-backup','workspace']
-  ];
-  const orgItems = [['workspace','Visão geral','layout-dashboard','workspace'], ...(selectedPlan === 'business' || selectedPlan === 'enterprise' ? businessMenu : []), ...(selectedPlan === 'enterprise' ? enterpriseMenu : []), ['planos','Planos','layers','planos']];
-  const NAV = [
-    { group: null, items: [['', 'Início', 'home', 'home']] },
-    { group: 'Finanças', items: [['lancamentos', 'Lançamentos', 'list', 'lancamentos'], ['carteiras', 'Carteiras', 'wallet', 'carteiras'], ['orcamentos', 'Orçamentos', 'pie', 'orcamentos'], ['metas', 'Metas', 'target', 'metas'], ['contas', 'Contas a pagar', 'calendar', 'contas'], ['relatorios', 'Relatórios', 'chart', 'relatorios']] },
-    { group: 'Rotina', items: [['tarefas', 'Tarefas', 'tasks', 'tarefas'], ['notas', 'Notas', 'note', 'notas'], ['habitos', 'Hábitos', 'habit', 'habitos'], ['compras', 'Compras', 'cart', 'compras'], ['foco', 'Foco', 'timer', 'foco']] },
-    { group: selectedPlan === 'personal' ? 'Organização pessoal' : 'Empresa e equipe', items: orgItems },
-    { group: 'Mais', items: [['ferramentas', 'Ferramentas', 'tools', 'ferramentas'], ['config', 'Configurações', 'settings', 'config']] },
-  ];
-  const ALL = NAV.flatMap((g) => g.items); const TITLES = Object.fromEntries(ALL.map(([r, t]) => [String(r).split('/')[0] || 'home', t]));
+  const mod = (k, t, ic) => ['m/' + k, t, ic];
+  const FIXED = [['ia', 'Nairbo IA', 'spark'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Todas as salas', 'layers'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
+  const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
+  const plan = () => S.data.prefs.plan || 'personal';
+  // Categorias do menu. `open` = começa aberta.
+  function groups() {
+    const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
+    return [
+      { id: 'ia', title: 'IA', open: true, items: F_('ia') },
+      { id: 'inicio', title: 'Início', open: true, items: F_('') },
+      { id: 'salas', title: 'Salas', open: true, rooms: true },
+      { id: 'fin', title: 'Finanças', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
+      { id: 'rot', title: 'Rotina', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
+      biz && { id: 'equipe', title: 'Equipe', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
+      biz && { id: 'com', title: 'Comercial', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
+      biz && { id: 'auto', title: 'Automação', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug')] },
+      ent && { id: 'adm', title: 'Administração', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
+      { id: 'mais', title: 'Mais', open: true, items: F_('ferramentas', 'planos', 'setup', 'config') },
+    ].filter(Boolean);
+  }
+  const allItems = () => [...groups().flatMap((g) => g.items || []), ...F_('salas')];
+  const openState = (() => { try { return JSON.parse(localStorage.getItem('nb.menu')) || {}; } catch { return {}; } })();
+  const saveOpen = () => { try { localStorage.setItem('nb.menu', JSON.stringify(openState)); } catch { /* sem armazenamento */ } };
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
 
   const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const [name, ...rest] = raw.split('/'); const key = name || 'home'; return { key: P[key] ? key : 'home', param: rest.join('/') || '' }; };
   const go = (r) => { location.hash = '#/' + r; };
   let seq = 0;
   async function render() {
-    const { key, param } = route(); const my = ++seq; const ctx = { go, param, rerender: render }; const routeId = key === 'workspace' && param ? key + '/' + param : key;
-    document.querySelectorAll('[data-route]').forEach((a) => { const on = a.dataset.route === routeId || (key === 'home' && a.dataset.route === 'home');  a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    const navTitle = ALL.find(([r]) => (r || 'home') === routeId)?.[1]; const pageTitle = navTitle || TITLES[key] || 'Nairbo'; document.getElementById('page-title').textContent = pageTitle; document.title = pageTitle + ' | Nairbo';
+    const { key, param } = route(); const my = ++seq; const ctx = { go, param, rerender: render }; const full = location.hash.replace(/^#\/?/, '') || 'home';
     const scroll = window.scrollY; let node;
     try { node = P[key](ctx); if (node && node.then) node = await node; } catch (e) { console.error(e); node = h('div', { class: 'page' }, h('div', { class: 'panel' }, h('h2', { text: 'Algo deu errado' }), h('p', { class: 'muted', text: 'Não consegui abrir esta tela. Tente de novo.' }))); }
-    if (my !== seq) return; main.replaceChildren(node); node.classList.add('enter'); if (route().key === key && scroll && document.body.dataset.last === key) window.scrollTo(0, scroll); else window.scrollTo(0, 0); document.body.dataset.last = key; closeDrawer(); main.focus({ preventScroll: true });
+    if (my !== seq) return;
+    const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
+    const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = title + ' | Nairbo';
+    const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
 
+  const activeRoute = () => location.hash.replace(/^#\/?/, '') || 'home';
+  function link([r, t, ic], cls) {
+    const id = r || 'home', cur = activeRoute(), on = cur === id || cur.startsWith(id + '/');
+    return h('a', { class: 'nav-link rip-host' + (cls ? ' ' + cls : '') + (on ? ' active' : ''), href: '#/' + r, 'aria-current': on ? 'page' : null, onclick: closeDrawer }, ic === 'spark' ? window.AI.spark('nav-spark') : icon(ic), h('span', { text: t }));
+  }
+  function folder(id, open, head, body) {
+    const d = h('details', { class: 'nav-group' }, head, body); d.open = openState[id] ?? Boolean(open);
+    head.addEventListener('click', () => setTimeout(() => { openState[id] = d.open; saveOpen(); }));
+    return d;
+  }
+  function roomLinks() {
+    const cur = activeRoute();
+    return [...S.data.rooms.map((r) => {
+      const chans = window.WS.channelsOf(r.id); const here = cur.startsWith('sala/' + r.id);
+      const dot = h('i', { class: 'dot' }); dot.style.background = S.COLORS[r.color] || S.COLORS.orange;
+      return folder('room-' + r.id, here, h('summary', { class: 'nav-link room-head' }, dot, h('span', { text: r.name })), h('div', { class: 'nav-sub' }, chans.map((c) => link([`sala/${r.id}/${c.id}`, c.name, window.WS.KINDS[c.kind][1]])), link(['sala/' + r.id, 'Abrir sala', 'chevron'], 'subtle')));
+    }), link(['salas', 'Todas as salas', 'layers']), h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); window.WS.newRoom(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))];
+  }
   function buildNav() {
-    nav.replaceChildren(...NAV.map((g) => h('div', { class: 'nav-group' }, g.group ? h('p', { class: 'nav-title', text: g.group }) : null, ...g.items.map(([r, t, ic, d]) => h('a', { class: 'nav-link rip-host', href: '#/' + r, 'data-route': (r || 'home'), title: t }, icon(ic), h('span', { text: t }))))));
-    const tabs = [['', 'Início', 'home', 'home'], ['lancamentos', 'Finanças', 'wallet', 'lancamentos'], ['tarefas', 'Rotina', 'tasks', 'tarefas'], ['ferramentas', 'Ferramentas', 'tools', 'ferramentas']];
-    tabbar.replaceChildren(...tabs.map(([r, t, ic, d]) => h('a', { class: 'tab rip-host', href: '#/' + r, 'data-route': (r || 'home') }, icon(ic), h('span', { text: t }))), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Menu' })));
+    const cur = activeRoute();
+    nav.replaceChildren(...groups().map((g) => {
+      const has = (g.items || []).some(([r]) => (r || 'home') === cur);
+      return folder(g.id, g.open || has, h('summary', { class: 'nav-title' }, h('span', { text: g.title }), icon('chevron')), h('div', {}, g.rooms ? roomLinks() : g.items.map((i) => link(i))));
+    }));
+    const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['lancamentos', 'Finanças', 'wallet']];
+    tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host' + (on ? ' active' : ''), href: '#/' + r }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), h('span', { text: t })); }), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Menu' })));
   }
   function openDrawer() { document.body.classList.add('drawer-open'); }
   function closeDrawer() { document.body.classList.remove('drawer-open'); }
@@ -66,7 +87,7 @@
 
   // Busca rápida
   function palette() {
-    const items = [...ALL.map(([r, t, ic]) => ({ t, ic, go: r })), ...window.TOOLS.map((x) => ({ t: x.title, ic: x.ic, go: 'ferramentas/' + x.id, sub: 'Ferramenta' })),
+    const items = [...allItems().map(([r, t, ic]) => ({ t, ic: ic === 'spark' ? 'message-circle' : ic, go: r })), ...S.data.rooms.map((r) => ({ t: r.name, ic: 'users', go: 'sala/' + r.id, sub: 'Sala' })), ...window.TOOLS.map((x) => ({ t: x.title, ic: x.ic, go: 'ferramentas/' + x.id, sub: 'Ferramenta' })),
       { t: 'Novo lançamento', ic: 'plus', run: () => window.Actions.newTransaction().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova carteira', ic: 'wallet', run: () => window.Actions.newWallet().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova conta a pagar', ic: 'calendar', run: () => window.Actions.newBill().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova meta', ic: 'target', run: () => window.Actions.newGoal().then((r) => r && render()), sub: 'Ação' }];
     const input = h('input', { class: 'input', type: 'search', placeholder: 'Ir para uma tela, ferramenta ou ação', 'aria-label': 'Busca rápida' }); const list = h('ul', { class: 'rows palette-list', role: 'listbox' }); let sel = 0; let shown = [];
     let closeFn;
@@ -79,13 +100,15 @@
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!document.querySelector('.modal-back')) palette(); } });
 
   // Ao sincronizar mudanças de outro aparelho, redesenha se não houver janela aberta
-  S.on((k) => { if (k === 'merged' && !document.querySelector('.modal-back')) render(); });
+  S.on((k) => { if (k === 'merged' && !document.querySelector('.modal-back') && !document.body.dataset.streaming) render(); });
+  document.addEventListener('nb:data', () => buildNav());
   window.addEventListener('hashchange', render);
 
   (async function start() {
     document.getElementById('splash-loader').replaceWith(loader('lg'));
     try { await S.load(); } catch (e) { if (e.status === 401) return; document.getElementById('splash-loader').replaceWith(h('div', { class: 'center-text' }, h('p', { text: 'Não consegui carregar seus dados.' }), UI.h('button', { class: 'btn btn-primary', type: 'button', text: 'Tentar de novo', onclick: () => location.reload() }))); return; }
     const th = S.data.prefs.theme; if (th === 'light' || th === 'dark') UI.setTheme(th);
+    try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }
     buildNav(); buildTop(); await render(); hideSplash();
     if ('serviceWorker' in navigator) { /* sem modo offline completo nesta versão */ }
   })();

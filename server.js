@@ -1,4 +1,6 @@
 'use strict';
+// Lê o arquivo .env (se existir) antes de montar a configuração.
+try { process.loadEnvFile(require('node:path').join(__dirname, '.env')); } catch { /* sem .env */ }
 const { createServer, loadConfig } = require('./src/server');
 const cfg = loadConfig();
 const server = createServer(cfg);

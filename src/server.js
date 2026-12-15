@@ -7,6 +7,8 @@ const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSession
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
 const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
+const { createFileStore } = require('./files');
+const { createAI } = require('./ai');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
@@ -28,6 +30,8 @@ function createServer(cfg) {
   const secret = loadSecret(cfg.dataDir, cfg.env);
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
+  const files = createFileStore(cfg.dataDir);
+  const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }) };
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
@@ -53,7 +57,7 @@ function createServer(cfg) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
@@ -214,6 +218,15 @@ function createServer(cfg) {
 
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
 
+    if (pathname === '/api/files' && m === 'POST') {
+      const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
+      const r = files.add(user.id, b.name, Buffer.from(String(b.data || ''), 'base64'));
+      return r.ok ? sendJson(res, 201, { file: r.file }) : sendJson(res, 400, { error: r.error });
+    }
+    if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'));
+    if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
+    if (pathname.startsWith('/api/ai/')) return ai.handle(req, res, pathname, m, user);
+
     if (pathname === '/api/data' && m === 'GET') return sendJson(res, 200, store.read(user.id));
     if (pathname === '/api/data' && m === 'PUT') {
       const b = await readJson(req, res, 4 * 1024 * 1024); if (!b) return;
@@ -289,7 +302,7 @@ function createServer(cfg) {
       const b = await readJson(req, res, 2048); if (!b) return;
       if (b.confirm !== 'EXCLUIR') return sendJson(res, 400, { error: 'Digite EXCLUIR para confirmar.' });
       if (user.password && !(await verifyPassword(String(b.password || ''), user.password))) return sendJson(res, 403, { error: 'A senha está incorreta.' });
-      store.remove(user.id); users.remove(user.id); clearSession(req, res);
+      store.remove(user.id); files.removeAll(user.id); ai.removeAll(user.id); users.remove(user.id); clearSession(req, res);
       return sendJson(res, 200, { ok: true });
     }
 

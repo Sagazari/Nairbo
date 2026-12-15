@@ -37,35 +37,7 @@
     }
     root.append(section('Sessões', 'Entrou em um aparelho que não é seu? Saia de todos.', h('div', { class: 'row-line gap' }, L.btn('Sair de todos os aparelhos', { ico: 'logout', onclick: async () => { if (await confirmBox('Sair de todos os aparelhos', 'Você continua nesta tela e os outros aparelhos precisam entrar de novo.', 'Sair dos outros')) { await api('POST', '/api/sessions/revoke', {}); toast('Pronto. Os outros aparelhos saíram.'); } } }))));
 
-    // Configurações empresariais e regionais (preferências locais nesta versão).
-    const localGet = (key, fallback='') => { try { return localStorage.getItem('nairbo.setting.'+key) ?? fallback; } catch { return fallback; } };
-    const localSave = (key, value) => { try { localStorage.setItem('nairbo.setting.'+key, value); } catch { /* armazenamento indisponível */ } };
-    const phone = h('input', { class:'input', type:'tel', value:localGet('phone'), placeholder:'+55 83 9 0000-0000', autocomplete:'tel' });
-    const company = h('input', { class:'input', value:localGet('company'), placeholder:'Nome legal ou comercial da organização' });
-    const taxid = h('input', { class:'input', value:localGet('taxid'), placeholder:'Identificador fiscal (opcional)' });
-    const department = h('input', { class:'input', value:localGet('department'), placeholder:'Ex.: Administração, Financeiro' });
-    const country = h('select', { class:'input' }, ...[['BR','Brasil'],['US','Estados Unidos'],['PT','Portugal'],['GB','Reino Unido'],['ES','Espanha'],['FR','França'],['DE','Alemanha'],['CA','Canadá'],['MX','México'],['JP','Japão']].map(([v,t])=>h('option',{value:v,text:t,selected:localGet('country','BR')===v})));
-    const currency = h('select', { class:'input' }, ...[['BRL','BRL · Real brasileiro'],['USD','USD · Dólar americano'],['EUR','EUR · Euro'],['GBP','GBP · Libra esterlina'],['CAD','CAD · Dólar canadense'],['JPY','JPY · Iene']].map(([v,t])=>h('option',{value:v,text:t,selected:localGet('currency','BRL')===v})));
-    const timezone = h('select', { class:'input' }, ...[['America/Sao_Paulo','Brasília (UTC−03:00)'],['America/New_York','Nova York'],['Europe/Lisbon','Lisboa'],['Europe/London','Londres'],['Europe/Paris','Paris'],['Asia/Tokyo','Tóquio']].map(([v,t])=>h('option',{value:v,text:t,selected:localGet('timezone','America/Sao_Paulo')===v})));
-    const orgMsg=msg();
-    root.append(section('Organização', 'Identidade, contato e dados regionais usados nos documentos e fluxos da empresa.',
-      UI.field('Nome da organização',company), UI.field('Identificador fiscal',taxid,'Ex.: CNPJ, EIN, VAT ou equivalente conforme o país.'), UI.field('Departamento padrão',department), UI.field('Telefone de contato',phone,'Inclua o código internacional do país. A validação por SMS ainda não está conectada.'),
-      h('div',{class:'form-grid'},UI.field('País ou região',country),UI.field('Moeda principal',currency),UI.field('Fuso horário',timezone)),
-      h('div',{},L.btn('Salvar configurações da organização',{kind:'primary',onclick:()=>{[['company',company],['taxid',taxid],['department',department],['phone',phone],['country',country],['currency',currency],['timezone',timezone]].forEach(([k,e])=>localSave(k,e.value));say(orgMsg,'Preferências salvas neste dispositivo. Para sincronizar entre membros, falta persistência empresarial no servidor.');}}),orgMsg)));
-
-    const notifyOptions=[['email_security','Alertas de segurança por e-mail'],['email_activity','Resumo de atividades da organização'],['email_approvals','Solicitações de aprovação'],['email_billing','Faturas, pagamentos e cobrança'],['push_mentions','Menções e mensagens diretas'],['push_tasks','Prazos e tarefas atribuídas'],['digest_weekly','Resumo semanal para administradores']];
-    const notifyNodes=notifyOptions.map(([key,label])=>{const c=h('input',{type:'checkbox'});c.checked=localGet(key,'true')==='true';c.addEventListener('change',()=>localSave(key,String(c.checked)));return h('label',{class:'check'},c,h('span',{text:label}));});
-    root.append(section('Notificações e e-mail', 'Escolha quais eventos devem gerar alertas. O envio efetivo depende da configuração do serviço de e-mail e das preferências do usuário.',
-      h('div',{class:'settings-checks'},...notifyNodes),h('p',{class:'callout',text:'E-mails de convite, alertas, relatórios e notificações precisam de templates, filas de envio, domínio autenticado (SPF/DKIM/DMARC) e provedor transacional configurado.'})));
-
-    const policyOptions=[['require_mfa','Exigir autenticação em duas etapas'],['session_alerts','Alertar sobre novos dispositivos'],['restrict_exports','Restringir exportação de dados a administradores'],['room_approval','Exigir aprovação para criar salas privadas'],['webhook_admin','Somente administradores podem gerenciar webhooks'],['audit_changes','Registrar alterações administrativas'],['invite_domain','Restringir convites a domínios autorizados']];
-    const policyNodes=policyOptions.map(([key,label])=>{const c=h('input',{type:'checkbox'});c.checked=localGet(key,'false')==='true';c.addEventListener('change',()=>localSave(key,String(c.checked)));return h('label',{class:'check'},c,h('span',{text:label}));});
-    const domains=h('input',{class:'input',value:localGet('allowed_domains'),placeholder:'empresa.com, filial.com'});
-    root.append(section('Acesso, permissões e salas', 'Políticas administrativas planejadas para organizações. As opções abaixo são preferências de interface e ainda não impõem bloqueios no servidor.',
-      h('div',{class:'settings-checks'},...policyNodes),UI.field('Domínios permitidos para convites',domains,'Separe vários domínios por vírgula.'),L.btn('Salvar política de acesso',{kind:'primary',onclick:()=>{localSave('allowed_domains',domains.value);toast('Preferências locais salvas. As políticas ainda não estão aplicadas no backend.');}})));
-
-    root.append(section('Preferências de trabalho', 'Personalize a experiência da organização.',
-      ...[['default_role','Função padrão de novos membros',[['member','Membro'],['manager','Gestor'],['finance','Financeiro']]],['default_room','Visibilidade padrão de novas salas',[['private','Privada'],['org','Toda a organização'],['department','Por departamento']]],['date_format','Formato de data',[['DD/MM/YYYY','DD/MM/AAAA'],['MM/DD/YYYY','MM/DD/AAAA'],['YYYY-MM-DD','AAAA-MM-DD']]]].map(([key,label,opts])=>{const sel=h('select',{class:'input'},...opts.map(([v,t])=>h('option',{value:v,text:t,selected:localGet(key,opts[0][0])===v})));sel.addEventListener('change',()=>localSave(key,sel.value));return UI.field(label,sel);} )));
+    root.append(section('Organização e IA', 'Dados da empresa, preferências regionais, instruções da IA e o que ela pode ver ficam no setup.', h('div', { class: 'row-line gap wrap' }, h('a', { class: 'btn btn-primary', href: '#/setup', text: 'Abrir setup' }))));
 
     // Dados
     const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'Arquivo de backup' });
@@ -85,7 +57,7 @@
       const v = await L.formModal({ title: 'Excluir conta', submit: 'Excluir para sempre', fields }); if (!v) return;
       try { await api('POST', '/api/account/delete', { confirm: v.confirm, password: v.password }); try { localStorage.removeItem(S.cacheKey()); } catch { /* ok */ } location.href = '/'; } catch (err) { toast(err.message, { error: true }); }
     } }))));
-    root.append(h('p', { class: 'muted center-text', text: `Nairbo 1.0 · conta criada em ${F.fmtDate(F.toISO(new Date(u.createdAt)))}` }));
+    root.append(h('p', { class: 'muted center-text', text: `Nairbo 2.0 · conta criada em ${F.fmtDate(F.toISO(new Date(u.createdAt)))}` }));
     return root;
   };
 })();

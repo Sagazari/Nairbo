@@ -1,0 +1,247 @@
+'use strict';
+// Nairbo IA: conversa com o Gemini pelo servidor (as chaves nunca vão ao navegador), com ferramentas e resposta em fluxo.
+const path = require('node:path');
+const { sendJson, readJson, newId, writeJsonAtomic, readJsonFile, ensureDir, createLimiter } = require('./util');
+const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
+const { buildSystemPrompt } = require('./ai-prompt');
+
+const DEFAULT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+const MAX_STEPS = 8;
+
+const str = (description) => ({ type: 'STRING', description });
+const int = (description) => ({ type: 'INTEGER', description });
+const pick = (values, description) => ({ type: 'STRING', enum: values, description });
+const fn = (name, description, properties, required = []) => ({ name, description, parameters: { type: 'OBJECT', properties: { status: str('Frase curta no gerúndio sobre o que esta chamada está fazendo'), ...properties }, required: ['status', ...required] } });
+const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
+
+const READ_TOOLS = [
+  fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
+  fn('listar', 'Lista itens da conta.', { colecao: pick(['rooms', 'channels', 'posts', 'records', 'tasks', 'goals', 'bills', 'transactions', 'habits', 'shopping', 'notes'], 'Coleção'), filtro: str('Texto opcional para filtrar') }, ['colecao']),
+];
+const WRITE_TOOLS = [
+  fn('criar_sala', 'Cria uma sala com seus canais.', { nome: str('Nome'), descricao: str('Descrição'), canais: { type: 'ARRAY', items: channelSchema } }, ['nome', 'canais']),
+  fn('criar_canal', 'Adiciona um canal a uma sala existente.', { sala: str('Nome da sala'), nome: str('Nome'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição') }, ['sala', 'nome', 'tipo']),
+  fn('publicar', 'Publica um texto em um canal.', { sala: str('Nome da sala'), canal: str('Nome do canal'), texto: str('Conteúdo') }, ['sala', 'canal', 'texto']),
+  fn('criar_tarefa', 'Cria uma tarefa.', { texto: str('Tarefa'), data: str('AAAA-MM-DD'), prioridade: pick(['low', 'mid', 'high'], 'Prioridade') }, ['texto']),
+  fn('criar_nota', 'Cria uma nota.', { titulo: str('Título'), texto: str('Conteúdo') }, ['titulo', 'texto']),
+  fn('criar_lancamento', 'Registra receita ou despesa.', { descricao: str('Descrição'), centavos: int('Valor em centavos'), tipo: pick(['in', 'out'], 'in = receita, out = despesa'), categoria: str('Categoria'), carteira: str('Nome da carteira'), data: str('AAAA-MM-DD') }, ['descricao', 'centavos', 'tipo']),
+  fn('criar_meta', 'Cria uma meta de economia.', { nome: str('Nome'), alvo_centavos: int('Alvo'), guardado_centavos: int('Já guardado'), prazo: str('AAAA-MM-DD') }, ['nome', 'alvo_centavos']),
+  fn('criar_conta_a_pagar', 'Cria uma conta a pagar.', { nome: str('Nome'), centavos: int('Valor'), vencimento: str('AAAA-MM-DD'), repetir: pick(['none', 'monthly', 'yearly'], 'Repetição') }, ['nome', 'centavos', 'vencimento']),
+  fn('criar_registro', 'Cria um registro de equipe ou negócio.', { tipo: pick(RECORD_TYPES, 'Tipo'), titulo: str('Título'), situacao: str('Situação'), detalhes: str('Detalhes'), centavos: int('Valor'), quantidade: int('Quantidade'), data: str('AAAA-MM-DD') }, ['tipo', 'titulo']),
+];
+const FILE_TOOL = fn('criar_arquivo', 'Cria um arquivo para a pessoa baixar.', { nome: str('Nome com extensão, ex.: relatorio.md'), conteudo: str('Conteúdo completo') }, ['nome', 'conteudo']);
+
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
+
+function createAI({ env, dataDir, store, files }) {
+  const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
+  const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DEFAULT_MODELS;
+  const dir = path.join(dataDir, 'ai'); ensureDir(dir);
+  const chatFile = (uid) => path.join(dir, `${uid}.json`);
+  const readChats = (uid) => readJsonFile(chatFile(uid), []);
+  const writeChats = (uid, c) => writeJsonAtomic(chatFile(uid), c.slice(0, 40));
+  const limiter = createLimiter({ max: 30, windowMs: 10 * 60_000 });
+  const busy = new Set();
+  let firstKey = 0, goodModel = 0;
+
+  // ----- ferramentas -----
+  function mutate(uid, change) {
+    const cur = store.read(uid);
+    const data = structuredClone(cur.data);
+    const out = change(data);
+    if (out.erro) return out;
+    const clean = sanitize(data);
+    if (!clean.ok) return { erro: `Dados recusados: ${clean.error}` };
+    store.write(uid, clean.data, cur.rev);
+    return out;
+  }
+  const add = (data, coll, item) => {
+    const t = Date.now(); const it = { id: newId(6), ...item, u: t };
+    for (const k of Object.keys(it)) if (it[k] === undefined || it[k] === '') { if (!['text', 'body', 'title', 'desc', 'topic', 'info', 'note', 'file'].includes(k)) delete it[k]; }
+    data[coll].push(it);
+    data.audit = [...data.audit.slice(-499), { id: newId(6), text: `IA criou ${coll}: ${String(it.name || it.title || it.desc || it.text || '').replace(/\s+/g, ' ').slice(0, 100)}`, ts: t, u: t }];
+    return it;
+  };
+  const findRoom = (d, name) => d.rooms.find((r) => norm(r.name) === norm(name));
+
+  function runTool(uid, name, a, attachments) {
+    const { data } = store.read(uid); const p = data.prefs; const today = todayIn(data.setup.timezone);
+    if (name === 'resumo_financeiro') {
+      if (p.aiFinance === false) return { erro: 'A pessoa desativou o acesso da IA às finanças.' };
+      const month = /^\d{4}-\d{2}$/.test(a.mes) ? a.mes : today.slice(0, 7);
+      const tx = data.transactions.filter((t) => t.date.startsWith(month)); const sum = (type) => tx.filter((t) => t.type === type).reduce((s, t) => s + t.cents, 0);
+      const byCat = {}; for (const t of tx) if (t.type === 'out') byCat[t.cat] = (byCat[t.cat] || 0) + t.cents;
+      const bal = (w) => data.transactions.reduce((s, t) => s + (t.wallet === w.id ? (t.type === 'in' ? t.cents : -t.cents) : t.type === 'transfer' && t.to === w.id ? t.cents : 0), w.initial);
+      return { mes: month, unidade: 'centavos', receitas: sum('in'), despesas: sum('out'), despesas_por_categoria: byCat, carteiras: data.wallets.filter((w) => !w.archived).map((w) => ({ nome: w.name, saldo: bal(w) })), orcamentos: data.budgets.map((b) => ({ categoria: b.cat, limite: b.limit, gasto: byCat[b.cat] || 0 })), metas: data.goals.map((g) => ({ nome: g.name, alvo: g.target, guardado: g.saved })), contas_em_aberto: data.bills.filter((b) => !b.paid).map((b) => ({ nome: b.name, valor: b.cents, vencimento: b.due })) };
+    }
+    if (name === 'listar') {
+      const c = a.colecao;
+      if (!READ_TOOLS[1].parameters.properties.colecao.enum.includes(c)) return { erro: 'Coleção inválida.' };
+      if (c === 'notes' && p.aiNotes !== true) return { erro: 'A pessoa não liberou as notas pessoais para a IA.' };
+      if (['transactions', 'goals', 'bills'].includes(c) && p.aiFinance === false) return { erro: 'A pessoa desativou o acesso da IA às finanças.' };
+      const f = norm(a.filtro);
+      const list = data[c].filter((i) => !f || norm(JSON.stringify(i)).includes(f));
+      return { total: list.length, itens: list.slice(-60).map(({ u, file, ...i }) => i) };
+    }
+    if (name === 'criar_arquivo') {
+      const r = files.add(uid, a.nome, Buffer.from(String(a.conteudo || ''), 'utf8'));
+      if (!r.ok) return { erro: r.error };
+      attachments.push(r.file);
+      return { ok: true, arquivo: r.file.name };
+    }
+    if (p.aiWrite === false) return { erro: 'A pessoa desativou a criação de itens pela IA.' };
+    return mutate(uid, (d) => {
+      const channel = (room, c) => add(d, 'channels', { room: room.id, name: String(c.nome || '').slice(0, 40), kind: CHANNEL_KINDS.includes(c.tipo) ? c.tipo : 'chat', topic: String(c.assunto || '').slice(0, 200) });
+      switch (name) {
+        case 'criar_sala': {
+          if (findRoom(d, a.nome)) return { erro: 'Já existe uma sala com esse nome. Use criar_canal.' };
+          const room = add(d, 'rooms', { name: a.nome, desc: String(a.descricao || '').slice(0, 200), color: 'orange' });
+          const list = (Array.isArray(a.canais) ? a.canais : []).slice(0, 30).map((c) => channel(room, c));
+          return { ok: true, sala: room.name, sala_id: room.id, canais: list.map((c) => c.name) };
+        }
+        case 'criar_canal': {
+          const room = findRoom(d, a.sala); if (!room) return { erro: 'Sala não encontrada.' };
+          if (d.channels.some((c) => c.room === room.id && norm(c.name) === norm(a.nome))) return { erro: 'Esse canal já existe.' };
+          channel(room, { nome: a.nome, tipo: a.tipo, assunto: a.assunto }); return { ok: true };
+        }
+        case 'publicar': {
+          const room = findRoom(d, a.sala); const ch = room && d.channels.find((c) => c.room === room.id && norm(c.name) === norm(a.canal));
+          if (!ch) return { erro: 'Sala ou canal não encontrado.' };
+          add(d, 'posts', { channel: ch.id, text: String(a.texto || '').slice(0, 4000), by: 'Nairbo IA', ts: Date.now() }); return { ok: true };
+        }
+        case 'criar_tarefa': add(d, 'tasks', { text: a.texto, done: false, due: a.data, prio: ['low', 'mid', 'high'].includes(a.prioridade) ? a.prioridade : 'mid' }); return { ok: true };
+        case 'criar_nota': add(d, 'notes', { title: String(a.titulo || '').slice(0, 80), body: String(a.texto || '').slice(0, 10000) }); return { ok: true };
+        case 'criar_lancamento': {
+          const w = d.wallets.find((x) => norm(x.name) === norm(a.carteira)) || (!a.carteira && d.wallets.find((x) => !x.archived));
+          if (!w) return { erro: 'Carteira não encontrada. A pessoa precisa criar uma carteira em Finanças > Carteiras.' };
+          add(d, 'transactions', { date: a.data || today, desc: a.descricao, cents: a.centavos, type: a.tipo, wallet: w.id, cat: a.categoria || 'Outros' }); return { ok: true, carteira: w.name };
+        }
+        case 'criar_meta': add(d, 'goals', { name: a.nome, target: a.alvo_centavos, saved: a.guardado_centavos || 0, due: a.prazo }); return { ok: true };
+        case 'criar_conta_a_pagar': add(d, 'bills', { name: a.nome, cents: a.centavos, due: a.vencimento, repeat: a.repetir || 'none', paid: false }); return { ok: true };
+        case 'criar_registro': add(d, 'records', { type: a.tipo, title: a.titulo, status: a.situacao, info: a.detalhes || '', cents: a.centavos, qty: a.quantidade, date: a.data }); return { ok: true };
+        default: return { erro: 'Ferramenta desconhecida.' };
+      }
+    });
+  }
+
+  // ----- chamada ao Gemini: tenta as chaves e os modelos até um aceitar -----
+  async function openStream(body, signal) {
+    let last = { status: 0 };
+    for (let m = goodModel; m < models.length; m++) {
+      for (let k = 0; k < keys.length; k++) {
+        const i = (firstKey + k) % keys.length;
+        const thinking = /gemini-(2\.5|[3-9])/.test(models[m]) ? { generationConfig: { thinkingConfig: { includeThoughts: true } } } : {};
+        let res;
+        try { res = await fetch(`${base}/models/${models[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, ...thinking }), signal }); }
+        catch (e) { if (signal.aborted) throw e; last = { status: 0 }; continue; }
+        if (res.ok) { firstKey = i; goodModel = m; return res; }
+        last = { status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
+        if (res.status === 404) break; // modelo indisponível: próximo modelo
+      }
+    }
+    goodModel = 0;
+    if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
+    const why = last.status === 429 ? 'As duas chaves atingiram o limite de uso do Gemini. Tente de novo em alguns minutos.' : [400, 401, 403].includes(last.status) ? 'O Gemini recusou o pedido. Confira as chaves GEMINI_API_KEY no servidor.' : 'Não consegui falar com o Gemini agora. Tente de novo.';
+    throw Object.assign(new Error(why), { friendly: true });
+  }
+
+  async function* sse(res) {
+    const dec = new TextDecoder(); let buf = '';
+    for await (const chunk of res.body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line.startsWith('data:')) { try { yield JSON.parse(line.slice(5)); } catch { /* linha incompleta */ } }
+      }
+    }
+  }
+
+  async function chat(req, res, user) {
+    const b = await readJson(req, res, 64 * 1024); if (!b) return;
+    const text = String(b.text || '').trim().slice(0, 12000);
+    const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
+    if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
+    if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: defina GEMINI_API_KEY no servidor.' });
+    if (busy.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
+    if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
+    busy.add(user.id);
+
+    const chats = readChats(user.id);
+    const conv = chats.find((c) => c.id === b.chat) || { id: newId(8), title: (text || attached[0].name).replace(/\s+/g, ' ').slice(0, 60), msgs: [] };
+    const meta = attached.map(({ id, name, mime, size }) => ({ id, name, mime, size }));
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    const send = (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
+    send({ t: 'chat', id: conv.id, title: conv.title });
+
+    const abort = new AbortController();
+    res.on('close', () => abort.abort());
+    const timer = setTimeout(() => abort.abort(), 120_000);
+    const reply = { role: 'model', text: '', steps: [], files: [] };
+    let changed = false;
+    try {
+      const { data } = store.read(user.id);
+      const contents = conv.msgs.slice(-16).filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
+      const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
+      contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
+      const tools = [{ functionDeclarations: [...READ_TOOLS, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
+      const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, today: todayIn(data.setup.timezone) }) }] };
+
+      for (let step = 0; step < MAX_STEPS; step++) {
+        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal);
+        const got = []; let thought = '';
+        for await (const chunk of sse(stream)) {
+          for (const part of chunk.candidates?.[0]?.content?.parts || []) {
+            got.push(part); // devolvido sem alterações (preserva thoughtSignature)
+            if (part.thought && part.text) {
+              thought += part.text;
+              const titles = [...thought.matchAll(/\*\*([^*\n]{3,90})\*\*/g)];
+              if (titles.length) send({ t: 'status', text: titles.at(-1)[1] });
+            } else if (part.text) { reply.text += part.text; send({ t: 'text', v: part.text }); }
+          }
+        }
+        const calls = got.filter((p) => p.functionCall);
+        if (!calls.length) break;
+        contents.push({ role: 'model', parts: got });
+        const responses = [];
+        for (const { functionCall: c } of calls) {
+          const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
+          send({ t: 'status', text: label });
+          let result;
+          try { result = runTool(user.id, c.name, args, reply.files); } catch { result = { erro: 'A ação falhou.' }; }
+          const okStep = !result.erro;
+          reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
+          if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
+          else if (okStep && c.name.startsWith('criar') || c.name === 'publicar' && okStep) { changed = true; send({ t: 'changed' }); }
+          responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: result } });
+        }
+        contents.push({ role: 'user', parts: responses });
+        if (reply.text) { reply.text += '\n\n'; send({ t: 'text', v: '\n\n' }); }
+      }
+      if (!reply.text.trim()) { const v = reply.steps.length || reply.files.length ? 'Pronto.' : 'Não recebi uma resposta. Tente reformular.'; reply.text = v; send({ t: 'text', v }); }
+    } catch (e) {
+      if (!abort.signal.aborted || !res.destroyed) send({ t: 'error', error: e.friendly ? e.message : 'A resposta foi interrompida. Tente de novo.' });
+    } finally {
+      clearTimeout(timer); busy.delete(user.id);
+      conv.msgs.push({ role: 'user', text, files: meta }, reply);
+      conv.msgs = conv.msgs.slice(-60); conv.updated = Date.now();
+      writeChats(user.id, [conv, ...readChats(user.id).filter((c) => c.id !== conv.id)]);
+      send({ t: 'done', changed }); res.end();
+    }
+  }
+
+  return {
+    removeAll(uid) { try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
+    async handle(req, res, pathname, m, user) {
+      if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0, keys: keys.length, chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      const id = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})$/)?.[1];
+      if (id && m === 'GET') { const c = readChats(user.id).find((x) => x.id === id); return c ? sendJson(res, 200, { chat: c }) : sendJson(res, 404, { error: 'Conversa não encontrada.' }); }
+      if (id && m === 'DELETE') { writeChats(user.id, readChats(user.id).filter((x) => x.id !== id)); return sendJson(res, 200, { ok: true }); }
+      return sendJson(res, 404, { error: 'Não encontrado.' });
+    },
+  };
+}
+module.exports = { createAI };

@@ -1,0 +1,181 @@
+/* Nairbo IA: conversa com o Gemini, anexos, arquivos criados e acompanhamento do que está sendo feito. */
+(function () {
+  const { h, svg, icon, toast, api, modal } = UI; const F = NB; const S = window.Store; const P = (window.Pages = window.Pages || {});
+
+  // Brilho de quatro pontas próprio da Nairbo (não é o logotipo oficial do Gemini).
+  function spark(cls) {
+    const id = 'sg' + Math.random().toString(36).slice(2, 7);
+    return svg('svg', { class: 'spark ' + (cls || ''), viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+      svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 1, x2: 1, y2: 0 }, svg('stop', { offset: 0, 'stop-color': '#ff5a1f' }), svg('stop', { offset: 1, 'stop-color': '#ffc233' }))),
+      svg('path', { d: 'M11 2c.7 5.800 3.2 8.3 9 9-5.8.7-8.3 3.2-9 9-.7-5.8-3.2-8.3-9-9 5.800-.7 8.3-3.2 9-9zM19.500 16c.25 2 1.1 2.850 3 3.100-1.900.25-2.750 1.100-3 3.100-.25-2-1.100-2.850-3-3.100 1.900-.25 2.750-1.100 3-3.100z', fill: `url(#${id})` }));
+  }
+
+  // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
+  function inline(text) {
+    const out = []; const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g; let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const t = m[0];
+      if (t[0] === '`') out.push(h('code', { text: t.slice(1, -1) }));
+      else if (t.startsWith('**')) out.push(h('strong', { text: t.slice(2, -2) }));
+      else if (t[0] === '*') out.push(h('em', { text: t.slice(1, -1) }));
+      else { const l = t.match(/^\[([^\]]+)\]\((.+)\)$/); out.push(h('a', { href: l[2], target: '_blank', rel: 'noopener noreferrer', text: l[1] })); }
+      last = m.index + t.length;
+    }
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  }
+  function markdown(src) {
+    const root = h('div', { class: 'md' }); const lines = String(src).split('\n'); let i = 0;
+    const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const block = /^(```|#{1,4}\s|\s*[-*]\s|\s*\d+\.\s|>\s?|\|)/;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (l.startsWith('```')) {
+        const lang = l.slice(3).trim(); const code = []; i++;
+        while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
+        i++; const body = code.join('\n');
+        root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: lang || 'código' }), h('button', { type: 'button', class: 'link-btn', text: 'Copiar', onclick: () => window.Lib.copy(body) })), h('pre', {}, h('code', { text: body }))));
+      } else if (/^#{1,4}\s/.test(l)) { root.append(h('h' + Math.min(4, l.indexOf(' ') + 1), {}, inline(l.replace(/^#+\s/, '')))); i++; }
+      else if (/^\|.*\|/.test(l) && /^\|?[\s:|-]+\|?$/.test(lines[i + 1] || '')) {
+        const head = cells(l); i += 2; const rows = [];
+        while (i < lines.length && lines[i].startsWith('|')) rows.push(cells(lines[i++]));
+        root.append(h('div', { class: 'table-scroll' }, h('table', { class: 'table' }, h('thead', {}, h('tr', {}, head.map((c) => h('th', {}, inline(c))))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, inline(c)))))))));
+      } else if (/^\s*([-*]|\d+\.)\s/.test(l)) {
+        const ordered = /^\s*\d/.test(l); const list = h(ordered ? 'ol' : 'ul', ordered ? { start: parseInt(l, 10) } : {});
+        while (i < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[i])) list.append(h('li', {}, inline(lines[i++].replace(/^\s*([-*]|\d+\.)\s/, ''))));
+        root.append(list);
+      } else if (l.startsWith('>')) { root.append(h('blockquote', {}, inline(l.replace(/^>\s?/, '')))); i++; }
+      else if (!l.trim()) i++;
+      else { const p = [l]; i++; while (i < lines.length && lines[i].trim() && !block.test(lines[i])) p.push(lines[i++]); root.append(h('p', {}, inline(p.join(' ')))); }
+    }
+    return root;
+  }
+
+  // ---------- Arquivos ----------
+  async function upload(file) {
+    let blob = file, name = file.name;
+    if (/^image\/(png|jpeg|webp)$/.test(file.type) && file.size > 900e3) { // reduz fotos grandes antes de enviar
+      const bmp = await createImageBitmap(file); const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+      const c = h('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) }); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)); name = name.replace(/\.\w+$/, '') + '.jpg';
+    }
+    if (blob.size > 6 * 1024 * 1024) throw new Error('O arquivo passa de 6 MB.');
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(blob); });
+    return (await api('POST', '/api/files', { name, data })).file;
+  }
+  const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.sql,.xml,.yml,.svg';
+  function viewImage(id, name) { modal({ title: name || 'Imagem', body: h('img', { class: 'lightbox', src: '/api/files/' + id, alt: name || 'Imagem' }), actions: [() => h('a', { class: 'btn btn-primary', href: `/api/files/${id}?baixar`, download: name || '', text: 'Baixar' })] }); }
+  function fileChip(f) {
+    if (/^image\/(png|jpeg|webp|gif)$/.test(f.mime)) return h('button', { type: 'button', class: 'thumb', 'aria-label': 'Ver ' + f.name, onclick: () => viewImage(f.id, f.name) }, h('img', { src: '/api/files/' + f.id, alt: f.name }));
+    const isText = !/pdf/.test(f.mime);
+    return h('div', { class: 'file-card' }, h('span', { class: 'tx-ico' }, icon('note')), h('span', { class: 'tx-main' }, h('b', { text: f.name }), h('span', { class: 'muted', text: `${Math.max(1, Math.round(f.size / 1024))} KB` })),
+      isText ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ver conteúdo', onclick: async () => { const t = await (await fetch(`/api/files/${f.id}?baixar`)).text(); modal({ title: f.name, body: h('pre', { class: 'file-view', text: t.slice(0, 200000) }) }); } }, icon('eye')) : null,
+      h('a', { class: 'icon-btn', href: `/api/files/${f.id}?baixar`, download: f.name, 'aria-label': 'Baixar ' + f.name }, icon('download')));
+  }
+
+  // ---------- Caixa de texto ----------
+  function composer({ onSend, onStop, placeholder = 'Pergunte à Nairbo', attach = true }) {
+    let pending = [], running = false;
+    const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
+    const tray = h('div', { class: 'tray' });
+    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
+    const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); } }, icon('x')))));
+    const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); } };
+    const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
+    const sendBtn = h('button', { type: 'button', class: 'send', 'aria-label': 'Enviar' }, icon('up'));
+    const submit = () => { if (running) return onStop && onStop(); const text = input.value.trim(); if (!text && !pending.length) return input.focus(); const files = pending; pending = []; input.value = ''; paintTray(); grow(); onSend(text, files); };
+    sendBtn.addEventListener('click', submit);
+    input.addEventListener('input', grow);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); if (!running) submit(); } });
+    input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
+    const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
+      attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
+      h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Gemini' })), sendBtn, picker));
+    if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
+    return { el, input, fill: (t) => { input.value = t; grow(); input.focus(); }, running: (v) => { running = v; sendBtn.replaceChildren(icon(v ? 'stop' : 'up')); sendBtn.setAttribute('aria-label', v ? 'Parar resposta' : 'Enviar'); } };
+  }
+
+  const SUGGESTIONS = [
+    ['chart', 'Analise minha situação financeira deste mês'], ['users', 'Crie a Sala 1 com canais de chat, anúncios e imagens'],
+    ['note', 'Crie um arquivo com um plano de ação para a minha semana'], ['shield', 'Me ajude a investigar um erro de login com SSO'],
+  ];
+
+  // ---------- Página ----------
+  let live = null; // conversa respondendo agora (sobrevive à troca de tela)
+  P.ia = async (ctx) => {
+    if (live && (!ctx.param || ctx.param === live.id)) return live.node;
+    let info = { ready: false, chats: [] }, conv = null;
+    try { info = await api('GET', '/api/ai/chats'); if (ctx.param) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(ctx.param))).chat; } catch (e) { toast(e.message, { error: true }); }
+    let chatId = conv ? conv.id : '', ctrl = null;
+    const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
+    const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
+    node.dataset.title = 'Nairbo IA';
+    const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
+
+    const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
+    function botBlock() {
+      const steps = h('ul', { class: 'steps' }), body = h('div'), fl = h('div', { class: 'msg-files' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), h('span', { class: 'shimmer-text', text: 'Pensando…' })), tools = h('div', { class: 'msg-tools' });
+      return { el: h('div', { class: 'msg bot' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, body, fl, thinking, tools)), steps, body, fl, thinking, tools };
+    }
+    const step = (b, label, ok) => b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label })));
+    const finish = (b, text) => { b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
+    for (const m of conv ? conv.msgs : []) {
+      if (m.role === 'user') feed.append(userBubble(m.text, m.files));
+      else { const b = botBlock(); for (const s of m.steps || []) step(b, s.label, s.ok); b.body.append(markdown(m.text || '')); for (const f of m.files || []) b.fl.append(fileChip(f)); finish(b, m.text); feed.append(b.el); }
+    }
+
+    async function send(text, files) {
+      if (!info.ready) { toast('Defina GEMINI_API_KEY no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
+      node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(); feed.append(b.el); toEnd();
+      ctrl = new AbortController(); box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1';
+      let answer = '', frame = 0, changed = false;
+      const paint = () => { frame = 0; const near = window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
+      const setStatus = (t) => { b.thinking.lastChild.textContent = t.replace(/[.…]+$/, '') + '…'; if (!b.thinking.isConnected) b.tools.before(b.thinking); };
+      try {
+        await S.flush();
+        const res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
+        const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true }); let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const ev = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
+            if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; }
+            else if (ev.t === 'status') setStatus(ev.text);
+            else if (ev.t === 'step') step(b, ev.label, ev.ok);
+            else if (ev.t === 'text') { b.thinking.remove(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
+            else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
+            else if (ev.t === 'changed') changed = true;
+            else if (ev.t === 'error') b.body.append(h('p', { class: 'error-text', text: ev.error }));
+          }
+        }
+      } catch (e) {
+        b.body.append(h('p', { class: e.name === 'AbortError' ? 'muted' : 'error-text', text: e.name === 'AbortError' ? 'Resposta interrompida.' : e.message }));
+      }
+      if (frame) cancelAnimationFrame(frame);
+      const errs = [...b.body.querySelectorAll(':scope > p.error-text, :scope > p.muted')];
+      if (answer) b.body.replaceChildren(markdown(answer), ...errs);
+      finish(b, answer); box.running(false); live = null; delete document.body.dataset.streaming;
+      if (changed) { try { await S.refresh(); document.dispatchEvent(new CustomEvent('nb:data')); } catch { /* atualiza no próximo carregamento */ } }
+    }
+
+    const box = composer({ onSend: send, onStop: () => ctrl && ctrl.abort() });
+    const history = async () => {
+      const list = (await api('GET', '/api/ai/chats')).chats; let close;
+      modal({ title: 'Conversas', body: list.length ? h('ul', { class: 'rows' }, list.map((c) => h('li', { class: 'row-line' }, h('button', { type: 'button', class: 'row-click', onclick: () => { close(null); ctx.go('ia/' + c.id); } }, h('b', { text: c.title }), h('span', { class: 'muted', text: new Date(c.updated).toLocaleString('pt-BR') })), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Excluir conversa', onclick: async (e) => { const li = e.currentTarget.closest('li'); await api('DELETE', '/api/ai/chats/' + c.id); li.remove(); if (c.id === chatId) { close(null); location.hash = '#/ia'; ctx.rerender(); } } }, icon('trash'))))) : h('p', { class: 'muted', text: 'Nenhuma conversa ainda.' }), onOpen: (d, c) => { close = c; } });
+    };
+    const fresh = () => { if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
+    node.append(
+      h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
+      h('div', { class: 'ai-hero' }, h('span', { class: 'logo', role: 'img', 'aria-label': 'Nairbo' }), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: adicione GEMINI_API_KEY (e GEMINI_API_KEY_2) nas variáveis do servidor e reinicie.' })),
+      feed,
+      h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
+      h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: t })))));
+    if (window.__aiDraft) { const d = window.__aiDraft; window.__aiDraft = null; setTimeout(() => (info.ready ? send(d.text, d.files) : box.fill(d.text)), 0); }
+    if (conv) toEnd();
+    return node;
+  };
+  window.AI = { composer, upload, fileChip, viewImage, spark, markdown, ACCEPT };
+})();

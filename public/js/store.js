@@ -6,7 +6,7 @@
   const CATS_IN = ['Salário', 'Renda extra', 'Investimentos', 'Presentes', 'Outros'];
   const WALLET_KINDS = { conta: 'Conta corrente', poupanca: 'Poupança', dinheiro: 'Dinheiro', cartao: 'Cartão de crédito', investimento: 'Investimento' };
   const COLORS = { orange: '#ff7416', ink: '#3a3a36', green: '#1f9d55', blue: '#2f6fed', purple: '#8a4fd6', red: '#d64545', teal: '#139a9a', gold: '#c99a14' };
-  const empty = () => ({ v: 1, ...Object.fromEntries(COLLS.map((k) => [k, []])), prefs: { theme: 'system', hide: false }, deleted: {} });
+  const empty = () => ({ v: 1, ...Object.fromEntries(COLLS.map((k) => [k, []])), prefs: { theme: 'system', hide: false }, setup: {}, deleted: {} });
 
   const S = {
     user: null, mail: false, google: false, data: empty(), rev: 0, status: 'saved', ready: false,
@@ -32,18 +32,26 @@
       S.ready = true; return S;
     },
 
+    LABELS: { wallets: 'carteira', transactions: 'lançamento', budgets: 'orçamento', goals: 'meta', bills: 'conta a pagar', tasks: 'tarefa', notes: 'nota', habits: 'hábito', shopping: 'item de compra', rooms: 'sala', channels: 'canal', posts: 'mensagem', records: 'registro' },
+    log(text) { const t = Date.now(); S.data.audit.push({ id: F.uid(), text: text.replace(/\s+/g, ' ').slice(0, 160), ts: t, u: t }); if (S.data.audit.length > 500) S.data.audit = S.data.audit.slice(-500); },
+    // Recarrega o que o servidor mudou (por exemplo, o que a IA criou).
+    async refresh() { await S.flush(); const srv = await api('GET', '/api/data'); S.data = S.dirty ? NB.merge(S.data, srv.data) : { ...empty(), ...srv.data }; S.rev = srv.rev; S.writeCache(); },
+
     // ----- alterações -----
     touch() { S.dirty = true; S.writeCache(); S.queueSave(); S.emit('change'); },
     upsert(coll, item) {
       const key = coll === 'budgets' ? 'cat' : 'id';
       const it = { ...item, u: Date.now() }; if (key === 'id' && !it.id) it.id = F.uid();
       const list = S.data[coll]; const i = list.findIndex((x) => x[key] === it[key]);
+      if (coll !== 'audit' && i < 0) S.log(`Criou ${S.LABELS[coll] || coll}: ${it.name || it.title || it.desc || it.text || it.cat || ''}`);
       if (i >= 0) list[i] = it; else list.push(it);
       if (S.data.deleted[it[key]]) delete S.data.deleted[it[key]];
       S.touch(); return it;
     },
     remove(coll, id) {
       const key = coll === 'budgets' ? 'cat' : 'id';
+      const old = S.data[coll].find((x) => x[key] === id);
+      if (old && coll !== 'audit') S.log(`Excluiu ${S.LABELS[coll] || coll}: ${old.name || old.title || old.desc || old.text || old.cat || ''}`);
       S.data[coll] = S.data[coll].filter((x) => x[key] !== id); S.data.deleted[id] = Date.now(); S.touch();
     },
     setPref(k, v) { S.data.prefs[k] = v; S.touch(); },

@@ -43,10 +43,8 @@ img { max-width: 100%; display: block; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 
 /* ---------- Logo ---------- */
-.logo { display: inline-flex; align-items: center; gap: 7px; width: 142px; height: 34px; aspect-ratio: auto; background: none; white-space: nowrap; }
-.logo::before { content: ""; display: block; width: 34px; height: 30px; flex: none; background: var(--logo-mark) center / contain no-repeat; }
-.logo::after { content: "Nairbo"; color: var(--text); font: 800 27px/1 var(--font-head); letter-spacing: -.065em; }
-.logo-mark { display: block; width: 34px; aspect-ratio: 512 / 384; background: var(--logo-mark) center / contain no-repeat; }
+.logo { display: block; height: 32px; width: 147px; background: var(--logo-wordmark) left center / contain no-repeat; }
+.logo-mark { display: block; width: 34px; aspect-ratio: 398 / 274; background: var(--logo-mark) center / contain no-repeat; }
 
 /* ---------- Botões ---------- */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font-weight: 600; font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; isolation: isolate; transition: transform .15s var(--ease), background .2s, border-color .2s, box-shadow .2s; }

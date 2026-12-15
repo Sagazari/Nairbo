@@ -15,7 +15,17 @@ const money = () => s.number({ integer: true, min: -1e12, max: 1e12 });
 const posMoney = () => s.number({ integer: true, min: 0, max: 1e12 });
 const stamp = () => s.number({ integer: true, min: 0, max: 4e12 });
 
+const long = (max) => s.string({ max, multiline: true, trim: false });
+const RECORD_TYPES = ['membro', 'departamento', 'projeto', 'evento', 'aprovacao', 'cliente', 'fornecedor', 'produto', 'automacao', 'webhook', 'filial', 'permissao', 'politica'];
+const CHANNEL_KINDS = ['chat', 'anuncios', 'imagens', 'arquivos', 'tarefas'];
+const fileRef = () => s.string({ max: 40, pattern: /^[a-f0-9]{0,32}$/ });
+
 const COLLECTIONS = {
+  rooms: { max: 100, optional: ['desc', 'color', 'u'], shape: { id: id(), name: s.string({ min: 1, max: 40 }), desc: s.string({ max: 200 }), color: s.oneOf(['orange', 'ink', 'green', 'blue', 'purple', 'red', 'teal', 'gold']), u: stamp() } },
+  channels: { max: 1000, optional: ['topic', 'locked', 'u'], shape: { id: id(), room: id(), name: s.string({ min: 1, max: 40 }), kind: s.oneOf(CHANNEL_KINDS), topic: s.string({ max: 200 }), locked: s.boolean(), u: stamp() } },
+  posts: { max: 5000, optional: ['file', 'fileName', 'pinned', 'done', 'by', 'u'], shape: { id: id(), channel: id(), text: long(4000), file: fileRef(), fileName: s.string({ max: 120 }), pinned: s.boolean(), done: s.boolean(), by: s.string({ max: 40 }), ts: stamp(), u: stamp() } },
+  records: { max: 5000, optional: ['status', 'info', 'cents', 'qty', 'date', 'u'], shape: { id: id(), type: s.oneOf(RECORD_TYPES), title: s.string({ min: 1, max: 100 }), status: s.string({ max: 40 }), info: long(2000), cents: posMoney(), qty: s.number({ integer: true, min: 0, max: 1e9 }), date: date(), u: stamp() } },
+  audit: { max: 600, optional: ['u'], shape: { id: id(), text: s.string({ min: 1, max: 160 }), ts: stamp(), u: stamp() } },
   wallets: { max: 60, optional: ['archived', 'u'], shape: { id: id(), name: s.string({ min: 1, max: 40 }), kind: s.oneOf(['conta', 'poupanca', 'dinheiro', 'cartao', 'investimento']), initial: money(), color: s.oneOf(['orange', 'ink', 'green', 'blue', 'purple', 'red', 'teal', 'gold']), archived: s.boolean(), u: stamp() } },
   transactions: { max: 20000, optional: ['to', 'note', 'u'], shape: { id: id(), date: date(), desc: s.string({ min: 1, max: 80 }), cents: posMoney(), type: s.oneOf(['in', 'out', 'transfer']), wallet: id(), to: id(), cat: s.string({ min: 1, max: 30 }), note: s.string({ max: 200 }), u: stamp() } },
   budgets: { max: 60, optional: ['u'], shape: { cat: s.string({ min: 1, max: 30 }), limit: posMoney(), u: stamp() } },
@@ -26,9 +36,12 @@ const COLLECTIONS = {
   habits: { max: 60, optional: ['u'], shape: { id: id(), name: s.string({ min: 1, max: 40 }), days: s.array(date(), { max: 800 }), u: stamp() } },
   shopping: { max: 1000, optional: ['qty', 'price', 'u'], shape: { id: id(), text: s.string({ min: 1, max: 80 }), done: s.boolean(), qty: s.number({ integer: true, min: 1, max: 999 }), price: posMoney(), u: stamp() } },
 };
-const PREFS = s.object({ theme: s.oneOf(['system', 'light', 'dark']), hide: s.boolean() }, { optional: ['theme', 'hide'] });
+const PREF_KEYS = { theme: s.oneOf(['system', 'light', 'dark']), hide: s.boolean(), plan: s.oneOf(['personal', 'business', 'enterprise']), aiFinance: s.boolean(), aiNotes: s.boolean(), aiWrite: s.boolean() };
+const PREFS = s.object(PREF_KEYS, { optional: Object.keys(PREF_KEYS) });
+const SETUP_KEYS = { org: s.string({ max: 80 }), segment: s.string({ max: 60 }), size: s.string({ max: 30 }), role: s.string({ max: 60 }), goals: long(600), departments: s.string({ max: 300 }), tone: s.string({ max: 40 }), instructions: long(2000), phone: s.string({ max: 30 }), taxid: s.string({ max: 30 }), country: s.string({ max: 2 }), currency: s.string({ max: 3 }), timezone: s.string({ max: 40 }), domains: s.string({ max: 200 }), done: s.boolean(), u: stamp() };
+const SETUP = s.object(SETUP_KEYS, { optional: Object.keys(SETUP_KEYS) });
 
-const emptyData = () => ({ v: 1, ...Object.fromEntries(Object.keys(COLLECTIONS).map((k) => [k, []])), prefs: { theme: 'system', hide: false }, deleted: {} });
+const emptyData = () => ({ v: 1, ...Object.fromEntries(Object.keys(COLLECTIONS).map((k) => [k, []])), prefs: { theme: 'system', hide: false }, setup: {}, deleted: {} });
 
 // Devolve { ok, data } ou { ok:false, error }. Itens inválidos invalidam o documento inteiro: melhor recusar que guardar lixo.
 function sanitize(input) {
@@ -51,6 +64,9 @@ function sanitize(input) {
   const prefs = PREFS(input.prefs || {}, 'prefs');
   if (!prefs.ok) return { ok: false, error: prefs.error };
   out.prefs = { ...out.prefs, ...prefs.value };
+  const setup = SETUP(input.setup || {}, 'setup');
+  if (!setup.ok) return { ok: false, error: setup.error };
+  out.setup = setup.value;
   if (input.deleted && typeof input.deleted === 'object' && !Array.isArray(input.deleted)) {
     for (const [k, ts] of Object.entries(input.deleted).slice(0, 3000)) if (/^[\w-]{1,40}$/.test(k) && Number.isFinite(ts)) out.deleted[k] = ts;
   }
@@ -75,4 +91,4 @@ function createDataStore(dataDir) {
   };
 }
 
-module.exports = { sanitize, emptyData, createDataStore, COLLECTIONS };
+module.exports = { sanitize, emptyData, createDataStore, COLLECTIONS, RECORD_TYPES, CHANNEL_KINDS };
