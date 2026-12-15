@@ -4,7 +4,7 @@
   const selectedPlan = (() => { try { return localStorage.getItem('nairbo.plan') || 'personal'; } catch { return 'personal'; } })();
   const businessMenu = [
     ['workspace/team','Equipe Team','users','workspace'], ['workspace/chats','Chats','message-circle','workspace'],
-    ['workspace/rooms','Salas','messages-square','workspace'], ['workspace/departments','Departamentos','network','workspace'],
+    ['workspace/rooms','Salas','messages-square','workspace'], ['workspace/channels','Categorias e canais','folder-tree','workspace'], ['workspace/departments','Departamentos','network','workspace'],
     ['workspace/projects','Projetos','briefcase-business','workspace'], ['workspace/calendar','Calendário da equipe','calendar-days','workspace'],
     ['workspace/approvals','Aprovações','clipboard-check','workspace'], ['workspace/crm','CRM e clientes','contact-round','workspace'],
     ['workspace/suppliers','Fornecedores e compras','truck','workspace'], ['workspace/inventory','Estoque e produtos','package','workspace'],

@@ -31,6 +31,26 @@
     chevron: 'M9 6l6 6-6 6', left: 'M15 6l-6 6 6 6', alert: 'M12 9v4m0 4h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', info: 'M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z',
     percent: 'M19 5L5 19M7 9a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', calc: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', key: 'M15 7a4 4 0 11-3.9 5H3v-2h2v-2h2V8h4.1A4 4 0 0115 7z', fuel: 'M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16M4 21h10M14 9h2a2 2 0 012 2v6a1.5 1.5 0 003 0V8l-3-3M7 8h4', ruler: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2', coin: 'M12 21a9 9 0 100-18 9 9 0 000 18zM14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5', receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', cloud: 'M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0117.5 18z', bell: 'M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', reset: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5', dots: 'M5 12h.01M12 12h.01M19 12h.01', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4', book: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13', users: 'M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8zm10 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75', layers: 'M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5', 'message-circle': 'M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8v.5z', workflow: 'M4 4h6v6H4zM14 14h6v6h-6zM7 10v3a3 3 0 003 3h4M17 14v-3a3 3 0 00-3-3h-4', plug: 'M9 7V3M15 7V3M8 7h8v5a4 4 0 01-8 0V7zm4 9v5',
   };
+  Object.assign(PATHS, {
+    'messages-square':'M21 15a3 3 0 01-3 3H8l-5 3V6a3 3 0 013-3h12a3 3 0 013 3zM8 9h8M8 13h5',
+    network:'M12 3v6m0 0l-7 5m7-5l7 5M5 14v6h14v-6M9 3h6v6H9z',
+    'briefcase-business':'M3 7h18v14H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2',
+    'calendar-days':'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 18h2',
+    'clipboard-check':'M8 4h8v3H8zM6 5H4v16h16V5h-2M8 13l3 3 5-6',
+    'contact-round':'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0M19 4h2M20 3v2',
+    truck:'M2 6h13v12H2zM15 10h4l3 4v4h-7zM6 21a2 2 0 100-4 2 2 0 000 4zM18 21a2 2 0 100-4 2 2 0 000 4z',
+    package:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4',
+    webhook:'M8 8a3 3 0 115-2M16 16a3 3 0 11-5 2M7 17a3 3 0 11-2-5M10 7l4 10M7 10l10 4',
+    'key-round':'M14 10a4 4 0 11-7.5 2H2v-3h3V6h3.5A4 4 0 0114 10zM18 3l3 3M17 7l2-2',
+    'building-2':'M3 21V4l9-2v19M12 8h9v13M7 7h1M7 11h1M7 15h1M16 12h1M16 16h1M2 21h20',
+    'shield-check':'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8 12l3 3 5-6',
+    'file-search':'M6 3h9l5 5v13H6zM14 3v6h6M9 13h5M9 17h3M17 17l4 4',
+    'lock-keyhole':'M5 10h14v11H5zM8 10V7a4 4 0 118 0v3M12 14v3',
+    scale:'M12 3v18M5 6h14M5 6l-3 7h6zM19 6l-3 7h6zM8 21h8',
+    'chart-no-axes-combined':'M3 3v18h18M7 14l4-4 4 3 6-7M17 6h4v4',
+    'database-backup':'M4 5c0-3 16-3 16 0s-16 3-16 0v14c0 3 16 3 16 0V5M4 12c0 3 16 3 16 0M12 16v5m-3-3l3 3 3-3',
+    'folder-tree':'M3 5h7l2 2h9v13H3zM8 10v6m0-3h6m0 0v-3m0 3v3'
+  });
   function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
