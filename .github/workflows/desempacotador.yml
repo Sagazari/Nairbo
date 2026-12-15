@@ -18,31 +18,28 @@ jobs:
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
-        with:
-          persist-credentials: true
 
-      - name: Localizar e descompactar ZIPs
+      - name: Descompactar ZIPs diretamente na raiz
+        shell: bash
         run: |
-          shopt -s nocaseglob
-
           mapfile -d '' zips < <(
-            find . -type f -iname '*.zip' \
-              -not -path './.git/*' -print0
+            find . -maxdepth 1 -type f -iname '*.zip' -print0
           )
 
           if [ ${#zips[@]} -eq 0 ]; then
-            echo "Nenhum arquivo ZIP encontrado."
+            echo "Nenhum ZIP encontrado."
             exit 1
           fi
 
           for zip in "${zips[@]}"; do
-            echo "Descompactando: $zip"
+            echo "Extraindo: $zip"
 
             temp=$(mktemp -d)
-
             unzip -q "$zip" -d "$temp"
 
-            entries=("$temp"/* "$temp"/.[!.]*)
+            mapfile -d '' entries < <(
+              find "$temp" -mindepth 1 -maxdepth 1 -print0
+            )
 
             if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
               rsync -a --exclude='.git/' "${entries[0]}/" ./
@@ -61,8 +58,9 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "Nenhuma alteração para salvar."
+            echo "Nenhuma alteração."
           else
-            git commit -m "Descompactar e atualizar projetos"
+            git commit -m "Atualizar projeto automaticamente"
             git push
           fi
+          
