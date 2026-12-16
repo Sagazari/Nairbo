@@ -35,7 +35,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 
 function createAI({ env, dataDir, store, files }) {
-  const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
+  const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DEFAULT_MODELS;
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
@@ -143,7 +143,7 @@ function createAI({ env, dataDir, store, files }) {
     }
     goodModel = 0;
     if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
-    const why = last.status === 429 ? 'As duas chaves atingiram o limite de uso do Gemini. Tente de novo em alguns minutos.' : [400, 401, 403].includes(last.status) ? 'O Gemini recusou o pedido. Confira as chaves GEMINI_API_KEY no servidor.' : 'Não consegui falar com o Gemini agora. Tente de novo.';
+    const why = last.status === 429 ? 'Todas as chaves configuradas atingiram o limite de uso. Tente novamente em alguns minutos.' : [400, 401, 403].includes(last.status) ? 'O Gemini recusou o pedido. Confira as variáveis GEMINI_API_KEY até GEMINI_API_KEY_7 no servidor.' : 'Não consegui falar com o Gemini agora. Tente de novo.';
     throw Object.assign(new Error(why), { friendly: true });
   }
 
@@ -164,7 +164,7 @@ function createAI({ env, dataDir, store, files }) {
     const text = String(b.text || '').trim().slice(0, 12000);
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
-    if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: defina GEMINI_API_KEY no servidor.' });
+    if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure pelo menos uma chave de API no servidor.' });
     if (busy.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
     busy.add(user.id);
