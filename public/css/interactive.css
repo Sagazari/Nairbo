@@ -22,3 +22,24 @@
 }
 .ni-card,.ni-callout{animation:ni-water-reveal .72s cubic-bezier(.2,.75,.25,1) both}
 @media(prefers-reduced-motion:reduce){.ni-card,.ni-callout{animation:none}}
+
+
+/* Logs internos acessíveis ao tocar no status de geração. */
+.thinking-status{appearance:none;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.thinking-status:focus-visible{outline:2px solid var(--orange);outline-offset:4px;border-radius:4px}
+.activity-log{margin-top:9px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);max-height:220px;overflow:auto}
+.activity-entry{display:flex;align-items:flex-start;gap:8px;padding:5px 0;color:var(--text-2);font-size:11px;line-height:1.45}
+.activity-dot{width:6px;height:6px;flex:none;margin-top:5px;border-radius:50%;background:var(--orange)}
+/* O formulário entra em ondas, campo por campo, de cima para baixo. */
+@keyframes ni-field-wave{from{opacity:0;clip-path:inset(0 0 100% 0);transform:translateY(-7px)}to{opacity:1;clip-path:inset(0 0 0 0);transform:translateY(0)}}
+.ni-form .ni-field,.ni-form>.ni-btn{animation:ni-field-wave .48s cubic-bezier(.2,.75,.25,1) both}
+.ni-form .ni-field:nth-child(1){animation-delay:.04s}
+.ni-form .ni-field:nth-child(2){animation-delay:.10s}
+.ni-form .ni-field:nth-child(3){animation-delay:.16s}
+.ni-form .ni-field:nth-child(4){animation-delay:.22s}
+.ni-form .ni-field:nth-child(5){animation-delay:.28s}
+.ni-form .ni-field:nth-child(6){animation-delay:.34s}
+.ni-form .ni-field:nth-child(7){animation-delay:.40s}
+.ni-form .ni-field:nth-child(8){animation-delay:.46s}
+.ni-form>.ni-btn{animation-delay:.52s}
+@media(prefers-reduced-motion:reduce){.ni-form .ni-field,.ni-form>.ni-btn{animation:none}}
