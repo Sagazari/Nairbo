@@ -1,4 +1,4 @@
-/* Nairbo IA: conversa com o Gemini, anexos, arquivos criados e acompanhamento do que está sendo feito. */
+/* Nairbo AI: conversas, anexos, arquivos criados e prévia segura de HTML. */
 (function () {
   const { h, svg, icon, toast, api, modal } = UI; const F = NB; const S = window.Store; const P = (window.Pages = window.Pages || {});
 
@@ -70,9 +70,7 @@
     try {
       const res = await fetch(`/api/files/${f.id}?baixar`, { credentials: 'same-origin' });
       if (!res.ok) throw new Error('Não consegui abrir o HTML.');
-      const source = await res.text();
-      const frame = h('iframe', { class: 'html-preview-frame', title: 'Prévia de ' + f.name, sandbox: 'allow-scripts allow-forms', referrerpolicy: 'no-referrer' });
-      frame.srcdoc = source;
+      const frame = h('iframe', { class: 'html-preview-frame', title: 'Prévia de ' + f.name, sandbox: 'allow-scripts allow-forms', allowfullscreen: true, referrerpolicy: 'no-referrer', src: `/api/files/${f.id}?preview` });
       const body = h('div', { class: 'html-preview' },
         h('div', { class: 'html-preview-toolbar' },
           h('span', { class: 'muted', text: f.name }),
