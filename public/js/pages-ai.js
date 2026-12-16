@@ -13,13 +13,18 @@
     const n = 'ni' + (++marks);
     const grad = (name, x1, y1, x2, y2, stops) => svg('linearGradient', { id: n + name, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, stops.map(([offset, c]) => svg('stop', { offset, class: 'ni-' + c })));
     const part = (kind, d, g) => svg('path', { class: 'ni-' + kind, d, fill: `url(#${n}${g})` });
-    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '210 143 840 840', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
-      svg('defs', {},
-        grad('w', 560, 330, 620, 720, [[0, 's1'], [0.45, 's1'], [1, 's3']]),
-        grad('o', 660, 390, 760, 700, [[0, 'o1'], [0.5, 'o2'], [1, 'o3']]),
-        grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's1'], [0.55, 's1'], [0.75, 'o2'], [1, 'o1']])),
-      svg('g', { class: 'ni-star' }, part('white', MARK.white, 'w'), part('orange', MARK.orange, 'o')),
-      part('ring', MARK.ring, 'r'));
+    // CSS não anima o gradiente em si, então o laranja e o brilho usam animação do próprio SVG.
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const move = (g, type, from, to, dur) => { if (!still) g.append(svg('animateTransform', { attributeName: 'gradientTransform', type, from, to, dur, repeatCount: 'indefinite' })); return g; };
+    const star = move(grad('s', 450, 545, 830, 545, [[0, 's1'], [0.4, 's1'], [0.52, 'o1'], [0.7, 'o2'], [1, 'o3']]), 'rotate', '0 638 545', '360 638 545', '2.4s');
+    const shine = svg('linearGradient', { id: n + 'h', gradientUnits: 'userSpaceOnUse', x1: 40, y1: 920, x2: 300, y2: 800 }, [[0, 0], [0.5, 1], [1, 0]].map(([offset, o]) => svg('stop', { offset, class: 'ni-sh', 'stop-opacity': o })));
+    move(shine, 'translate', '0 0', '1150 -540', '1.6s');
+    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '190 107 896 896', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
+      svg('defs', {}, star,
+        grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's2'], [0.5, 's1'], [0.75, 'o2'], [1, 'o1']]),
+        shine),
+      svg('g', { class: 'ni-star' }, part('white', MARK.white, 's'), part('orange', MARK.orange, 's')),
+      svg('g', { class: 'ni-orbit' }, part('ring', MARK.ring, 'r'), still ? null : part('shine', MARK.ring, 'h')));
   }
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
@@ -129,6 +134,17 @@
     ['note', 'Crie um arquivo com um plano de ação para a minha semana'], ['shield', 'Me ajude a investigar um erro de login com SSO'],
   ];
 
+  // ---------- Etapas do carregando: cada uma tem sua animação em nova.css ----------
+  const STAGES = [
+    ['recover', /erro|falh|recuper|reconect|error|retry/i],
+    ['finish', /finaliz|conclu|finishing|wrapping|final/i],
+    ['test', /test|valid|verific|revis|confer|check/i],
+    ['search', /pesquis|busc|procur|analis|consult|list|lendo|resum|search|analy|research|look|review/i],
+    ['organize', /organiz|planej|estrutur|orden|agrup|plan|structur|outlin/i],
+    ['build', /cri|constru|mont|escrev|gera|adicion|public|registr|prepar|creat|build|draft|writ|generat|design/i],
+  ];
+  const stageOf = (text) => (STAGES.find(([, re]) => re.test(text)) || ['think'])[0];
+
   // ---------- Página ----------
   let live = null; // conversa respondendo agora (sobrevive à troca de tela)
   P.ia = async (ctx) => {
@@ -190,13 +206,22 @@
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
       let answer = '', frame = 0, changed = false, done = false, tries = 0;
       const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
-      const setStatus = (t) => { b.thinking.lastChild.textContent = t.replace(/[.…]+$/, '') + '…'; if (!b.thinking.isConnected) b.tools.before(b.thinking); };
+      // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
+      let queue = [], timer = 0;
+      const show = () => {
+        const next = queue.shift(); if (!next) { timer = 0; return; }
+        b.thinking.dataset.stage = next.kind; b.thinking.lastChild.textContent = next.text.replace(/[.…]+$/, '') + '…';
+        if (!b.thinking.isConnected) b.tools.before(b.thinking);
+        timer = setTimeout(show, 1100);
+      };
+      const setStatus = (text, kind) => { queue = [...queue.slice(-3), { text, kind: kind || stageOf(text) }]; if (!timer) show(); };
+      const hush = () => { clearTimeout(timer); timer = 0; queue = []; b.thinking.remove(); };
       const reset = () => { answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
       const handle = (ev) => {
         if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
-        else if (ev.t === 'status') setStatus(ev.text);
+        else if (ev.t === 'status') setStatus(ev.text, ev.kind);
         else if (ev.t === 'step') step(b, ev.label, ev.ok);
-        else if (ev.t === 'text') { b.thinking.remove(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
+        else if (ev.t === 'text') { if (ev.v.trim()) hush(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'error') b.body.append(h('p', { class: 'error-text', text: ev.error }));
@@ -214,7 +239,7 @@
           }
         } catch { /* conexão caiu: tenta de novo abaixo */ }
         if (done) break;
-        setStatus('Reconectando');
+        setStatus('Conexão caiu, recuperando', 'recover');
         await awake(); await new Promise((r) => setTimeout(r, Math.min(8000, 800 * ++tries)));
         try {
           res = await fetch(`/api/ai/chats/${chatId}/stream`, { credentials: 'same-origin' });
@@ -229,6 +254,7 @@
           res = null;
         } catch { res = null; }
       }
+      hush();
       if (frame) cancelAnimationFrame(frame);
       const errs = [...b.body.querySelectorAll(':scope > p.error-text, :scope > p.muted')];
       if (answer) b.body.replaceChildren(markdown(answer), ...errs);
