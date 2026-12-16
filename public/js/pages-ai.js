@@ -282,7 +282,7 @@
       }
       hush();
       if (frame) cancelAnimationFrame(frame);
-      const errs = [...b.body.querySelectorAll(':scope > p.error-text, :scope > p.muted')];
+      const errs = [...b.body.querySelectorAll(':scope > .error-box, :scope > p.error-text, :scope > p.muted')];
       if (answer) b.body.replaceChildren(markdown(answer), ...errs);
       if (answer || !b.tools.hasChildNodes()) finish(b, answer);
       box.running(false); if (live && live.node === node) live = null; delete document.body.dataset.streaming; stopAsked = false;
