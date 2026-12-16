@@ -15,6 +15,20 @@
     root.append(section('Perfil', 'Como você aparece no app.', UI.field('Nome', nameIn, u.hasPassword ? 'É também o nome que você usa para entrar.' : 'Sua conta entra pelo Google.'),
       h('div', {}, L.btn('Salvar nome', { kind: 'primary', onclick: (e) => busy(e.currentTarget, async () => { try { const r = await api('POST', '/api/profile', { name: nameIn.value }); S.user = r.user; say(pm, 'Nome atualizado.'); document.dispatchEvent(new CustomEvent('nb:user')); } catch (err) { say(pm, err.message, true); } }) })), pm));
 
+    // Foto de perfil
+    const avatarFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+    const avatarPreview = h('img', { class: 'profile-preview', src: u.avatar || '', alt: 'Foto de perfil', hidden: !u.avatar });
+    const avatarStatus = msg();
+    avatarFile.addEventListener('change', async () => {
+      const f = avatarFile.files && avatarFile.files[0]; if (!f) return;
+      if (f.size > 180 * 1024) { say(avatarStatus, 'A imagem precisa ter até 180 KB.', true); return; }
+      if (!/^image\\/(png|jpeg|webp)$/.test(f.type)) { say(avatarStatus, 'Use PNG, JPG ou WebP.', true); return; }
+      const reader = new FileReader();
+      reader.onload = async () => { try { const avatar = String(reader.result || ''); const r = await api('POST', '/api/profile', { name: nameIn.value, avatar }); S.user = r.user; avatarPreview.src = avatar; avatarPreview.hidden = false; say(avatarStatus, 'Foto de perfil atualizada.'); document.dispatchEvent(new CustomEvent('nb:user')); } catch (e) { say(avatarStatus, e.message, true); } };
+      reader.readAsDataURL(f);
+    });
+    root.append(section('Foto de perfil', 'Escolha uma imagem que identifique sua conta.', h('div', { class: 'profile-edit' }, avatarPreview, L.btn('Escolher imagem', { kind: 'primary', ico: 'image', onclick: () => avatarFile.click() }), avatarFile), avatarStatus));
+
     // E-mail
     const needMail = !u.email || !u.emailVerified;
     const emailIn = h('input', { class: 'input', type: 'email', value: u.email, maxlength: 120, autocomplete: 'email', placeholder: 'voce@exemplo.com' }); const em = msg(); const codeBox = h('div', { class: 'form-grid', hidden: true });
