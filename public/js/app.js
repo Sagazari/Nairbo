@@ -11,7 +11,8 @@
     return [
       { id: 'ia', title: 'IA', open: true, items: F_('ia') },
       { id: 'inicio', title: 'Início', open: true, items: F_('') },
-      { id: 'salas', title: 'Organizações', open: true, items: [['organizacoes', 'Todas as organizações', 'building']] },\n      { id: 'organizacao', title: 'Empresa', open: true, items: [['convites','Convites','mail'],['suporte','Suporte','life-buoy']] },
+      { id: 'salas', title: 'Organizações', open: true, items: [['organizacoes', 'Todas as organizações', 'building']] },
+      { id: 'organizacao', title: 'Empresa', open: true, items: [['convites','Convites','mail'],['suporte','Suporte','life-buoy']] },
       { id: 'fin', title: 'Finanças', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
       { id: 'rot', title: 'Rotina', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
@@ -81,7 +82,7 @@
     const menu = h('div', { class: 'user-menu' }, h('button', { class: 'avatar', type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Menu da conta' }, u.avatar ? h('img', { src: u.avatar, alt: '' }) : initials));
     const pop = h('div', { class: 'popover', role: 'menu', hidden: true }, h('div', { class: 'pop-head' }, h('b', { text: u.name }), h('span', { class: 'muted', text: u.email || 'Sem e-mail' })), h('a', { role: 'menuitem', href: '#/config', onclick: () => { pop.hidden = true; } }, icon('settings'), 'Configurações'), h('button', { role: 'menuitem', type: 'button', onclick: async () => { await S.flush(); await UI.api('POST', '/api/auth/logout', {}); location.href = '/'; } }, icon('logout'), 'Sair'));
     menu.append(pop); const btn = menu.querySelector('.avatar'); btn.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); }); document.addEventListener('click', () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); });
-    document.addEventListener('nb:user', () => { menu.querySelector('.avatar').textContent = S.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase(); pop.querySelector('b').textContent = S.user.name; });
+    document.addEventListener('nb:user', () => { const a=menu.querySelector('.avatar'); a.replaceChildren(S.user.avatar ? h('img', { src: S.user.avatar, alt: '' }) : document.createTextNode(S.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())); pop.querySelector('b').textContent = S.user.name; });
     document.getElementById('top-actions').replaceChildren(h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Busca rápida (Ctrl+K)', title: 'Busca rápida (Ctrl+K)', onclick: () => palette() }, icon('search')), hide, UI.themeButton(), menu);
   }
 
