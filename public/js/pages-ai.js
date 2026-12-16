@@ -265,7 +265,7 @@
     async function follow(b, res) {
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
       let answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
-      const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; const privateView = answer.replace(/```nairbo[\\s\\S]*$/i, ''); b.body.replaceChildren(markdown(privateView)); if (near) toEnd(); };
+      const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; const privateView = answer.replace(/```nairbo[\s\S]*$/i, ''); b.body.replaceChildren(markdown(privateView)); if (near) toEnd(); };
       // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
       let queue = [], timer = 0;
       const show = () => {
