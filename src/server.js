@@ -8,7 +8,7 @@ const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publi
 const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
-const { createAI } = require('./ai');
+const { createAI } = require('./ai');\nconst { createOrgStore } = require('./orgs');
 const { createGoogleVerifier } = require('./google-token');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -27,7 +27,7 @@ function loadConfig(env = process.env) {
 
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
-  const store = createDataStore(cfg.dataDir);
+  const store = createDataStore(cfg.dataDir);\n  const orgs = createOrgStore(cfg.dataDir);
   const secret = loadSecret(cfg.dataDir, cfg.env);
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
@@ -243,7 +243,67 @@ function createServer(cfg) {
     const user = currentUser(req, res);
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
-    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
+    // Organizações, convites, canais e suporte: dados compartilhados no servidor.
+    if (pathname === '/api/accounts' && m === 'GET') {
+      const q=String(url.searchParams.get('q')||'').trim();
+      if(q.length<2)return sendJson(res,200,{accounts:[]});
+      return sendJson(res,200,{accounts:users.search(q,12).filter(x=>x.id!==user.id).map(x=>({id:x.id,name:x.name,avatar:x.avatar||''}))});
+    }
+    if (pathname === '/api/orgs' && m === 'GET') return sendJson(res,200,{organizations:orgs.list(user.id)});
+    if (pathname === '/api/orgs' && m === 'POST') {
+      const b=await readJson(req,res,4096);if(!b)return;
+      const name=String(b.name||'').trim(),desc=String(b.description||'').trim();
+      if(name.length<2||name.length>60)return sendJson(res,400,{error:'O nome precisa ter de 2 a 60 caracteres.'});
+      return sendJson(res,201,{organization:orgs.create(user.id,name,desc)});
+    }
+    if (pathname === '/api/invites' && m === 'GET') return sendJson(res,200,{invites:orgs.invites(user.id)});
+    if (pathname.startsWith('/api/invites/') && pathname.endsWith('/respond') && m === 'POST') {
+      const b=await readJson(req,res,1024);if(!b)return;
+      const i=orgs.respond(user.id,pathname.split('/')[3],b.accept===true);
+      return i?sendJson(res,200,{invite:i}):sendJson(res,404,{error:'Convite não encontrado ou já respondido.'});
+    }
+    if (pathname.startsWith('/api/orgs/')) {
+      const parts=pathname.split('/').filter(Boolean),oid=parts[2],o=orgs.get(oid);
+      if(!o||!o.members.some(x=>x.userId===user.id))return sendJson(res,404,{error:'Organização não encontrada.'});
+      if(parts.length===3&&m==='GET')return sendJson(res,200,{organization:o});
+      if(parts[3]==='invite'&&m==='POST'){
+        const b=await readJson(req,res,2048);if(!b)return;
+        const target=users.search(String(b.username||''),12).find(x=>loginKey(x.name)===loginKey(b.username));
+        if(!target)return sendJson(res,404,{error:'Conta não encontrada. Confira o nome.'});
+        const i=orgs.invite(user.id,oid,target.id,b.role);
+        return i?sendJson(res,201,{invite:i}):sendJson(res,403,{error:'Você não tem permissão ou a pessoa já é membro.'});
+      }
+      if(parts[3]==='members'&&parts[4]&&m==='DELETE')return orgs.removeMember(user.id,oid,parts[4])?sendJson(res,200,{ok:true}):sendJson(res,403,{error:'Você não pode remover este membro.'});
+      if(parts[3]==='members'&&parts[4]&&m==='PATCH'){
+        const b=await readJson(req,res,2048);if(!b)return;
+        return orgs.setRole(user.id,oid,parts[4],b.role,b.permissions)?sendJson(res,200,{ok:true}):sendJson(res,403,{error:'Você não pode alterar este membro.'});
+      }
+      if(parts[3]==='channels'&&m==='POST'){
+        const b=await readJson(req,res,4096);if(!b)return;const name=String(b.name||'').trim();
+        if(name.length<2||name.length>40)return sendJson(res,400,{error:'Nome de canal inválido.'});
+        const c=orgs.addChannel(user.id,oid,name,b.kind,String(b.topic||''));return c?sendJson(res,201,{channel:c}):sendJson(res,403,{error:'Sem permissão para criar canais.'});
+      }
+      if(parts[3]==='channels'&&parts[4]&&parts[5]==='messages'&&m==='POST'){
+        const b=await readJson(req,res,8192);if(!b)return;const msg=orgs.post(user.id,oid,parts[4],String(b.text||''));
+        return msg?sendJson(res,201,{message:msg}):sendJson(res,403,{error:'Sem permissão para enviar mensagem neste canal.'});
+      }
+      if(parts[3]==='settings'&&m==='PATCH'){
+        const b=await readJson(req,res,350000);if(!b)return;const updated=orgs.update(user.id,oid,b);
+        return updated?sendJson(res,200,{organization:updated}):sendJson(res,403,{error:'Sem permissão para alterar a organização.'});
+      }
+    }
+    if(pathname==='/api/support/tickets'&&m==='GET')return sendJson(res,200,{tickets:orgs.tickets(user.id)});
+    if(pathname==='/api/support/tickets'&&m==='POST'){
+      const b=await readJson(req,res,8192);if(!b)return;
+      const title=String(b.title||'').trim(),description=String(b.description||'').trim();
+      if(title.length<3||title.length>120||description.length<5||description.length>3000)return sendJson(res,400,{error:'Preencha título e descrição do chamado.'});
+      return sendJson(res,201,{ticket:orgs.createTicket(user.id,title,String(b.category||'Geral'),description)});
+    }
+    if(pathname.startsWith('/api/support/tickets/')&&pathname.endsWith('/messages')&&m==='POST'){
+      const b=await readJson(req,res,8192);if(!b)return;const t=orgs.reply(user.id,pathname.split('/')[4],String(b.text||''));
+      return t?sendJson(res,200,{ticket:t}):sendJson(res,404,{error:'Chamado não encontrado ou encerrado.'});
+    }
+\n    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
 
     if (pathname === '/api/files' && m === 'POST') {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
