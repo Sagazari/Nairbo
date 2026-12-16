@@ -3,7 +3,7 @@
   'use strict';
   const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined&&text!==null)n.textContent=String(text); return n; };
   const arr = (v,max) => Array.isArray(v)?v.slice(0,max||40):[];
-  const prompt = text => window.dispatchEvent(new CustomEvent('nairbo:prompt',{detail:{text:String(text||'').slice(0,12000)}}));
+  const prompt = text => { const value=String(text||'').slice(0,12000); if(typeof window.__nairboPrompt==='function') window.__nairboPrompt(value); else window.dispatchEvent(new CustomEvent('nairbo:prompt',{detail:{text:value}})); };
   const btn = (label,fn,cls) => { const b=el('button',cls||'ni-btn',label); b.type='button'; b.addEventListener('click',fn); return b; };
   const card = (title,sub) => { const root=el('section','ni-card'),head=el('div','ni-card-head'),copy=el('div','ni-card-title'); if(title)copy.append(el('h3','',title)); if(sub)copy.append(el('p','',sub)); head.append(copy);root.append(head);return root; };
   function quiz(s){
