@@ -14,3 +14,11 @@
 .ni-bars{display:grid;gap:10px}.ni-bar-row{display:grid;grid-template-columns:minmax(72px,100px) minmax(0,1fr) auto;align-items:center;gap:8px;font-size:11px}.ni-bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}.ni-bar-track{height:9px;background:var(--surface-2);border-radius:99px;overflow:hidden}.ni-bar-fill{display:block;height:100%;background:var(--orange);border-radius:99px}.ni-bar-value{font-variant-numeric:tabular-nums}
 @media(max-width:520px){.ni-card{padding:13px;margin:14px 0}.ni-quiz-footer{grid-template-columns:1fr 1fr}.ni-quiz-footer>.ni-muted{grid-column:1/-1}.ni-quiz-footer .ni-progress{display:none}.ni-flash-grid{grid-template-columns:1fr}.ni-bar-row{grid-template-columns:75px minmax(0,1fr) auto}}
 @media(prefers-reduced-motion:reduce){.ni-progress>span{transition:none}}
+
+/* Entrada dos componentes: revelação vertical suave, de cima para baixo. */
+@keyframes ni-water-reveal{
+  from{opacity:.72;clip-path:inset(0 0 100% 0);transform:translateY(-5px)}
+  to{opacity:1;clip-path:inset(0 0 0 0);transform:translateY(0)}
+}
+.ni-card,.ni-callout{animation:ni-water-reveal .72s cubic-bezier(.2,.75,.25,1) both}
+@media(prefers-reduced-motion:reduce){.ni-card,.ni-callout{animation:none}}
