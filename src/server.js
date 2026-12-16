@@ -323,9 +323,13 @@ function createServer(cfg) {
     }
 
     if (pathname === '/api/profile' && m === 'POST') {
-      const b = await readJson(req, res, 2048); if (!b) return;
+      const b = await readJson(req, res, 300000); if (!b) return;
       const name = cleanName(b.name);
       if (!validName(name)) return sendJson(res, 400, { error: 'Use de 2 a 40 caracteres no nome.' });
+      if (typeof b.avatar === 'string') {
+        if (b.avatar.length > 280000 || !/^data:image\\/(png|jpeg|webp);base64,/.test(b.avatar)) return sendJson(res, 400, { error: 'Foto inválida ou muito grande. Use PNG, JPG ou WebP de até 180 KB.' });
+        user.avatar = b.avatar;
+      }
       if (user.password && loginKey(name) !== user.login && users.loginTaken(name)) return sendJson(res, 409, { error: 'Esse nome já está em uso.' });
       user.name = name; if (user.password) user.login = loginKey(name);
       users.save(user); return sendJson(res, 200, { user: publicUser(user) });
