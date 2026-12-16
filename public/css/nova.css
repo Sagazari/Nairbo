@@ -184,3 +184,25 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .error-log-content { display: grid; gap: 4px; min-width: 0; }
 .error-log-content b { font-size: 12px; font-weight: 650; color: var(--text-2); }
 .error-log-content pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--text-3); background: var(--surface-2); border-radius: 8px; padding: 8px; }
+
+
+/* Pesquisa web: fontes em sequência, estilo trilha/escadinha */
+.web-research-wrap { display: grid; gap: 7px; min-width: 0; }
+.web-research { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); max-width: 100%; }
+.web-research-head { display: flex; align-items: center; gap: 7px; color: var(--text-2); font-size: 12px; font-weight: 650; }
+.web-research-head > .icon { width: 15px; height: 15px; color: var(--orange); }
+.web-research-count { margin-left: auto; color: var(--text-3); font-size: 11px; font-weight: 500; }
+.web-research-list { display: grid; gap: 6px; padding-left: 4px; }
+.web-source { display: grid; grid-template-columns: 25px minmax(0,1fr) 14px; align-items: center; gap: 9px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); text-decoration: none; background: var(--surface-2); min-width: 0; }
+.web-source:nth-child(2) { margin-left: 10px; } .web-source:nth-child(3) { margin-left: 20px; } .web-source:nth-child(4) { margin-left: 30px; } .web-source:nth-child(5) { margin-left: 40px; } .web-source:nth-child(6) { margin-left: 50px; }
+.web-source-step { color: var(--text-3); font: 10px ui-monospace, monospace; }
+.web-source-main { display: grid; gap: 2px; min-width: 0; }
+.web-source-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.web-source-main small { color: var(--text-3); font-size: 10px; }
+.web-source > .icon { width: 13px; height: 13px; color: var(--text-3); }
+.web-research-pending { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
+.web-research-pending .icon { width: 15px; height: 15px; }
+.web-research.complete .web-research-head > .icon { color: var(--pos); }
+/* A marca fica parada em repouso; somente o símbolo do assistente em processamento gira. */
+.ni-mark, .ni-mark * { animation: none !important; }
+.working .bot-ico .ni-mark { animation: ni-working-spin 1.5s linear infinite !important; }
