@@ -43,8 +43,15 @@ function createFileStore(dataDir) {
       const f = index(uid)[id]; if (!f) return null;
       try { return { ...f, buf: fs.readFileSync(path.join(dir(uid), id)) }; } catch { return null; }
     },
-    serve(uid, id, res, download) {
+    serve(uid, id, res, download, preview = false) {
       const f = api.get(uid, id); if (!f) return sendJson(res, 404, { error: 'Arquivo não encontrado.' });
+      if (preview) {
+        if (f.mime !== 'text/html') return sendJson(res, 415, { error: 'A prévia aceita somente arquivos HTML.' });
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Security-Policy', "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src https:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': f.size, 'Cache-Control': 'private, no-store', 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}` });
+        return res.end(f.buf);
+      }
       const inline = !download && INLINE.has(f.mime);
       res.writeHead(200, { 'Content-Type': inline ? f.mime : 'application/octet-stream', 'Content-Length': f.size, 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
       res.end(f.buf);
