@@ -167,8 +167,8 @@ function createAI({ env, dataDir, store, files }) {
     send({ t: 'websearch', phase: 'start', query });
     const payload = { query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
     if (['day', 'week', 'month', 'year'].includes(args.periodo)) payload.time_range = args.periodo;
-    const headers = { 'Content-Type': 'application/json' };
-    if (env.TAVILY_API_KEY) headers.Authorization = 'Bearer ' + env.TAVILY_API_KEY;
+    if (!env.TAVILY_API_KEY) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_API_KEY };
     const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal });
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).slice(0, 1200);
