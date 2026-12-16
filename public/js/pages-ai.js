@@ -126,7 +126,7 @@
     let chatId = conv ? conv.id : '', ctrl = null;
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
-    node.dataset.title = 'Nairbo IA';
+    node.dataset.title = 'Nairbo AI';
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
@@ -185,7 +185,7 @@
     const fresh = () => { if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
       h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
-      h('div', { class: 'ai-hero' }, h('span', { class: 'logo', role: 'img', 'aria-label': 'Nairbo' }), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
+      h('div', { class: 'ai-hero' }, spark('ai-hero-mark'), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
       h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: t })))));
