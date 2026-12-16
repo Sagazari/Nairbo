@@ -2,12 +2,12 @@
 (function () {
   const { h, svg, icon, toast, api, modal } = UI; const F = NB; const S = window.Store; const P = (window.Pages = window.Pages || {});
 
-  // Brilho de quatro pontas próprio da Nairbo (não é o logotipo oficial do Gemini).
+  // Símbolo Ni: N geométrico e i minúsculo com ponto.
   function spark(cls) {
-    const id = 'sg' + Math.random().toString(36).slice(2, 7);
-    return svg('svg', { class: 'spark ' + (cls || ''), viewBox: '0 0 24 24', 'aria-hidden': 'true' },
-      svg('defs', {}, svg('linearGradient', { id, x1: 0, y1: 1, x2: 1, y2: 0 }, svg('stop', { offset: 0, 'stop-color': '#ff5a1f' }), svg('stop', { offset: 1, 'stop-color': '#ffc233' }))),
-      svg('path', { d: 'M11 2c.7 5.800 3.2 8.3 9 9-5.8.7-8.3 3.2-9 9-.7-5.8-3.2-8.3-9-9 5.800-.7 8.3-3.2 9-9zM19.500 16c.25 2 1.1 2.850 3 3.100-1.900.25-2.750 1.100-3 3.100-.25-2-1.100-2.850-3-3.100 1.900-.25 2.750-1.100 3-3.100z', fill: `url(#${id})` }));
+    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '0 0 156 100', role: 'img', 'aria-label': 'Ni', focusable: 'false' },
+      svg('path', { d: 'M0 100V18C0 8 8 0 18 0H43L104 57V0H132V100H107L28 43V100Z', fill: 'currentColor' }),
+      svg('circle', { cx: 145, cy: 14, r: 8, fill: 'currentColor' }),
+      svg('rect', { x: 137, y: 34, width: 16, height: 66, fill: 'currentColor' }));
   }
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
@@ -66,11 +66,27 @@
   }
   const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.sql,.xml,.yml,.svg';
   function viewImage(id, name) { modal({ title: name || 'Imagem', body: h('img', { class: 'lightbox', src: '/api/files/' + id, alt: name || 'Imagem' }), actions: [() => h('a', { class: 'btn btn-primary', href: `/api/files/${id}?baixar`, download: name || '', text: 'Baixar' })] }); }
+  async function previewHTML(f) {
+    try {
+      const res = await fetch(`/api/files/${f.id}?baixar`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error('Não consegui abrir o HTML.');
+      const source = await res.text();
+      const frame = h('iframe', { class: 'html-preview-frame', title: 'Prévia de ' + f.name, sandbox: 'allow-scripts allow-forms', referrerpolicy: 'no-referrer' });
+      frame.srcdoc = source;
+      const body = h('div', { class: 'html-preview' },
+        h('div', { class: 'html-preview-toolbar' },
+          h('span', { class: 'muted', text: f.name }),
+          h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => { if (frame.requestFullscreen) frame.requestFullscreen().catch(() => toast('Tela cheia indisponível neste navegador.', { error: true })); } }, icon('maximize'), 'Tela cheia')),
+        frame);
+      modal({ title: 'Prévia HTML', body });
+    } catch (e) { toast(e.message || 'Falha ao abrir a prévia.', { error: true }); }
+  }
+
   function fileChip(f) {
     if (/^image\/(png|jpeg|webp|gif)$/.test(f.mime)) return h('button', { type: 'button', class: 'thumb', 'aria-label': 'Ver ' + f.name, onclick: () => viewImage(f.id, f.name) }, h('img', { src: '/api/files/' + f.id, alt: f.name }));
-    const isText = !/pdf/.test(f.mime);
+    const isText = !/pdf/.test(f.mime); const isHtml = /\.html?$/i.test(f.name) || f.mime === 'text/html';
     return h('div', { class: 'file-card' }, h('span', { class: 'tx-ico' }, icon('note')), h('span', { class: 'tx-main' }, h('b', { text: f.name }), h('span', { class: 'muted', text: `${Math.max(1, Math.round(f.size / 1024))} KB` })),
-      isText ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ver conteúdo', onclick: async () => { const t = await (await fetch(`/api/files/${f.id}?baixar`)).text(); modal({ title: f.name, body: h('pre', { class: 'file-view', text: t.slice(0, 200000) }) }); } }, icon('eye')) : null,
+      isHtml ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => previewHTML(f) }, icon('play'), 'Visualizar') : isText ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ver conteúdo', onclick: async () => { const t = await (await fetch(`/api/files/${f.id}?baixar`)).text(); modal({ title: f.name, body: h('pre', { class: 'file-view', text: t.slice(0, 200000) }) }); } }, icon('eye')) : null,
       h('a', { class: 'icon-btn', href: `/api/files/${f.id}?baixar`, download: f.name, 'aria-label': 'Baixar ' + f.name }, icon('download')));
   }
 
@@ -91,7 +107,7 @@
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Gemini' })), sendBtn, picker));
+      h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Nairbo AI' })), sendBtn, picker));
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     return { el, input, fill: (t) => { input.value = t; grow(); input.focus(); }, running: (v) => { running = v; sendBtn.replaceChildren(icon(v ? 'stop' : 'up')); sendBtn.setAttribute('aria-label', v ? 'Parar resposta' : 'Enviar'); } };
   }
@@ -126,7 +142,7 @@
     }
 
     async function send(text, files) {
-      if (!info.ready) { toast('Defina GEMINI_API_KEY no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
+      if (!info.ready) { toast('Configure uma chave de API no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
       node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(); feed.append(b.el); toEnd();
       ctrl = new AbortController(); box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1';
       let answer = '', frame = 0, changed = false;
@@ -169,7 +185,7 @@
     const fresh = () => { if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
       h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
-      h('div', { class: 'ai-hero' }, h('span', { class: 'logo', role: 'img', 'aria-label': 'Nairbo' }), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: adicione GEMINI_API_KEY (e GEMINI_API_KEY_2) nas variáveis do servidor e reinicie.' })),
+      h('div', { class: 'ai-hero' }, h('span', { class: 'logo', role: 'img', 'aria-label': 'Nairbo' }), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
       h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: t })))));
@@ -177,5 +193,5 @@
     if (conv) toEnd();
     return node;
   };
-  window.AI = { composer, upload, fileChip, viewImage, spark, markdown, ACCEPT };
+  window.AI = { composer, upload, fileChip, viewImage, previewHTML, spark, markdown, ACCEPT };
 })();
