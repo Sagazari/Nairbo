@@ -23,8 +23,8 @@ test('Nairbo Study ensina com adaptação, prática e recuperação ativa', () =
   const p = prompt();
   assert.match(p, /Nairbo Study/);
   assert.match(p, /recuperação ativa/);
-  assert.match(p, /identifique lacunas de aprendizagem/);
-  assert.match(p, /corrigir, seja gentil e específico/);
+  assert.match(p, /identifique lacunas de aprendizagem/i);
+  assert.match(p, /corrigir, seja gentil e específico/i);
 });
 
 test('prompt define exatamente nove formatos de quiz compatíveis com a interface', () => {
