@@ -14,6 +14,8 @@ const pick = (values, description) => ({ type: 'STRING', enum: values, descripti
 const fn = (name, description, properties, required = []) => ({ name, description, parameters: { type: 'OBJECT', properties: { status: str('Frase curta no gerúndio sobre o que esta chamada está fazendo'), ...properties }, required: ['status', ...required] } });
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
+const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
+
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
   fn('listar', 'Lista itens da conta.', { colecao: pick(['rooms', 'channels', 'posts', 'records', 'tasks', 'goals', 'bills', 'transactions', 'habits', 'shopping', 'notes'], 'Coleção'), filtro: str('Texto opcional para filtrar') }, ['colecao']),
@@ -159,6 +161,32 @@ function createAI({ env, dataDir, store, files }) {
     throw Object.assign(new Error(why), { logs });
   }
 
+  async function searchWeb(args, signal, send, reply) {
+    const query = String(args.consulta || '').trim().slice(0, 500);
+    if (!query) return { erro: 'A consulta de pesquisa está vazia.' };
+    send({ t: 'websearch', phase: 'start', query });
+    const payload = { query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
+    if (['day', 'week', 'month', 'year'].includes(args.periodo)) payload.time_range = args.periodo;
+    const headers = { 'Content-Type': 'application/json' };
+    if (env.TAVILY_API_KEY) headers.Authorization = 'Bearer ' + env.TAVILY_API_KEY;
+    const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal });
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => '')).slice(0, 1200);
+      throw Object.assign(new Error(response.status === 401 || response.status === 403 ? 'Web search API key invalid' : response.status === 429 ? 'Web search usage limit reached' : 'Web search request failed'), { logs: [{ label: 'Tavily search rejected', detail: 'HTTP ' + response.status + ': ' + detail }] });
+    }
+    const data = await response.json();
+    const results = (Array.isArray(data.results) ? data.results : []).filter(x => x && /^https?:\/\//i.test(x.url || '')).slice(0, 6);
+    for (const item of results) {
+      const url = new URL(item.url);
+      const source = { title: String(item.title || url.hostname).slice(0, 180), url: item.url, domain: url.hostname.replace(/^www\./, ''), snippet: String(item.content || '').slice(0, 1800) };
+      reply.webSources.push(source);
+      send({ t: 'websearch', phase: 'source', source });
+    }
+    send({ t: 'websearch', phase: 'done', total: results.length });
+    if (!results.length) return { query, total: 0, results: [], aviso: 'Nenhuma fonte foi encontrada para esta consulta.' };
+    return { query, total: results.length, results: results.map(x => ({ title: x.title, url: x.url, content: String(x.content || '').slice(0, 4500), published_date: x.published_date || null })) };
+  }
+
   async function* sse(res) {
     const dec = new TextDecoder(); let buf = '';
     for await (const chunk of res.body) {
@@ -209,14 +237,14 @@ function createAI({ env, dataDir, store, files }) {
   async function generate({ user, job, conv, history, text, attached, send }) {
     const { abort } = job;
     const timer = setTimeout(() => abort.abort(), 300_000);
-    const reply = { role: 'model', text: '', steps: [], files: [] };
+    const reply = { role: 'model', text: '', steps: [], files: [], webSources: [] };
     let changed = false;
     try {
       const { data } = store.read(user.id);
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
-      const tools = [{ functionDeclarations: [...READ_TOOLS, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
+      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
@@ -240,7 +268,7 @@ function createAI({ env, dataDir, store, files }) {
           const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
           send({ t: 'status', text: label });
           let result;
-          try { result = runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
+          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
           const okStep = !result.erro;
           reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
           if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
