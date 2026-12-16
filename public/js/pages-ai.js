@@ -187,8 +187,15 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock() {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'activity-log', hidden: true }), status = h('button', { type: 'button', class: 'thinking-status', text: 'Pensando…', 'aria-expanded': 'false', onclick: (e) => { activity.hidden = !activity.hidden; e.currentTarget.setAttribute('aria-expanded', String(!activity.hidden)); } }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), status, activity), tools = h('div', { class: 'msg-tools' });
-      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools, activity };
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: 'Pensando…' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+      thinkingText.style.cursor = 'pointer';
+      thinkingText.title = 'Toque para ver os logs';
+      thinkingText.setAttribute('role', 'button');
+      thinkingText.setAttribute('tabindex', '0');
+      const toggleLogs = () => { activity.hidden = !activity.hidden; };
+      thinkingText.addEventListener('click', toggleLogs);
+      thinkingText.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLogs(); } });
+      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools, activity, thinkingText };
     }
     function addWebSource(b, source) {
       if (!b._webResearch) {
@@ -207,7 +214,7 @@
       count.textContent = list.children.length + ' fontes';
       b._webResearch.classList.add('has-sources');
     }
-    const step = (b, label, ok) => { b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label }))); if (b.activity) b.activity.append(h('div', { class: 'activity-entry' }, h('span', { class: 'activity-dot' }), h('span', { text: label }))); };
+    const step = (b, label, ok) => { b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label }))); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: label }), h('pre', { text: ok ? 'Concluído' : 'Etapa com falha' })))); };
     const shortError = (value) => {
       const raw = String(value || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
       if (/AIStudio|aistudio/i.test(raw)) return 'Error connecting to the AIStudio API Key';
@@ -270,7 +277,7 @@
       let queue = [], timer = 0;
       const show = () => {
         const next = queue.shift(); if (!next) { timer = 0; return; }
-        b.thinking.dataset.stage = next.kind; b.thinking.querySelector('.thinking-status').textContent = next.text.replace(/[.…]+$/, '') + '…'; if (b.activity) b.activity.append(h('div', { class: 'activity-entry' }, h('span', { class: 'activity-dot' }), h('span', { text: next.text })));
+        b.thinking.dataset.stage = next.kind; b.thinkingText.textContent = next.text.replace(/[.…]+$/, '') + '…'; if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: next.text }), h('pre', { text: 'Etapa de processamento' }))));
         if (!b.thinking.isConnected) b.tools.before(b.thinking);
         timer = setTimeout(show, 1100);
       };
@@ -285,7 +292,7 @@
         else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
-        else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'activity-entry' }, h('span', { class: 'activity-dot' }), h('span', { text: (ev.entry && ev.entry.label ? ev.entry.label + ': ' : '') + (ev.entry && ev.entry.detail ? ev.entry.detail : 'Etapa registrada') }))); }
+        else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
         else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
         else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
       };
