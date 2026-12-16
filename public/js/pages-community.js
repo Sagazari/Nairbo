@@ -5,7 +5,7 @@
  const field=(label,el)=>UI.field(label,el);
  const modalForm=(title,fields,submit='Salvar')=>new Promise(resolve=>{
   const body=h('div',{class:'form-grid'},...fields.map(x=>field(x.label,x.el)));
-  UI.modal({title,body,actions:[c=>h('button',{class:'btn btn-ghost',type:'button',text:'Cancelar',onclick:()=>c(null)}),c=>h('button',{class:'btn btn-primary',type:'button',text:submit,onclick:()=>c(Object.fromEntries(fields.map(x=>[x.name,x.el.value])) )})],onOpen:(d,c)=>{const b=d.querySelector('footer .btn-primary');b.addEventListener('click',()=>c(Object.fromEntries(fields.map(x=>[x.name,x.el.value]))),{once:true});}});
+  UI.modal({title,body,actions:[c=>h('button',{class:'btn btn-ghost',type:'button',text:'Cancelar',onclick:()=>c(null)}),c=>h('button',{class:'btn btn-primary',type:'button',text:submit,onclick:()=>c(Object.fromEntries(fields.map(x=>[x.name,x.el.value])) )})]});
  });
  const inp=(placeholder,max=120)=>h('input',{class:'input',placeholder,maxlength:max});
  const area=(placeholder)=>h('textarea',{class:'textarea',placeholder,maxlength:3000});
