@@ -8,7 +8,8 @@ const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publi
 const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
-const { createAI } = require('./ai');\nconst { createOrgStore } = require('./orgs');
+const { createAI } = require('./ai');
+const { createOrgStore } = require('./orgs');
 const { createGoogleVerifier } = require('./google-token');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -27,7 +28,8 @@ function loadConfig(env = process.env) {
 
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
-  const store = createDataStore(cfg.dataDir);\n  const orgs = createOrgStore(cfg.dataDir);
+  const store = createDataStore(cfg.dataDir);
+  const orgs = createOrgStore(cfg.dataDir);
   const secret = loadSecret(cfg.dataDir, cfg.env);
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
@@ -303,7 +305,7 @@ function createServer(cfg) {
       const b=await readJson(req,res,8192);if(!b)return;const t=orgs.reply(user.id,pathname.split('/')[4],String(b.text||''));
       return t?sendJson(res,200,{ticket:t}):sendJson(res,404,{error:'Chamado não encontrado ou encerrado.'});
     }
-\n    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
 
     if (pathname === '/api/files' && m === 'POST') {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
