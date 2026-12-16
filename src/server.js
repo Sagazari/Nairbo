@@ -9,6 +9,7 @@ const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
 const { createAI } = require('./ai');
+const { createGoogleVerifier } = require('./google-token');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
@@ -19,7 +20,7 @@ function loadConfig(env = process.env) {
     dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     trustProxy: env.TRUST_PROXY !== '0',
-    google: { id: env.GOOGLE_CLIENT_ID || '', secret: env.GOOGLE_CLIENT_SECRET || '', authUrl: env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token' },
+    google: { id: env.GOOGLE_CLIENT_ID || '', secret: env.GOOGLE_CLIENT_SECRET || '', authUrl: env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token', jwksUrl: env.GOOGLE_JWKS_URL || 'https://www.googleapis.com/oauth2/v3/certs' },
     env,
   };
 }
@@ -33,6 +34,7 @@ function createServer(cfg) {
   const files = createFileStore(cfg.dataDir);
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
+  const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }) };
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
@@ -68,6 +70,17 @@ function createServer(cfg) {
     const origin = req.headers.origin;
     if (origin) { try { return new URL(origin).host === req.headers.host; } catch { return false; } }
     return true;
+  }
+
+  const googleProfile = (c) => ({ sub: String(c.sub), email: cleanEmail(c.email), name: cleanName(c.name || String(c.email).split('@')[0]).slice(0, 40) });
+  // Acha ou cria a conta de quem entrou pelo Google (site e app).
+  function googleUser(g) {
+    let user = users.byGoogle(g.sub);
+    if (user) return user;
+    const sameEmail = g.email && users.byEmail(g.email);
+    if (sameEmail && sameEmail.emailVerified) { sameEmail.googleSub = g.sub; users.save(sameEmail); return sameEmail; }
+    const free = Boolean(g.email && !users.emailTaken(g.email));
+    return users.create({ name: g.name || 'Usuário', googleSub: g.sub, email: free ? g.email : '', emailVerified: free });
   }
 
   async function serveStatic(req, res, pathname) {
@@ -122,7 +135,7 @@ function createServer(cfg) {
 
   async function api(req, res, pathname, url, m) {
     // ---------- públicas ----------
-    if (pathname === '/api/config' && m === 'GET') return sendJson(res, 200, { google: googleOn, mail: mailer.enabled });
+    if (pathname === '/api/config' && m === 'GET') return sendJson(res, 200, { google: googleOn, googleClientId: cfg.google.id, mail: mailer.enabled });
 
     if (pathname === '/api/auth/register' && m === 'POST') {
       const b = await readJson(req, res); if (!b) return;
@@ -174,16 +187,30 @@ function createServer(cfg) {
         if (!r.ok || !j.id_token) throw new Error('recusado');
         const c = JSON.parse(Buffer.from(j.id_token.split('.')[1], 'base64url').toString('utf8'));
         if (c.aud !== cfg.google.id || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss) || c.exp * 1000 < Date.now() || c.email_verified !== true || !c.sub) throw new Error('inválido');
-        g = { sub: String(c.sub), email: cleanEmail(c.email), name: cleanName(c.name || String(c.email).split('@')[0]).slice(0, 40) };
+        g = googleProfile(c);
       } catch { return fail('google_falhou'); }
-      let user = users.byGoogle(g.sub);
-      if (!user) {
-        const sameEmail = g.email && users.byEmail(g.email);
-        if (sameEmail && sameEmail.emailVerified) { user = sameEmail; user.googleSub = g.sub; users.save(user); }
-        else user = users.create({ name: g.name || 'Usuário', googleSub: g.sub, email: g.email && !users.emailTaken(g.email) ? g.email : '', emailVerified: Boolean(g.email && !users.emailTaken(g.email)) });
-      }
+      const user = googleUser(g);
       setSession(req, res, user);
       res.writeHead(302, { Location: '/app' }); return res.end();
+    }
+
+    // Google nativo (app Android): o app pede um nonce, o Google devolve um ID token com ele, o servidor confere.
+    if (pathname === '/api/auth/google/nonce' && m === 'GET') {
+      if (!cfg.google.id) return sendJson(res, 503, { error: 'O login com o Google ainda não foi ativado.' });
+      const nonce = newId(16);
+      appendCookie(res, serializeCookie('nb_gnonce', nonce, { secure: isHttps(req), maxAge: 600 }));
+      return sendJson(res, 200, { nonce, clientId: cfg.google.id });
+    }
+    if (pathname === '/api/auth/google/native' && m === 'POST') {
+      const b = await readJson(req, res, 16 * 1024); if (!b) return;
+      if (!cfg.google.id) return sendJson(res, 503, { error: 'O login com o Google ainda não foi ativado.' });
+      if (!L.loginIp.take(clientIp(req)).ok) return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
+      const nonce = parseCookies(req.headers.cookie).nb_gnonce;
+      appendCookie(res, serializeCookie('nb_gnonce', '', { secure: isHttps(req), maxAge: 0 }));
+      let g; try { g = googleProfile(await verifyGoogle(b.idToken, nonce)); } catch { return sendJson(res, 401, { error: 'O Google não confirmou o login. Tente de novo.' }); }
+      const user = googleUser(g);
+      setSession(req, res, user);
+      return sendJson(res, 200, { user: publicUser(user) });
     }
 
     // Recuperação de senha: só para contas com e-mail verificado e envio configurado

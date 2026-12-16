@@ -50,7 +50,7 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .msg { display: flex; gap: 12px; min-width: 0; animation: page-in .25s var(--ease); }
 .msg.user { flex-direction: column; align-items: flex-end; gap: 8px; }
 .bubble { max-width: 85%; padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--surface-3); white-space: pre-wrap; overflow-wrap: anywhere; }
-.bot-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); flex: none; }
+.bot-ico { width: 30px; height: 30px; display: grid; place-items: center; flex: none; }
 .bot-body { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
 .bot-body > :empty { display: none; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -114,11 +114,29 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 @media (prefers-reduced-motion: reduce) { .bg-fx i, .pixels i, .shimmer-text { animation: none; } .shimmer-text { color: var(--text-2); background: none; } }
 
 /* Pré-visualização segura de HTML gerado pela IA */
-.ni-mark { display: block; width: 22px; height: 22px; flex: none; color: var(--text); }
-.bot-ico .ni-mark { width: 20px; height: 20px; }
-.ai-hero > .ni-mark { width: 84px; height: 54px; }
-.model-chip .ni-mark { width: 18px; height: 14px; }
+.bot-ico .ni-mark { width: 30px; height: 30px; }
+.ai-hero > .ni-mark { width: 112px; height: 112px; }
+.model-chip .ni-mark { width: 20px; height: 20px; }
 .html-preview { display: grid; gap: 10px; width: min(88vw, 980px); }
 .html-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .html-preview-frame { display: block; width: 100%; height: min(68vh, 720px); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .html-preview-frame:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #fff; }
+/* ---------- Símbolo da Nairbo AI (sem fundo, animado) ---------- */
+.ni-mark { display: block; width: 24px; height: 24px; flex: none; overflow: visible; --s1: #ffffff; --s2: #cfced8; --s3: #5d5c68; }
+[data-theme="light"] .ni-mark { --s1: #0e0e0c; --s2: #2c2c33; --s3: #6b6a76; }
+.ni-s1 { stop-color: var(--s1); } .ni-s3 { stop-color: var(--s3); }
+.ni-s2 { stop-color: var(--s2); animation: ni-silver 4s ease-in-out infinite; }
+.ni-o1 { stop-color: #ffa63d; animation: ni-o1 4s ease-in-out infinite; }
+.ni-o2 { stop-color: #ff7a0a; animation: ni-o2 4s ease-in-out infinite; }
+.ni-o3 { stop-color: #b52d00; }
+.ni-star { transform-origin: 638px 545px; animation: ni-pulse 3.6s ease-in-out infinite; }
+.ni-ring { transform-origin: 630px 600px; animation: ni-orbit 6s ease-in-out infinite; }
+.working .ni-star { animation-duration: 1.1s; }
+.working .ni-ring { animation-duration: 1.4s; }
+.working .ni-mark stop { animation-duration: 1.2s; }
+@keyframes ni-silver { 50% { stop-color: var(--s1); } }
+@keyframes ni-o1 { 50% { stop-color: #ffd08a; } }
+@keyframes ni-o2 { 50% { stop-color: #ff5200; } }
+@keyframes ni-pulse { 50% { transform: scale(.9); } }
+@keyframes ni-orbit { 50% { transform: rotate(-5deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .ni-mark * { animation: none !important; } }

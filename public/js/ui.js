@@ -97,6 +97,11 @@
     if (!res.ok && res.status !== 409) throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
     return { status: res.status, ...json };
   }
+  // Ponte com o app Android (só existe dentro do APK).
+  const native = window.NairboNative || null;
+  const waiting = {};
+  if (native) native.onmessage = (e) => { const m = JSON.parse(e.data); const done = waiting[m.type]; delete waiting[m.type]; if (done) done(m); };
+  const nativeCall = (msg) => new Promise((resolve) => { waiting[msg.type] = resolve; native.postMessage(JSON.stringify(msg)); });
   function setTheme(t) { try { localStorage.setItem('nb.theme', t); } catch { /* sem armazenamento */ } document.documentElement.setAttribute('data-theme', t); }
   const currentTheme = () => document.documentElement.getAttribute('data-theme');
   function themeButton() {
@@ -106,5 +111,5 @@
   }
   function hideSplash() { const s = document.querySelector('.splash'); if (s) { s.classList.add('done'); setTimeout(() => s.remove(), 400); } }
 
-  window.UI = { h, svg, icon, loader, skeleton, busy, toast, modal, confirmBox, field, passwordField, api, setTheme, currentTheme, themeButton, hideSplash, append };
+  window.UI = { native, nativeCall, h, svg, icon, loader, skeleton, busy, toast, modal, confirmBox, field, passwordField, api, setTheme, currentTheme, themeButton, hideSplash, append };
 })();

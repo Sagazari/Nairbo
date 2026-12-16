@@ -43,7 +43,8 @@ function createAI({ env, dataDir, store, files }) {
   const readChats = (uid) => readJsonFile(chatFile(uid), []);
   const writeChats = (uid, c) => writeJsonAtomic(chatFile(uid), c.slice(0, 40));
   const limiter = createLimiter({ max: 30, windowMs: 10 * 60_000 });
-  const busy = new Set();
+  // Respostas em andamento, uma por conta. Continuam mesmo se a pessoa fechar o app; só o botão "parar" cancela.
+  const jobs = new Map();
   let firstKey = 0, goodModel = 0;
 
   // ----- ferramentas -----
@@ -165,25 +166,43 @@ function createAI({ env, dataDir, store, files }) {
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
     if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure pelo menos uma chave de API no servidor.' });
-    if (busy.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
+    if (jobs.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
-    busy.add(user.id);
 
     const chats = readChats(user.id);
     const conv = chats.find((c) => c.id === b.chat) || { id: newId(8), title: (text || attached[0].name).replace(/\s+/g, ' ').slice(0, 60), msgs: [] };
     const meta = attached.map(({ id, name, mime, size }) => ({ id, name, mime, size }));
-    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-    const send = (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
-    send({ t: 'chat', id: conv.id, title: conv.title });
+    const history = conv.msgs.slice(-16);
+    conv.msgs = [...conv.msgs, { role: 'user', text, files: meta }].slice(-60); conv.updated = Date.now();
+    writeChats(user.id, [conv, ...chats.filter((c) => c.id !== conv.id)]); // a pergunta já fica salva
 
     const abort = new AbortController();
-    res.on('close', () => abort.abort());
-    const timer = setTimeout(() => abort.abort(), 120_000);
+    const job = { chatId: conv.id, events: [], subs: new Set(), abort, stopped: false, discard: false };
+    jobs.set(user.id, job);
+    const send = (o) => { job.events.push(o); for (const sub of job.subs) write(sub, o); };
+    send({ t: 'chat', id: conv.id, title: conv.title });
+    follow(res, job);
+    // Sem await: a geração não depende desta conexão.
+    generate({ user, job, conv, history, text, attached, send }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
+  }
+
+  const write = (res, o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
+  // Entrega o que já saiu e continua mandando o que vier.
+  function follow(res, job) {
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    for (const o of job.events) write(res, o);
+    job.subs.add(res);
+    res.on('close', () => job.subs.delete(res));
+  }
+
+  async function generate({ user, job, conv, history, text, attached, send }) {
+    const { abort } = job;
+    const timer = setTimeout(() => abort.abort(), 300_000);
     const reply = { role: 'model', text: '', steps: [], files: [] };
     let changed = false;
     try {
       const { data } = store.read(user.id);
-      const contents = conv.msgs.slice(-16).filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
+      const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...READ_TOOLS, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
@@ -222,24 +241,41 @@ function createAI({ env, dataDir, store, files }) {
       }
       if (!reply.text.trim()) { const v = reply.steps.length || reply.files.length ? 'Pronto.' : 'Não recebi uma resposta. Tente reformular.'; reply.text = v; send({ t: 'text', v }); }
     } catch (e) {
-      if (!abort.signal.aborted || !res.destroyed) send({ t: 'error', error: e.friendly ? e.message : 'A resposta foi interrompida. Tente de novo.' });
+      if (job.stopped) reply.stopped = true;
+      else { reply.error = e.friendly ? e.message : 'A resposta foi interrompida. Tente de novo.'; send({ t: 'error', error: reply.error }); }
     } finally {
-      clearTimeout(timer); busy.delete(user.id);
-      conv.msgs.push({ role: 'user', text, files: meta }, reply);
-      conv.msgs = conv.msgs.slice(-60); conv.updated = Date.now();
-      writeChats(user.id, [conv, ...readChats(user.id).filter((c) => c.id !== conv.id)]);
-      send({ t: 'done', changed }); res.end();
+      clearTimeout(timer);
+      if (!job.discard) {
+        const all = readChats(user.id);
+        const cur = all.find((c) => c.id === conv.id) || conv;
+        cur.msgs = [...cur.msgs, reply].slice(-60); cur.updated = Date.now();
+        writeChats(user.id, [cur, ...all.filter((c) => c.id !== cur.id)]);
+      }
+      jobs.delete(user.id);
+      send({ t: 'done', changed, stopped: job.stopped });
+      for (const sub of job.subs) sub.end();
     }
   }
 
+  // Cancela a resposta em andamento; com discard, nada dela é salvo.
+  function cancel(uid, chatId, discard) {
+    const job = jobs.get(uid);
+    if (!job || (chatId && job.chatId !== chatId)) return false;
+    job.stopped = true; job.discard = job.discard || discard; job.abort.abort();
+    return true;
+  }
+
   return {
-    removeAll(uid) { try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
+    removeAll(uid) { cancel(uid, '', true); try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
-      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0, keys: keys.length, chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0, keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop)$/);
+      if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
+      if (act && act[2] === 'stop' && m === 'POST') return sendJson(res, 200, { ok: cancel(user.id, act[1], false) });
       const id = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})$/)?.[1];
       if (id && m === 'GET') { const c = readChats(user.id).find((x) => x.id === id); return c ? sendJson(res, 200, { chat: c }) : sendJson(res, 404, { error: 'Conversa não encontrada.' }); }
-      if (id && m === 'DELETE') { writeChats(user.id, readChats(user.id).filter((x) => x.id !== id)); return sendJson(res, 200, { ok: true }); }
+      if (id && m === 'DELETE') { cancel(user.id, id, true); writeChats(user.id, readChats(user.id).filter((x) => x.id !== id)); return sendJson(res, 200, { ok: true }); }
       return sendJson(res, 404, { error: 'Não encontrado.' });
     },
   };

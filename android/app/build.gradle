@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+def apiUrl = (System.getenv('NAIRBO_API_URL') ?: '').trim().replaceAll('/+$', '')
+def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+
+android {
+    namespace 'com.nairbo.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.nairbo.app'
+        minSdk 29
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName '2.0.0'
+        buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
+    }
+    buildFeatures { buildConfig true }
+    // As telas do site vão dentro do APK.
+    sourceSets { main { assets.srcDirs = ['../../public'] } }
+    signingConfigs {
+        if (keystore) release {
+            storeFile file(keystore)
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias 'nairbo'
+            keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (keystore) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}
