@@ -171,12 +171,12 @@
     }
     function addWebSource(b, source) {
       if (!b._webResearch) {
+        b.research.replaceChildren();
         b._webResearch = h('section', { class: 'web-research' },
           h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Pesquisando na web' }), h('span', { class: 'web-research-count' })),
           h('div', { class: 'web-research-list' }));
         b.research.append(b._webResearch);
       }
-      if (!b._webResearch) b.research.replaceChildren();
       const list = b._webResearch.querySelector('.web-research-list');
       const count = b._webResearch.querySelector('.web-research-count');
       list.append(h('a', { class: 'web-source', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
