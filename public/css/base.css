@@ -78,9 +78,8 @@ img { max-width: 100%; display: block; }
 .nb-loader.on-accent circle { stroke: var(--ink); }
 @keyframes nb-rotate { to { transform: rotate(360deg); } }
 @keyframes nb-dash { 0% { stroke-dasharray: 1, 150; stroke-dashoffset: 0; } 50% { stroke-dasharray: 90, 150; stroke-dashoffset: -35; } 100% { stroke-dasharray: 90, 150; stroke-dashoffset: -124; } }
-.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 22px; background: var(--bg); transition: opacity .3s var(--ease), visibility .3s; }
+.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); transition: opacity .3s var(--ease), visibility .3s; }
 .splash.done { opacity: 0; visibility: hidden; }
-.splash .logo-mark { width: 64px; }
 .center-load { display: grid; place-items: center; padding: 56px 0; }
 
 /* ---------- Brilho (shimmer) ---------- */
