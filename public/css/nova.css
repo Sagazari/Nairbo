@@ -112,3 +112,13 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 }
 @media (max-width: 560px) { .suggests { grid-template-columns: 1fr; } .wizard span { display: none; } .row-line .row-end { flex: none; max-width: 45%; } }
 @media (prefers-reduced-motion: reduce) { .bg-fx i, .pixels i, .shimmer-text { animation: none; } .shimmer-text { color: var(--text-2); background: none; } }
+
+/* Pré-visualização segura de HTML gerado pela IA */
+.ni-mark { display: block; width: 22px; height: 22px; flex: none; color: var(--text); }
+.bot-ico .ni-mark { width: 20px; height: 20px; }
+.ai-hero > .ni-mark { width: 76px; height: 54px; }
+.model-chip .ni-mark { width: 18px; height: 14px; }
+.html-preview { display: grid; gap: 10px; width: min(88vw, 980px); }
+.html-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.html-preview-frame { display: block; width: 100%; height: min(68vh, 720px); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.html-preview-frame:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #fff; }
