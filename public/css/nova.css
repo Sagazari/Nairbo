@@ -116,7 +116,7 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 /* Pré-visualização segura de HTML gerado pela IA */
 .ni-mark { display: block; width: 22px; height: 22px; flex: none; color: var(--text); }
 .bot-ico .ni-mark { width: 20px; height: 20px; }
-.ai-hero > .ni-mark { width: 76px; height: 54px; }
+.ai-hero > .ni-mark { width: 84px; height: 54px; }
 .model-chip .ni-mark { width: 18px; height: 14px; }
 .html-preview { display: grid; gap: 10px; width: min(88vw, 980px); }
 .html-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
