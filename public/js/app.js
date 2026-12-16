@@ -11,7 +11,7 @@
     return [
       { id: 'ia', title: 'IA', open: true, items: F_('ia') },
       { id: 'inicio', title: 'Início', open: true, items: F_('') },
-      { id: 'salas', title: 'Salas', open: true, rooms: true },
+      { id: 'salas', title: 'Salas', open: true, rooms: true },\n      { id: 'organizacao', title: 'Empresa', open: true, items: [['organizacoes','Organizações','building'],['convites','Convites','mail'],['suporte','Suporte','life-buoy']] },
       { id: 'fin', title: 'Finanças', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
       { id: 'rot', title: 'Rotina', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
