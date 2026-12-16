@@ -166,3 +166,21 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .thinking[data-stage="recover"] .pixels i:nth-child(2n) { animation-delay: .08s; } .thinking[data-stage="recover"] .pixels i:nth-child(3n) { animation-delay: .16s; }
 @keyframes px-recover { 0%, 100% { background: var(--orange); transform: none; } 12% { background: var(--neg); transform: translate(2px, -1px) rotate(20deg); } 24% { background: var(--neg); transform: translate(-2px, 2px) rotate(-25deg); } 40% { background: var(--neg); transform: translate(1px, 1px) rotate(10deg); opacity: .35; } 70% { background: var(--orange); transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .thinking[data-stage] .pixels i { animation: none !important; } }
+
+
+/* Erros compactos com logs técnicos expansíveis */
+.error-box { display: grid; gap: 0; min-width: 0; }
+.error-summary { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; padding: 3px 0; border: 0; background: none; color: var(--text-2); text-align: left; cursor: pointer; }
+.error-title { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--neg); }
+.error-title .icon { width: 15px; height: 15px; flex: none; }
+.error-hint { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.error-summary > .icon { width: 13px; height: 13px; color: var(--text-3); transition: transform .18s; }
+.error-summary[aria-expanded="true"] > .icon { transform: rotate(180deg); }
+.error-log { margin: 9px 0 2px 2px; padding: 2px 0 2px 15px; border-left: 1px solid var(--line-strong); }
+.error-log-entry { position: relative; padding: 0 0 15px 8px; }
+.error-log-entry:last-child { padding-bottom: 2px; }
+.error-log-dot { position: absolute; left: -20px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); box-shadow: 0 0 0 3px var(--bg); }
+.error-log-entry:last-child .error-log-dot { background: var(--neg); }
+.error-log-content { display: grid; gap: 4px; min-width: 0; }
+.error-log-content b { font-size: 12px; font-weight: 650; color: var(--text-2); }
+.error-log-content pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--text-3); background: var(--surface-2); border-radius: 8px; padding: 8px; }
