@@ -35,7 +35,8 @@
   if(m.role==='owner')controls.push(h('span',{class:'tag',text:'Proprietário'}));
   else if(owner){
    controls.push(h('select',{class:'select member-role',onchange:async e=>{try{await api('PATCH','/api/orgs/'+id+'/members/'+m.userId,{role:e.target.value});toast('Cargo atualizado.');}catch(x){toast(x.message,{error:true});}}},...['admin','member','viewer'].map(x=>h('option',{value:x,selected:m.role===x,text:{admin:'Administrador',member:'Membro',viewer:'Visualizador'}[x]}))));
-   controls.push(L.btn('Remover',{small:true,ico:'user-minus',onclick:async()=>{if(!(await confirmBox('Remover membro','Remover '+m.name+' desta organização?','Remover',true)))return;try{await api('DELETE','/api/orgs/'+id+'/members/'+m.userId);toast('Membro removido.');ctx.rerender();}catch(e){toast(e.message,{error:true});}}}));\n   controls.push(L.btn('Permissões',{small:true,ico:'shield',onclick:()=>{
+   controls.push(L.btn('Remover',{small:true,ico:'user-minus',onclick:async()=>{if(!(await confirmBox('Remover membro','Remover '+m.name+' desta organização?','Remover',true)))return;try{await api('DELETE','/api/orgs/'+id+'/members/'+m.userId);toast('Membro removido.');ctx.rerender();}catch(e){toast(e.message,{error:true});}}}));
+   controls.push(L.btn('Permissões',{small:true,ico:'shield',onclick:()=>{
     const defs=[['read','Visualizar organização'],['write','Enviar mensagens'],['manage_members','Gerenciar membros'],['manage_channels','Gerenciar canais'],['manage_settings','Editar configurações']];
     const inputs=defs.map(([key,label])=>{const c=h('input',{type:'checkbox'});c.checked=(m.permissions||[]).includes('*')||(m.permissions||[]).includes(key);return {key,label,c};});
     const body=h('div',{class:'permission-list'},...inputs.map(x=>h('label',{class:'check'},x.c,h('span',{text:x.label}))));
