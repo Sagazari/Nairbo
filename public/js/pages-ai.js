@@ -170,13 +170,36 @@
       return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, body, fl, thinking, tools)), steps, body, fl, thinking, tools };
     }
     const step = (b, label, ok) => b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label })));
+    const shortError = (value) => {
+      const raw = String(value || '').replace(/https?:\\/\\/\\S+/g, '').replace(/\\s+/g, ' ').trim();
+      if (/AIStudio|aistudio/i.test(raw)) return 'Error connecting to the AIStudio API Key';
+      if (/401|403|unauthorized|api.?key|invalid.*key|key.*invalid/i.test(raw)) return 'Invalid API Key';
+      if (/429|rate.?limit|quota|resource.?exhausted/i.test(raw)) return 'API usage limit reached';
+      if (/timeout|timed out|aborted/i.test(raw)) return 'Connection timed out';
+      if (/fetch failed|network|ECONN|socket|connection/i.test(raw)) return 'Connection error';
+      if (/404|model.*not found/i.test(raw)) return 'AI model unavailable';
+      if (/500|502|503|504|internal|overloaded/i.test(raw)) return 'AI service temporarily unavailable';
+      return raw.length > 76 ? 'Unable to complete the request' : (raw || 'Unable to complete the request');
+    };
+    function showError(b, error, logs = []) {
+      const details = h('div', { class: 'error-log', hidden: true });
+      const head = h('button', { type: 'button', class: 'error-summary', 'aria-expanded': 'false', onclick: (e) => {
+        const open = details.hidden; details.hidden = !open; e.currentTarget.setAttribute('aria-expanded', String(open));
+      } }, h('span', { class: 'error-title' }, icon('alert-circle'), h('span', { text: shortError(error) })), h('span', { class: 'error-hint', text: 'View logs' }), icon('chevron-down'));
+      const entries = (Array.isArray(logs) ? logs : []).slice(0, 30);
+      details.append(...(entries.length ? entries : [{ label: 'Request failed', detail: String(error || 'Unknown error'), level: 'error' }]).map((item, i) =>
+        h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' },
+          h('b', { text: item.label || ('Event ' + (i + 1)) }),
+          item.detail ? h('pre', { text: String(item.detail).slice(0, 5000) }) : null))));
+      b.body.append(h('div', { class: 'error-box' }, head, details));
+    }
     const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
     // Preenche um bloco da IA com uma resposta já salva.
     function fill(b, m) {
       b.steps.replaceChildren(); b.fl.replaceChildren();
       for (const s of m.steps || []) step(b, s.label, s.ok);
       b.body.replaceChildren(markdown(m.text || ''));
-      if (m.error) b.body.append(h('p', { class: 'error-text', text: m.error }));
+      if (m.error) showError(b, m.error, m.errorLogs || []);
       if (m.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' }));
       for (const f of m.files || []) b.fl.append(fileChip(f));
       finish(b, m.text);
@@ -222,7 +245,8 @@
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
         else if (ev.t === 'changed') changed = true;
-        else if (ev.t === 'error') b.body.append(h('p', { class: 'error-text', text: ev.error }));
+        else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); }
+        else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
         else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
       };
       while (!done) {
@@ -238,13 +262,15 @@
         } catch (e) { streamError = e; /* conexão caiu: mostra o erro real e tenta reconectar */ }
         if (done) break;
         const connectionError = streamError && streamError.message ? streamError.message : 'conexão interrompida';
-        setStatus(`Falha real na conexão: ${connectionError}. Reconectando`, 'recover');
+        setStatus('Reconnecting…', 'recover');
+        if (!b._errorLogs) b._errorLogs = [];
+        b._errorLogs.push({ label: 'Stream connection interrupted', detail: connectionError });
         streamError = null;
         await awake(); await new Promise((r) => setTimeout(r, Math.min(8000, 800 * ++tries)));
         try {
           res = await fetch(`/api/ai/chats/${chatId}/stream`, { credentials: 'same-origin' });
           if (res.ok) { reset(); continue; }
-          if (res.status === 401) { b.body.append(h('p', { class: 'error-text', text: `HTTP 401: ${(await res.json().catch(() => ({}))).error || 'A sessão foi recusada pelo servidor.'}` })); break; }
+          if (res.status === 401) { const data = await res.json().catch(() => ({})); showError(b, data.error || 'Invalid session', [{ label: 'Authentication failed', detail: data.error || 'HTTP 401' }]); break; }
           if (res.status === 404) { // terminou enquanto estávamos fora
             const last = (await api('GET', '/api/ai/chats/' + chatId)).chat.msgs.at(-1);
             if (frame) cancelAnimationFrame(frame);
@@ -274,7 +300,7 @@
         res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
-        b.body.append(h('p', { class: 'error-text', text: e.message })); finish(b, ''); box.running(false); return;
+        showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;
       }
       await follow(b, res);
     }
