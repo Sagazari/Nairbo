@@ -188,7 +188,7 @@
     }
     const step = (b, label, ok) => b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label })));
     const shortError = (value) => {
-      const raw = String(value || '').replace(/https?:\\/\\/\\S+/g, '').replace(/\\s+/g, ' ').trim();
+      const raw = String(value || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
       if (/AIStudio|aistudio/i.test(raw)) return 'Error connecting to the AIStudio API Key';
       if (/401|403|unauthorized|api.?key|invalid.*key|key.*invalid/i.test(raw)) return 'Invalid API Key';
       if (/429|rate.?limit|quota|resource.?exhausted/i.test(raw)) return 'API usage limit reached';
