@@ -22,7 +22,7 @@
     avatarFile.addEventListener('change', async () => {
       const f = avatarFile.files && avatarFile.files[0]; if (!f) return;
       if (f.size > 180 * 1024) { say(avatarStatus, 'A imagem precisa ter até 180 KB.', true); return; }
-      if (!/^image\\/(png|jpeg|webp)$/.test(f.type)) { say(avatarStatus, 'Use PNG, JPG ou WebP.', true); return; }
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { say(avatarStatus, 'Use PNG, JPG ou WebP.', true); return; }
       const reader = new FileReader();
       reader.onload = async () => { try { const avatar = String(reader.result || ''); const r = await api('POST', '/api/profile', { name: nameIn.value, avatar }); S.user = r.user; avatarPreview.src = avatar; avatarPreview.hidden = false; say(avatarStatus, 'Foto de perfil atualizada.'); document.dispatchEvent(new CustomEvent('nb:user')); } catch (e) { say(avatarStatus, e.message, true); } };
       reader.readAsDataURL(f);
