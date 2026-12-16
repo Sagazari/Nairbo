@@ -126,9 +126,6 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 [data-theme="light"] .ni-mark { --s1: #0e0e0c; --s2: #1c1c22; --s3: #6b6a76; --sh: #ffc27a; }
 .ni-s1 { stop-color: var(--s1); } .ni-s2 { stop-color: var(--s2); } .ni-s3 { stop-color: var(--s3); } .ni-sh { stop-color: var(--sh); }
 .ni-o1 { stop-color: #ffb347; } .ni-o2 { stop-color: #ff6a00; } .ni-o3 { stop-color: #d63a00; }
-.ni-star, .ni-orbit { transform-origin: 50% 50%; }
-.working .bot-ico .ni-mark { animation: ni-working-spin 1.5s linear infinite; }
-@keyframes ni-working-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ni-mark * { animation: none !important; } }
 
 /* ---------- Etapas do carregando (grade 3x3) ---------- */
@@ -204,19 +201,16 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .web-research-pending .icon { width: 15px; height: 15px; }
 .web-research.complete .web-research-head > .icon { color: var(--pos); }
 /* Ícones da marca: repouso realmente imóvel, sem transições herdadas ou animações parciais. */
-.nav-spark, .nav-spark *, .ni-mark:not(.is-processing), .ni-mark:not(.is-processing) * {
+.nav-spark, .nav-spark *, .ni-mark:not(.is-processing), .ni-mark:not(.is-processing) *, .msg.bot:not(.working) .ni-mark * {
   animation: none !important;
   transition: none !important;
   transform: none !important;
 }
-.msg.bot.working > .bot-ico > .ni-mark.is-processing {
-  animation: ni-working-spin 1.2s linear 0s infinite normal both !important;
-  animation-play-state: running !important;
-  transform-origin: 50% 50% !important;
-  transition: none !important;
-  will-change: transform;
+/* Enquanto a IA responde, só a estrela gira; a órbita fica parada e o brilho (SVG) passa por ela. */
+.msg.bot.working .ni-mark.is-processing .ni-star {
+  transform-origin: 630px 555px;
+  animation: ni-star-spin 2.4s linear infinite !important;
 }
-@keyframes ni-working-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
+.msg.bot:not(.working) .ni-shine { display: none; }
+@keyframes ni-star-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .msg.bot.working .ni-mark.is-processing .ni-star { animation: none !important; } }

@@ -17,6 +17,8 @@
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const star = grad('s', 450, 545, 830, 545, [[0, 's1'], [0.4, 's1'], [0.52, 'o1'], [0.7, 'o2'], [1, 'o3']]);
     const shine = svg('linearGradient', { id: n + 'h', gradientUnits: 'userSpaceOnUse', x1: 40, y1: 920, x2: 300, y2: 800 }, [[0, 0], [0.5, 1], [1, 0]].map(([offset, o]) => svg('stop', { offset, class: 'ni-sh', 'stop-opacity': o })));
+    // O brilho só se move no ícone da resposta que está sendo gerada.
+    if (!still && cls === 'is-processing') shine.append(svg('animateTransform', { attributeName: 'gradientTransform', type: 'translate', from: '0 0', to: '1150 -540', dur: '1.4s', repeatCount: 'indefinite' }));
     return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '190 107 896 896', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
       svg('defs', {}, star,
         grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's2'], [0.5, 's1'], [0.75, 'o2'], [1, 'o1']]),
