@@ -167,7 +167,7 @@
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock() {
       const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), h('span', { class: 'shimmer-text', text: 'Pensando…' })), tools = h('div', { class: 'msg-tools' });
-      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools };
+      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools };
     }
     function addWebSource(b, source) {
       if (!b._webResearch) {
