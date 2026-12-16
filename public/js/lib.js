@@ -98,6 +98,11 @@
   const legendColor = (i) => PALETTE[i % PALETTE.length];
 
   function download(name, text, type = 'text/plain') {
+    if (UI.native) { // o app Android grava direto na pasta Downloads
+      const bytes = new TextEncoder().encode(text); let bin = '';
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      UI.native.postMessage(JSON.stringify({ type: 'save', name, mime: type, data: btoa(bin) })); return;
+    }
     const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   async function copy(text) { try { await navigator.clipboard.writeText(text); UI.toast('Copiado.'); } catch { UI.toast('Não consegui copiar. Selecione e copie manualmente.', { error: true }); } }

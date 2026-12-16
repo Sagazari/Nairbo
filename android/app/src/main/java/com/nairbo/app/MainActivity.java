@@ -1,0 +1,292 @@
+package com.nairbo.app;
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * App da Nairbo. As telas saem de dentro do APK; só os dados (/api) vão pela internet até o servidor.
+ */
+public class MainActivity extends Activity {
+    private static final int PICK_FILES = 1;
+    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
+
+    private WebView web;
+    private Uri server;
+    private ValueCallback<Uri[]> fileCallback;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        FrameLayout root = new FrameLayout(this);
+        web = new WebView(this);
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            return insets;
+        });
+        setContentView(root);
+
+        if (!BuildConfig.API_URL.startsWith("https://")) {
+            web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'><h2>Falta o endereço do servidor</h2><p>Defina a variável <b>NAIRBO_API_URL</b> no GitHub (https://...) e gere o APK de novo.</p>", "text/html", "utf-8", null);
+            return;
+        }
+        server = Uri.parse(BuildConfig.API_URL);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        CookieManager.getInstance().setAcceptCookie(true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return fromApk(request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (isOurs(url)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, url));
+                } catch (ActivityNotFoundException ignored) {
+                    toast("Nenhum app abre este link.");
+                }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                startActivityForResult(pick, PICK_FILES);
+                return true;
+            }
+        });
+
+        web.setDownloadListener((url, agent, disposition, mime, length) -> {
+            if (!isOurs(Uri.parse(url))) return;
+            String name = URLUtil.guessFileName(url, disposition, mime);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
+                    .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url))
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(request);
+            toast("Baixando " + name);
+        });
+
+        // Ponte com o JavaScript, restrita ao nosso endereço e à página principal (prévias de HTML não alcançam).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            String origin = server.getScheme() + "://" + server.getEncodedAuthority();
+            WebViewCompat.addWebMessageListener(web, "NairboNative", Collections.singleton(origin), (view, message, source, isMainFrame, reply) -> {
+                if (!isMainFrame) return;
+                try {
+                    onMessage(new JSONObject(message.getData()), reply);
+                } catch (JSONException ignored) {
+                    // mensagem inválida
+                }
+            });
+        }
+
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
+    }
+
+    private boolean isOurs(Uri url) {
+        return "https".equals(url.getScheme()) && server.getEncodedAuthority().equals(url.getEncodedAuthority());
+    }
+
+    /** Entrega páginas, estilos, scripts e imagens a partir do APK. O resto segue para a internet. */
+    private WebResourceResponse fromApk(WebResourceRequest request) {
+        Uri url = request.getUrl();
+        String path = url.getPath();
+        if (!"GET".equals(request.getMethod()) || !isOurs(url) || path == null || path.startsWith("/api/") || path.startsWith("/auth/")) return null;
+        String file;
+        switch (path) {
+            case "/":
+            case "/entrar": file = "entrar.html"; break;
+            case "/app": file = "app.html"; break;
+            case "/termos": file = "termos.html"; break;
+            case "/privacidade": file = "privacidade.html"; break;
+            case "/cookies": file = "cookies.html"; break;
+            default: file = path.substring(1);
+        }
+        if (file.contains("..")) return null;
+        String ext = file.substring(file.lastIndexOf('.') + 1);
+        String mime;
+        switch (ext) {
+            case "html": mime = "text/html"; break;
+            case "css": mime = "text/css"; break;
+            case "js": mime = "text/javascript"; break;
+            case "png": mime = "image/png"; break;
+            case "svg": mime = "image/svg+xml"; break;
+            default: return null;
+        }
+        try {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-cache");
+            headers.put("X-Content-Type-Options", "nosniff");
+            if ("html".equals(ext)) headers.put("Content-Security-Policy", CSP);
+            return new WebResourceResponse(mime, mime.startsWith("image/png") ? null : "utf-8", 200, "OK", headers, getAssets().open(file));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private void onMessage(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
+        switch (message.optString("type")) {
+            case "google": signInWithGoogle(message.getString("clientId"), message.getString("nonce"), reply); break;
+            case "save": save(message.getString("name"), message.optString("mime", "text/plain"), message.getString("data")); break;
+            case "print":
+                ((PrintManager) getSystemService(Context.PRINT_SERVICE)).print("Nairbo", web.createPrintDocumentAdapter("Nairbo"), new PrintAttributes.Builder().build());
+                break;
+            default: break;
+        }
+    }
+
+    /** Escolha de conta nativa do Android. O ID token é conferido depois pelo servidor. */
+    private void signInWithGoogle(String clientId, String nonce, JavaScriptReplyProxy reply) {
+        GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder().addCredentialOption(option).build();
+        CredentialManager.create(this).getCredentialAsync(this, request, new CancellationSignal(), getMainExecutor(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        Credential credential = response.getCredential();
+                        if (credential instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            answer(reply, "idToken", GoogleIdTokenCredential.createFrom(((CustomCredential) credential).getData()).getIdToken());
+                        } else {
+                            answer(reply, "error", "O Google não devolveu uma conta.");
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        if (e instanceof GetCredentialCancellationException) answer(reply, "cancelled", true);
+                        else answer(reply, "error", "Não consegui abrir o login do Google neste aparelho.");
+                    }
+                });
+    }
+
+    private void answer(JavaScriptReplyProxy reply, String key, Object value) {
+        try {
+            reply.postMessage(new JSONObject().put("type", "google").put(key, value).toString());
+        } catch (JSONException ignored) {
+            // não acontece com texto e booleano
+        }
+    }
+
+    private void save(String name, String mime, String base64) {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        values.put(MediaStore.Downloads.MIME_TYPE, mime);
+        try {
+            Uri target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (target == null) throw new IOException();
+            try (OutputStream out = getContentResolver().openOutputStream(target)) {
+                out.write(Base64.decode(base64, Base64.DEFAULT));
+            }
+            toast("Salvo em Downloads.");
+        } catch (IOException | IllegalArgumentException e) {
+            toast("Não consegui salvar o arquivo.");
+        }
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != PICK_FILES || fileCallback == null) return;
+        Uri[] files = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                files = new Uri[data.getClipData().getItemCount()];
+                for (int i = 0; i < files.length; i++) files[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                files = new Uri[]{data.getData()};
+            }
+        }
+        fileCallback.onReceiveValue(files);
+        fileCallback = null;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+    }
+}

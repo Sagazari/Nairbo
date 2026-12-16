@@ -1,6 +1,6 @@
 /* Tela de entrada: nome e senha, criar conta, recuperar senha e Google. */
 (function () {
-  const { h, icon, loader, busy, api, passwordField, themeButton, hideSplash } = UI;
+  const { h, icon, loader, busy, api, passwordField, themeButton, hideSplash, native, nativeCall } = UI;
   const $ = (id) => document.getElementById(id);
   document.getElementById('splash-loader').replaceWith(loader('lg'));
   document.querySelectorAll('[data-icon]').forEach((s) => s.replaceWith(icon(s.dataset.icon)));
@@ -28,8 +28,26 @@
 
   // Google: avisa se ainda não foi configurado
   let googleOn = true;
-  fetch('/api/config').then((r) => r.json()).then((c) => { googleOn = c.google; if (!c.google) $('google-btn').classList.add('is-off'); }).catch(() => {});
+  fetch('/api/config').then((r) => r.json()).then((c) => { googleOn = native ? Boolean(c.googleClientId) : c.google; c.google = googleOn; if (!c.google) $('google-btn').classList.add('is-off'); }).catch(() => {});
   $('google-btn').addEventListener('click', (e) => { if (!googleOn) { e.preventDefault(); say('O login com o Google ainda não foi ativado neste site. Use nome e senha por enquanto.'); } });
+  if (native) {
+    // Dentro do app o Google abre a escolha de conta do próprio Android, sem navegador.
+    $('google-btn').addEventListener('click', (e) => {
+      e.preventDefault(); if (!googleOn) return;
+      busy($('google-btn'), async () => {
+        try {
+          const { nonce, clientId } = await api('GET', '/api/auth/google/nonce');
+          const r = await nativeCall({ type: 'google', nonce, clientId });
+          if (r.cancelled) return;
+          if (!r.idToken) return say(r.error || 'O Google não confirmou o login. Tente de novo.');
+          await api('POST', '/api/auth/google/native', { idToken: r.idToken });
+          location.href = '/app'; await new Promise(() => {});
+        } catch (err) { say(err.message); }
+      });
+    });
+    // No app as telas vêm do próprio APK: quem já está conectado vai direto para dentro.
+    fetch('/api/me', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/app'); }).catch(() => {});
+  }
 
   async function enter(path, body, btn) {
     await busy(btn, async () => {

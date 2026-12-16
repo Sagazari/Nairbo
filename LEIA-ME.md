@@ -44,3 +44,16 @@ Login com Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_URL`) e e-
 ## Antes de vender
 
 Os textos de Termos, Privacidade e Cookies são modelos. Agora eles precisam citar o envio de dados ao Google (Gemini) e passar por revisão profissional.
+
+## App Android (APK)
+
+As telas vão dentro do APK; contas, dados e IA continuam no servidor. O GitHub compila em **Actions > Build APK** e o arquivo fica em **Artifacts**.
+
+1. Em **Settings > Secrets and variables > Actions > Variables**, crie `NAIRBO_API_URL` com o endereço do servidor (`https://...`).
+2. Na aba **Secrets**, crie `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`. A chave usa o apelido `nairbo`. Guarde uma cópia: sem ela não dá para atualizar o app já instalado.
+3. Login com Google: no Google Cloud, no mesmo projeto do cliente Web (`GOOGLE_CLIENT_ID` do servidor), crie um cliente OAuth do tipo **Android** com o pacote `com.nairbo.app` e o SHA-1 da chave.
+4. Rode o **Build APK** de novo.
+
+Precisa de Android 10 ou mais novo.
+
+Atenção: enviar um `.zip` para o repositório faz o desempacotador **substituir o projeto inteiro** pelo conteúdo do ZIP, apagando o que não estiver nele (inclusive a pasta `android/`).

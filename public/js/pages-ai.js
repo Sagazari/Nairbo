@@ -2,12 +2,24 @@
 (function () {
   const { h, svg, icon, toast, api, modal } = UI; const F = NB; const S = window.Store; const P = (window.Pages = window.Pages || {});
 
-  // Símbolo Ni: N geométrico e i minúsculo com ponto.
+  // Símbolo da Nairbo AI: estrela com órbita, vetorial e sem fundo. Cores e animação ficam em nova.css.
+  const MARK = {
+    white: 'M305 556C480 520 612 425 627 268C630 310 640 335 640 372C640 472 570 555 452 561C545 562 625 625 625 715L617 719C565 620 450 550 305 556Z',
+    orange: 'M655 380C685 455 745 515 870 535L830 574C735 600 665 640 638 708C642 630 700 565 783 561C705 555 652 480 655 380Z',
+    ring: 'M385 574C300 640 221 725 221 795C221 838 260 859 315 859C470 857 690 765 850 645C965 557 1039 470 1039 405C1039 357 1000 334 942 334C870 334 780 360 716 388C780 372 825 357 875 357C925 358 953 378 953 412C953 478 862 568 745 648C625 730 475 794 370 794C320 794 291 768 291 732C291 680 335 620 393 575Z',
+  };
+  let marks = 0;
   function spark(cls) {
-    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '0 0 156 100', role: 'img', 'aria-label': 'Ni', focusable: 'false' },
-      svg('path', { d: 'M0 100V18C0 8 8 0 18 0H43L104 57V0H132V100H107L28 43V100Z', fill: 'currentColor' }),
-      svg('circle', { cx: 145, cy: 14, r: 8, fill: 'currentColor' }),
-      svg('rect', { x: 137, y: 34, width: 16, height: 66, fill: 'currentColor' }));
+    const n = 'ni' + (++marks);
+    const grad = (name, x1, y1, x2, y2, stops) => svg('linearGradient', { id: n + name, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, stops.map(([offset, c]) => svg('stop', { offset, class: 'ni-' + c })));
+    const part = (kind, d, g) => svg('path', { class: 'ni-' + kind, d, fill: `url(#${n}${g})` });
+    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '210 143 840 840', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
+      svg('defs', {},
+        grad('w', 560, 330, 620, 720, [[0, 's1'], [0.45, 's1'], [1, 's3']]),
+        grad('o', 660, 390, 760, 700, [[0, 'o1'], [0.5, 'o2'], [1, 'o3']]),
+        grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's1'], [0.55, 's1'], [0.75, 'o2'], [1, 'o1']])),
+      svg('g', { class: 'ni-star' }, part('white', MARK.white, 'w'), part('orange', MARK.orange, 'o')),
+      part('ring', MARK.ring, 'r'));
   }
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
@@ -122,8 +134,17 @@
   P.ia = async (ctx) => {
     if (live && (!ctx.param || ctx.param === live.id)) return live.node;
     let info = { ready: false, chats: [] }, conv = null;
-    try { info = await api('GET', '/api/ai/chats'); if (ctx.param) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(ctx.param))).chat; } catch (e) { toast(e.message, { error: true }); }
-    let chatId = conv ? conv.id : '', ctrl = null;
+    try {
+      info = await api('GET', '/api/ai/chats');
+      // Sem conversa escolhida: reabre a que está respondendo ou a que terminou enquanto a pessoa estava fora.
+      let want = ctx.param;
+      if (!want && !window.__aiDraft) {
+        let saved = ''; try { saved = localStorage.getItem('nb.ai.pending.' + S.user.id) || ''; } catch { /* ok */ }
+        want = info.running || (info.chats.some((c) => c.id === saved) ? saved : '');
+      }
+      if (want) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(want))).chat;
+    } catch (e) { toast(e.message, { error: true }); }
+    let chatId = conv ? conv.id : '';
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
@@ -132,57 +153,112 @@
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock() {
       const steps = h('ul', { class: 'steps' }), body = h('div'), fl = h('div', { class: 'msg-files' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), h('span', { class: 'shimmer-text', text: 'Pensando…' })), tools = h('div', { class: 'msg-tools' });
-      return { el: h('div', { class: 'msg bot' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, body, fl, thinking, tools)), steps, body, fl, thinking, tools };
+      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, body, fl, thinking, tools)), steps, body, fl, thinking, tools };
     }
     const step = (b, label, ok) => b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label })));
-    const finish = (b, text) => { b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
+    const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
+    // Preenche um bloco da IA com uma resposta já salva.
+    function fill(b, m) {
+      b.steps.replaceChildren(); b.fl.replaceChildren();
+      for (const s of m.steps || []) step(b, s.label, s.ok);
+      b.body.replaceChildren(markdown(m.text || ''));
+      if (m.error) b.body.append(h('p', { class: 'error-text', text: m.error }));
+      if (m.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' }));
+      for (const f of m.files || []) b.fl.append(fileChip(f));
+      finish(b, m.text);
+    }
     for (const m of conv ? conv.msgs : []) {
       if (m.role === 'user') feed.append(userBubble(m.text, m.files));
-      else { const b = botBlock(); for (const s of m.steps || []) step(b, s.label, s.ok); b.body.append(markdown(m.text || '')); for (const f of m.files || []) b.fl.append(fileChip(f)); finish(b, m.text); feed.append(b.el); }
+      else { const b = botBlock(); fill(b, m); feed.append(b.el); }
+    }
+
+    // Lembra a conversa com resposta que a pessoa ainda não viu, para reabrir quando ela voltar.
+    const pendingKey = 'nb.ai.pending.' + S.user.id;
+    const remember = (id) => { try { if (id) localStorage.setItem(pendingKey, id); else localStorage.removeItem(pendingKey); } catch { /* sem armazenamento */ } };
+    const seen = () => { if (node.isConnected && document.visibilityState === 'visible') remember(''); };
+
+    let stopAsked = false;
+    const askStop = () => { stopAsked = true; if (chatId) api('POST', `/api/ai/chats/${chatId}/stop`, {}).catch(() => {}); };
+    // Espera o app voltar para a frente e a internet voltar.
+    const awake = () => new Promise((resolve) => {
+      const check = () => { if (document.visibilityState !== 'visible' || navigator.onLine === false) return; document.removeEventListener('visibilitychange', check); window.removeEventListener('online', check); resolve(); };
+      document.addEventListener('visibilitychange', check); window.addEventListener('online', check); check();
+    });
+
+    // Acompanha a resposta. Se a conexão cair, reconecta: o servidor continua gerando.
+    async function follow(b, res) {
+      box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
+      let answer = '', frame = 0, changed = false, done = false, tries = 0;
+      const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
+      const setStatus = (t) => { b.thinking.lastChild.textContent = t.replace(/[.…]+$/, '') + '…'; if (!b.thinking.isConnected) b.tools.before(b.thinking); };
+      const reset = () => { answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
+      const handle = (ev) => {
+        if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
+        else if (ev.t === 'status') setStatus(ev.text);
+        else if (ev.t === 'step') step(b, ev.label, ev.ok);
+        else if (ev.t === 'text') { b.thinking.remove(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
+        else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
+        else if (ev.t === 'changed') changed = true;
+        else if (ev.t === 'error') b.body.append(h('p', { class: 'error-text', text: ev.error }));
+        else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
+      };
+      while (!done) {
+        try {
+          if (res) {
+            const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+            for (;;) {
+              const part = await reader.read(); if (part.done) break;
+              tries = 0; buf += dec.decode(part.value, { stream: true }); let i;
+              while ((i = buf.indexOf('\n')) >= 0) { const ev = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); handle(ev); }
+            }
+          }
+        } catch { /* conexão caiu: tenta de novo abaixo */ }
+        if (done) break;
+        setStatus('Reconectando');
+        await awake(); await new Promise((r) => setTimeout(r, Math.min(8000, 800 * ++tries)));
+        try {
+          res = await fetch(`/api/ai/chats/${chatId}/stream`, { credentials: 'same-origin' });
+          if (res.ok) { reset(); continue; }
+          if (res.status === 401) { b.body.append(h('p', { class: 'error-text', text: 'Sua sessão expirou. Entre de novo.' })); break; }
+          if (res.status === 404) { // terminou enquanto estávamos fora
+            const last = (await api('GET', '/api/ai/chats/' + chatId)).chat.msgs.at(-1);
+            if (frame) cancelAnimationFrame(frame);
+            fill(b, last && last.role === 'model' ? last : { error: 'A resposta se perdeu. Envie a pergunta de novo.' });
+            answer = ''; changed = true; break;
+          }
+          res = null;
+        } catch { res = null; }
+      }
+      if (frame) cancelAnimationFrame(frame);
+      const errs = [...b.body.querySelectorAll(':scope > p.error-text, :scope > p.muted')];
+      if (answer) b.body.replaceChildren(markdown(answer), ...errs);
+      if (answer || !b.tools.hasChildNodes()) finish(b, answer);
+      box.running(false); if (live && live.node === node) live = null; delete document.body.dataset.streaming; stopAsked = false;
+      seen();
+      if (changed) { try { await S.refresh(); document.dispatchEvent(new CustomEvent('nb:data')); } catch { /* atualiza no próximo carregamento */ } }
     }
 
     async function send(text, files) {
       if (!info.ready) { toast('Configure uma chave de API no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
       node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(); feed.append(b.el); toEnd();
-      ctrl = new AbortController(); box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1';
-      let answer = '', frame = 0, changed = false;
-      const paint = () => { frame = 0; const near = window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
-      const setStatus = (t) => { b.thinking.lastChild.textContent = t.replace(/[.…]+$/, '') + '…'; if (!b.thinking.isConnected) b.tools.before(b.thinking); };
+      stopAsked = false; box.running(true);
+      let res;
       try {
         await S.flush();
-        const res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
-        const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-        for (;;) {
-          const { value, done } = await reader.read(); if (done) break;
-          buf += dec.decode(value, { stream: true }); let i;
-          while ((i = buf.indexOf('\n')) >= 0) {
-            const ev = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-            if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; }
-            else if (ev.t === 'status') setStatus(ev.text);
-            else if (ev.t === 'step') step(b, ev.label, ev.ok);
-            else if (ev.t === 'text') { b.thinking.remove(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
-            else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
-            else if (ev.t === 'changed') changed = true;
-            else if (ev.t === 'error') b.body.append(h('p', { class: 'error-text', text: ev.error }));
-          }
-        }
       } catch (e) {
-        b.body.append(h('p', { class: e.name === 'AbortError' ? 'muted' : 'error-text', text: e.name === 'AbortError' ? 'Resposta interrompida.' : e.message }));
+        b.body.append(h('p', { class: 'error-text', text: e.message })); finish(b, ''); box.running(false); return;
       }
-      if (frame) cancelAnimationFrame(frame);
-      const errs = [...b.body.querySelectorAll(':scope > p.error-text, :scope > p.muted')];
-      if (answer) b.body.replaceChildren(markdown(answer), ...errs);
-      finish(b, answer); box.running(false); live = null; delete document.body.dataset.streaming;
-      if (changed) { try { await S.refresh(); document.dispatchEvent(new CustomEvent('nb:data')); } catch { /* atualiza no próximo carregamento */ } }
+      await follow(b, res);
     }
 
-    const box = composer({ onSend: send, onStop: () => ctrl && ctrl.abort() });
+    const box = composer({ onSend: send, onStop: askStop });
     const history = async () => {
       const list = (await api('GET', '/api/ai/chats')).chats; let close;
       modal({ title: 'Conversas', body: list.length ? h('ul', { class: 'rows' }, list.map((c) => h('li', { class: 'row-line' }, h('button', { type: 'button', class: 'row-click', onclick: () => { close(null); ctx.go('ia/' + c.id); } }, h('b', { text: c.title }), h('span', { class: 'muted', text: new Date(c.updated).toLocaleString('pt-BR') })), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Excluir conversa', onclick: async (e) => { const li = e.currentTarget.closest('li'); await api('DELETE', '/api/ai/chats/' + c.id); li.remove(); if (c.id === chatId) { close(null); location.hash = '#/ia'; ctx.rerender(); } } }, icon('trash'))))) : h('p', { class: 'muted', text: 'Nenhuma conversa ainda.' }), onOpen: (d, c) => { close = c; } });
     };
-    const fresh = () => { if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
+    const fresh = () => { remember(''); if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
       h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
       h('div', { class: 'ai-hero' }, spark('ai-hero-mark'), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
@@ -190,6 +266,8 @@
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
       h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: t })))));
     if (window.__aiDraft) { const d = window.__aiDraft; window.__aiDraft = null; setTimeout(() => (info.ready ? send(d.text, d.files) : box.fill(d.text)), 0); }
+    if (conv && info.running === conv.id) { const b = botBlock(); feed.append(b.el); follow(b, null); }
+    else if (conv) { try { localStorage.removeItem(pendingKey); } catch { /* ok */ } }
     if (conv) toEnd();
     return node;
   };

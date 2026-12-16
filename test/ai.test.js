@@ -84,7 +84,7 @@ test('IA percorre até sete chaves antes de retornar indisponibilidade', async (
     let b = ''; req.on('data', (x) => { b += x; }); req.on('end', () => {
       seen.push(req.headers['x-goog-api-key']);
       if (req.headers['x-goog-api-key'] !== 'chave-sete') { res.writeHead(429); return res.end(); }
-      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta pela sétima chave.' }] } }] })}\\n\\n`);
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta pela sétima chave.' }] } }] })}\n\n`);
     });
   });
   const url = await listen(gemini);
@@ -93,7 +93,7 @@ test('IA percorre até sete chaves antes de retornar indisponibilidade', async (
   const { server, account } = await setup(env);
   t.after(() => { server.close(); gemini.close(); });
   const call = await account('Sete Chaves');
-  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste' })).text()).trim().split('\\n').map(JSON.parse);
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste' })).text()).trim().split('\n').map(JSON.parse);
   assert.ok(events.some((e) => e.t === 'text' && e.v.includes('sétima chave')));
   assert.deepStrictEqual(seen, ['chave-um','chave-dois','chave-tres','chave-quatro','chave-cinco','chave-seis','chave-sete']);
 });

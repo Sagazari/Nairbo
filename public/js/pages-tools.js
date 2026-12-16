@@ -136,7 +136,7 @@
     ], (v) => {
       if (!v.payer.trim() || !v.value || !v.who.trim()) return h('p', { class: 'muted', text: 'Preencha nome, valor e quem recebeu para gerar o recibo.' });
       preview.replaceChildren(h('h3', { text: 'RECIBO' }), h('p', { class: 'money big-sm', text: F.fmtMoney(v.value) }), h('p', { text: `Recebi de ${v.payer.trim()} a quantia de ${F.fmtMoney(v.value)} (${C.extenso(v.value)})${v.ref.trim() ? `, referente a ${v.ref.trim()}` : ''}.` }), h('p', { text: `${v.city.trim() ? v.city.trim() + ', ' : ''}${F.fmtDate(v.date)}.` }), h('div', { class: 'sign' }, h('span', { text: v.who.trim() })));
-      return h('div', {}, preview, h('div', { class: 'row-line gap' }, L.btn('Imprimir ou salvar em PDF', { kind: 'primary', ico: 'download', onclick: () => { document.body.classList.add('printing-receipt'); window.print(); setTimeout(() => document.body.classList.remove('printing-receipt'), 500); } })), h('p', { class: 'hint', text: 'No celular, escolha "Salvar como PDF" na tela de impressão.' }));
+      return h('div', {}, preview, h('div', { class: 'row-line gap' }, L.btn('Imprimir ou salvar em PDF', { kind: 'primary', ico: 'download', onclick: () => { document.body.classList.add('printing-receipt'); (UI.native ? UI.native.postMessage(JSON.stringify({ type: 'print' })) : window.print()); setTimeout(() => document.body.classList.remove('printing-receipt'), UI.native ? 120000 : 500); } })), h('p', { class: 'hint', text: 'No celular, escolha "Salvar como PDF" na tela de impressão.' }));
     }); return t;
   });
 
