@@ -49,7 +49,9 @@
     while (i < lines.length) {
       const l = lines[i];
       if (l.startsWith('```')) {
-        const lang = l.slice(3).trim(); const code = []; i++; let closed = false;
+        const lang = l.slice(3).trim();
+        if (options.deferInteractive && 'nairbo-ui'.startsWith(lang.toLowerCase())) { i = lines.length; continue; }
+        const code = []; i++; let closed = false;
         while (i < lines.length) {
           if (lines[i].startsWith('```')) { closed = true; i++; break; }
           code.push(lines[i++]);
