@@ -128,13 +128,19 @@ function createAI({ env, dataDir, store, files }) {
   }
 
   // ----- chamada ao Gemini: tenta as chaves e os modelos até um aceitar -----
+  function providerError(last) {
+    let detail = '';
+    try { const parsed = JSON.parse(last.detail || '{}'); detail = parsed.error?.message || parsed.message || ''; } catch { detail = String(last.detail || '').replace(/\s+/g, ' ').slice(0, 240); }
+    return [last.status ? `HTTP ${last.status}` : 'Falha de rede', detail].filter(Boolean).join(': ');
+  }
+
   async function openStream(body, signal, onRetry = () => {}) {
     let last = { status: 0 };
     for (let m = goodModel; m < models.length; m++) {
       for (let k = 0; k < keys.length; k++) {
         const i = (firstKey + k) % keys.length;
         const thinking = /gemini-(2\.5|[3-9])/.test(models[m]) ? { generationConfig: { thinkingConfig: { includeThoughts: true } } } : {};
-        if (last.tried) onRetry();
+        if (last.tried) onRetry(providerError(last));
         let res;
         try { res = await fetch(`${base}/models/${models[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, ...thinking }), signal }); }
         catch (e) { if (signal.aborted) throw e; last = { status: 0, tried: true }; continue; }
@@ -210,7 +216,7 @@ function createAI({ env, dataDir, store, files }) {
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
-        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, () => send({ t: 'status', kind: 'recover', text: 'Algo falhou, tentando de novo' }));
+        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'status', kind: 'recover', text: `${reason}. Tentando a próxima chave/modelo.` }));
         const got = []; let thought = '';
         for await (const chunk of sse(stream)) {
           for (const part of chunk.candidates?.[0]?.content?.parts || []) {
@@ -230,7 +236,7 @@ function createAI({ env, dataDir, store, files }) {
           const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
           send({ t: 'status', text: label });
           let result;
-          try { result = runTool(user.id, c.name, args, reply.files); } catch { result = { erro: 'A ação falhou.' }; }
+          try { result = runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
           const okStep = !result.erro;
           reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
           if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
@@ -238,14 +244,15 @@ function createAI({ env, dataDir, store, files }) {
           responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: result } });
         }
         contents.push({ role: 'user', parts: responses });
-        const failed = responses.some((r) => r.functionResponse.response.erro);
-        send({ t: 'status', kind: failed ? 'recover' : 'finish', text: failed ? 'Algo deu errado, recuperando' : 'Finalizando' });
+        const failures = responses.map((r) => r.functionResponse.response.erro).filter(Boolean);
+        const failed = failures.length > 0;
+        send({ t: 'status', kind: failed ? 'recover' : 'finish', text: failed ? failures.join(' | ') : 'Finalizando' });
         if (reply.text) { reply.text += '\n\n'; send({ t: 'text', v: '\n\n' }); }
       }
       if (!reply.text.trim()) { const v = reply.steps.length || reply.files.length ? 'Pronto.' : 'Não recebi uma resposta. Tente reformular.'; reply.text = v; send({ t: 'text', v }); }
     } catch (e) {
       if (job.stopped) reply.stopped = true;
-      else { reply.error = e.friendly ? e.message : 'A resposta foi interrompida. Tente de novo.'; send({ t: 'error', error: reply.error }); }
+      else { reply.error = e?.message || String(e) || 'Erro desconhecido durante a geração da resposta.'; send({ t: 'error', error: reply.error }); }
     } finally {
       clearTimeout(timer);
       if (!job.discard) {
