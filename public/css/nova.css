@@ -56,7 +56,7 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .steps li { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-3); } .steps .icon { width: 15px; height: 15px; color: var(--pos); } .steps .bad .icon { color: var(--warn); }
 .thinking { display: flex; align-items: center; gap: 10px; min-height: 30px; }
-.pixels { display: grid; grid-template-columns: repeat(3, 5px); gap: 2px; flex: none; }
+.pixels { display: grid; grid-template-columns: repeat(3, 5px); gap: 2px; flex: none; padding: 3px; }
 .pixels i { width: 5px; height: 5px; border-radius: 1px; background: var(--orange); animation: pixel 1.2s ease-in-out infinite; }
 .pixels i:nth-child(2), .pixels i:nth-child(4) { animation-delay: .12s; } .pixels i:nth-child(3), .pixels i:nth-child(5), .pixels i:nth-child(7) { animation-delay: .24s; } .pixels i:nth-child(6), .pixels i:nth-child(8) { animation-delay: .36s; } .pixels i:nth-child(9) { animation-delay: .48s; }
 @keyframes pixel { 0%, 100% { opacity: .15; transform: scale(.7); } 45% { opacity: 1; transform: scale(1); } }
@@ -114,29 +114,59 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 @media (prefers-reduced-motion: reduce) { .bg-fx i, .pixels i, .shimmer-text { animation: none; } .shimmer-text { color: var(--text-2); background: none; } }
 
 /* Pré-visualização segura de HTML gerado pela IA */
-.bot-ico .ni-mark { width: 30px; height: 30px; }
-.ai-hero > .ni-mark { width: 112px; height: 112px; }
-.model-chip .ni-mark { width: 20px; height: 20px; }
+.bot-ico .ni-mark { width: 34px; height: 34px; }
+.ai-hero > .ni-mark { width: 140px; height: 140px; }
+.model-chip .ni-mark { width: 22px; height: 22px; }
 .html-preview { display: grid; gap: 10px; width: min(88vw, 980px); }
 .html-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .html-preview-frame { display: block; width: 100%; height: min(68vh, 720px); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .html-preview-frame:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #fff; }
 /* ---------- Símbolo da Nairbo AI (sem fundo, animado) ---------- */
-.ni-mark { display: block; width: 24px; height: 24px; flex: none; overflow: visible; --s1: #ffffff; --s2: #cfced8; --s3: #5d5c68; }
-[data-theme="light"] .ni-mark { --s1: #0e0e0c; --s2: #2c2c33; --s3: #6b6a76; }
-.ni-s1 { stop-color: var(--s1); } .ni-s3 { stop-color: var(--s3); }
-.ni-s2 { stop-color: var(--s2); animation: ni-silver 4s ease-in-out infinite; }
-.ni-o1 { stop-color: #ffa63d; animation: ni-o1 4s ease-in-out infinite; }
-.ni-o2 { stop-color: #ff7a0a; animation: ni-o2 4s ease-in-out infinite; }
-.ni-o3 { stop-color: #b52d00; }
-.ni-star { transform-origin: 638px 545px; animation: ni-pulse 3.6s ease-in-out infinite; }
-.ni-ring { transform-origin: 630px 600px; animation: ni-orbit 6s ease-in-out infinite; }
-.working .ni-star { animation-duration: 1.1s; }
-.working .ni-ring { animation-duration: 1.4s; }
-.working .ni-mark stop { animation-duration: 1.2s; }
-@keyframes ni-silver { 50% { stop-color: var(--s1); } }
-@keyframes ni-o1 { 50% { stop-color: #ffd08a; } }
-@keyframes ni-o2 { 50% { stop-color: #ff5200; } }
-@keyframes ni-pulse { 50% { transform: scale(.9); } }
-@keyframes ni-orbit { 50% { transform: rotate(-5deg) scale(1.03); } }
+.ni-mark { display: block; width: 26px; height: 26px; flex: none; overflow: visible; --s1: #ffffff; --s2: #8d8c9b; --s3: #5d5c68; --sh: #ffffff; }
+[data-theme="light"] .ni-mark { --s1: #0e0e0c; --s2: #1c1c22; --s3: #6b6a76; --sh: #ffc27a; }
+.ni-s1 { stop-color: var(--s1); } .ni-s2 { stop-color: var(--s2); } .ni-s3 { stop-color: var(--s3); } .ni-sh { stop-color: var(--sh); }
+.ni-o1 { stop-color: #ffb347; } .ni-o2 { stop-color: #ff6a00; } .ni-o3 { stop-color: #d63a00; }
+.ni-star { transform-origin: 638px 545px; animation: ni-pulse 2.4s ease-in-out infinite; }
+.ni-orbit { transform-origin: 638px 555px; animation: ni-orbit 4s cubic-bezier(.6, 0, .4, 1) infinite; }
+.working .ni-star { animation-duration: 1.2s; }
+.working .ni-orbit { animation: ni-orbit-fast 1.5s linear infinite; }
+@keyframes ni-pulse { 50% { transform: scale(.88); } }
+@keyframes ni-orbit { 0%, 20% { transform: rotate(0) scale(1); } 60% { transform: rotate(180deg) scale(1.14); } 100% { transform: rotate(360deg) scale(1); } }
+@keyframes ni-orbit-fast { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(1.14); } 100% { transform: rotate(360deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ni-mark * { animation: none !important; } }
+
+/* ---------- Etapas do carregando (grade 3x3) ---------- */
+.thinking[data-stage] .pixels i { animation-duration: 1.2s; animation-iteration-count: infinite; animation-delay: 0s; }
+/* Construindo: blocos caem e empilham de baixo para cima */
+.thinking[data-stage="build"] .pixels i { animation-name: px-build; animation-duration: 1.6s; animation-timing-function: cubic-bezier(.3, 1.3, .6, 1); animation-fill-mode: both; }
+.thinking[data-stage="build"] .pixels i:nth-child(8) { animation-delay: .08s; } .thinking[data-stage="build"] .pixels i:nth-child(9) { animation-delay: .16s; }
+.thinking[data-stage="build"] .pixels i:nth-child(4) { animation-delay: .24s; } .thinking[data-stage="build"] .pixels i:nth-child(5) { animation-delay: .32s; } .thinking[data-stage="build"] .pixels i:nth-child(6) { animation-delay: .4s; }
+.thinking[data-stage="build"] .pixels i:nth-child(1) { animation-delay: .48s; } .thinking[data-stage="build"] .pixels i:nth-child(2) { animation-delay: .56s; } .thinking[data-stage="build"] .pixels i:nth-child(3) { animation-delay: .64s; }
+@keyframes px-build { 0% { opacity: 0; transform: translateY(-9px); } 20%, 75% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; transform: none; } }
+/* Organizando: linhas deslizam em sentidos opostos até se alinharem */
+.thinking[data-stage="organize"] .pixels i { animation-name: px-sort-a; animation-duration: 1.4s; }
+.thinking[data-stage="organize"] .pixels i:nth-child(n+4):nth-child(-n+6) { animation-name: px-sort-b; }
+.thinking[data-stage="organize"] .pixels i:nth-child(n+7) { animation-delay: .15s; }
+@keyframes px-sort-a { 0%, 100% { transform: translateX(-4px); opacity: .45; } 45%, 65% { transform: none; opacity: 1; } }
+@keyframes px-sort-b { 0%, 100% { transform: translateX(4px); opacity: .45; } 45%, 65% { transform: none; opacity: 1; } }
+/* Testando: varredura linha a linha, cada uma fica verde ao passar */
+.thinking[data-stage="test"] .pixels i { animation-name: px-test; animation-duration: 1.5s; }
+.thinking[data-stage="test"] .pixels i:nth-child(n+4) { animation-delay: .22s; } .thinking[data-stage="test"] .pixels i:nth-child(n+7) { animation-delay: .44s; }
+@keyframes px-test { 0% { background: var(--orange); opacity: .25; } 18% { background: var(--text); opacity: 1; } 36%, 65% { background: var(--pos); opacity: 1; } 100% { background: var(--orange); opacity: .25; } }
+/* Pesquisando: um ponto percorre a borda, como um radar */
+.thinking[data-stage="search"] .pixels i { animation-name: px-search; }
+.thinking[data-stage="search"] .pixels i:nth-child(2) { animation-delay: .15s; } .thinking[data-stage="search"] .pixels i:nth-child(3) { animation-delay: .3s; } .thinking[data-stage="search"] .pixels i:nth-child(6) { animation-delay: .45s; }
+.thinking[data-stage="search"] .pixels i:nth-child(9) { animation-delay: .6s; } .thinking[data-stage="search"] .pixels i:nth-child(8) { animation-delay: .75s; } .thinking[data-stage="search"] .pixels i:nth-child(7) { animation-delay: .9s; } .thinking[data-stage="search"] .pixels i:nth-child(4) { animation-delay: 1.05s; }
+.thinking[data-stage="search"] .pixels i:nth-child(5) { animation: px-core 1.2s ease-in-out infinite; }
+@keyframes px-search { 0% { opacity: 1; transform: scale(1.25); } 40%, 100% { opacity: .15; transform: scale(.8); } }
+@keyframes px-core { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+/* Finalizando: onda do centro para fora e tudo se junta num bloco */
+.thinking[data-stage="finish"] .pixels i { animation-name: px-finish; animation-duration: 1.5s; animation-delay: .24s; }
+.thinking[data-stage="finish"] .pixels i:nth-child(5) { animation-delay: 0s; }
+.thinking[data-stage="finish"] .pixels i:nth-child(2n) { animation-delay: .12s; }
+@keyframes px-finish { 0% { opacity: .2; transform: scale(.4); } 30% { opacity: 1; transform: scale(1); } 55%, 75% { opacity: 1; transform: scale(1.45); border-radius: 0; } 100% { opacity: .2; transform: scale(.4); } }
+/* Deu errado, recuperando: pisca vermelho, desalinha e volta ao lugar */
+.thinking[data-stage="recover"] .pixels i { animation-name: px-recover; animation-duration: 1.8s; }
+.thinking[data-stage="recover"] .pixels i:nth-child(2n) { animation-delay: .08s; } .thinking[data-stage="recover"] .pixels i:nth-child(3n) { animation-delay: .16s; }
+@keyframes px-recover { 0%, 100% { background: var(--orange); transform: none; } 12% { background: var(--neg); transform: translate(2px, -1px) rotate(20deg); } 24% { background: var(--neg); transform: translate(-2px, 2px) rotate(-25deg); } 40% { background: var(--neg); transform: translate(1px, 1px) rotate(10deg); opacity: .35; } 70% { background: var(--orange); transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .thinking[data-stage] .pixels i { animation: none !important; } }

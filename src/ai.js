@@ -128,17 +128,18 @@ function createAI({ env, dataDir, store, files }) {
   }
 
   // ----- chamada ao Gemini: tenta as chaves e os modelos até um aceitar -----
-  async function openStream(body, signal) {
+  async function openStream(body, signal, onRetry = () => {}) {
     let last = { status: 0 };
     for (let m = goodModel; m < models.length; m++) {
       for (let k = 0; k < keys.length; k++) {
         const i = (firstKey + k) % keys.length;
         const thinking = /gemini-(2\.5|[3-9])/.test(models[m]) ? { generationConfig: { thinkingConfig: { includeThoughts: true } } } : {};
+        if (last.tried) onRetry();
         let res;
         try { res = await fetch(`${base}/models/${models[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, ...thinking }), signal }); }
-        catch (e) { if (signal.aborted) throw e; last = { status: 0 }; continue; }
+        catch (e) { if (signal.aborted) throw e; last = { status: 0, tried: true }; continue; }
         if (res.ok) { firstKey = i; goodModel = m; return res; }
-        last = { status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
+        last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) };
         if (res.status === 404) break; // modelo indisponível: próximo modelo
       }
     }
@@ -209,7 +210,7 @@ function createAI({ env, dataDir, store, files }) {
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
-        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal);
+        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, () => send({ t: 'status', kind: 'recover', text: 'Algo falhou, tentando de novo' }));
         const got = []; let thought = '';
         for await (const chunk of sse(stream)) {
           for (const part of chunk.candidates?.[0]?.content?.parts || []) {
@@ -237,6 +238,8 @@ function createAI({ env, dataDir, store, files }) {
           responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: result } });
         }
         contents.push({ role: 'user', parts: responses });
+        const failed = responses.some((r) => r.functionResponse.response.erro);
+        send({ t: 'status', kind: failed ? 'recover' : 'finish', text: failed ? 'Algo deu errado, recuperando' : 'Finalizando' });
         if (reply.text) { reply.text += '\n\n'; send({ t: 'text', v: '\n\n' }); }
       }
       if (!reply.text.trim()) { const v = reply.steps.length || reply.files.length ? 'Pronto.' : 'Não recebi uma resposta. Tente reformular.'; reply.text = v; send({ t: 'text', v }); }
