@@ -166,8 +166,24 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock() {
-      const steps = h('ul', { class: 'steps' }), body = h('div'), fl = h('div', { class: 'msg-files' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), h('span', { class: 'shimmer-text', text: 'Pensando…' })), tools = h('div', { class: 'msg-tools' });
-      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, body, fl, thinking, tools)), steps, body, fl, thinking, tools };
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), h('span', { class: 'shimmer-text', text: 'Pensando…' })), tools = h('div', { class: 'msg-tools' });
+      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark()), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools };
+    }
+    function addWebSource(b, source) {
+      if (!b._webResearch) {
+        b._webResearch = h('section', { class: 'web-research' },
+          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Pesquisando na web' }), h('span', { class: 'web-research-count' })),
+          h('div', { class: 'web-research-list' }));
+        b.research.append(b._webResearch);
+      }
+      const list = b._webResearch.querySelector('.web-research-list');
+      const count = b._webResearch.querySelector('.web-research-count');
+      list.append(h('a', { class: 'web-source', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
+        h('span', { class: 'web-source-step', text: String(list.children.length + 1).padStart(2, '0') }),
+        h('span', { class: 'web-source-main' }, h('strong', { text: source.title || source.domain }), h('small', { text: source.domain || new URL(source.url).hostname })),
+        icon('external-link')));
+      count.textContent = list.children.length + ' fontes';
+      b._webResearch.classList.add('has-sources');
     }
     const step = (b, label, ok) => b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label })));
     const shortError = (value) => {
@@ -196,7 +212,8 @@
     const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
     // Preenche um bloco da IA com uma resposta já salva.
     function fill(b, m) {
-      b.steps.replaceChildren(); b.fl.replaceChildren();
+      b.steps.replaceChildren(); b.fl.replaceChildren(); b.research.replaceChildren(); b._webResearch = null;
+      for (const source of m.webSources || []) addWebSource(b, source);
       for (const s of m.steps || []) step(b, s.label, s.ok);
       b.body.replaceChildren(markdown(m.text || ''));
       if (m.error) showError(b, m.error, m.errorLogs || []);
@@ -245,6 +262,7 @@
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
         else if (ev.t === 'changed') changed = true;
+        else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); }
         else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
         else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
