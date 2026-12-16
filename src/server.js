@@ -223,7 +223,7 @@ function createServer(cfg) {
       const r = files.add(user.id, b.name, Buffer.from(String(b.data || ''), 'base64'));
       return r.ok ? sendJson(res, 201, { file: r.file }) : sendJson(res, 400, { error: r.error });
     }
-    if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'));
+    if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'), url.searchParams.has('preview'));
     if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
     if (pathname.startsWith('/api/ai/')) return ai.handle(req, res, pathname, m, user);
 
