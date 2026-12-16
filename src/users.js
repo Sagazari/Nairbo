@@ -45,7 +45,9 @@ function createUsers(dataDir) {
     },
     save(u) { unindex(u.id); index(u); writeJsonAtomic(file(u.id), u); return u; },
     remove(id) { if (!byId.has(id)) return; unindex(id); try { fs.unlinkSync(file(id)); } catch { /* já removido */ } },
-    all: () => [...byId.values()],\n    search(q, limit = 12) { const key = loginKey(q); return [...byId.values()].filter(u => key && loginKey(u.name).includes(key)).slice(0, limit); },\n    count: () => byId.size,
+    all: () => [...byId.values()],
+    search(q, limit = 12) { const key = loginKey(q); return [...byId.values()].filter(u => key && loginKey(u.name).includes(key)).slice(0, limit); },
+    count: () => byId.size,
   };
 }
 
