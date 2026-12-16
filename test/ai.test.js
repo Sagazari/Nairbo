@@ -64,6 +64,11 @@ test('arquivos: só o dono acessa e tipo desconhecido é recusado', async (t) =>
   const got = await a(`/api/files/${file.id}`);
   assert.strictEqual(got.headers.get('content-type'), 'application/octet-stream');
   assert.match(got.headers.get('content-disposition'), /^attachment/);
+  const preview = await a(`/api/files/${file.id}?preview`);
+  assert.strictEqual(preview.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.match(preview.headers.get('content-security-policy'), /sandbox allow-scripts/);
+  assert.strictEqual(preview.headers.get('x-frame-options'), null);
+  assert.match(await preview.text(), /<script>/);
   assert.strictEqual((await b(`/api/files/${file.id}`)).status, 404);
   assert.strictEqual((await a('/api/files', 'POST', { name: 'x.exe', data: Buffer.from('MZ\0\0').toString('base64') })).status, 400);
 });
@@ -71,4 +76,24 @@ test('arquivos: só o dono acessa e tipo desconhecido é recusado', async (t) =>
 test('mesclagem não deixa a auditoria passar do limite', () => {
   const list = (p) => Array.from({ length: 450 }, (_, i) => ({ id: p + i, text: 'x', ts: i + 1, u: i + 1 }));
   assert.strictEqual(merge({ audit: list('a') }, { audit: list('b') }).audit.length, 500);
+});
+
+test('IA percorre até sete chaves antes de retornar indisponibilidade', async (t) => {
+  const seen = [];
+  const gemini = http.createServer((req, res) => {
+    let b = ''; req.on('data', (x) => { b += x; }); req.on('end', () => {
+      seen.push(req.headers['x-goog-api-key']);
+      if (req.headers['x-goog-api-key'] !== 'chave-sete') { res.writeHead(429); return res.end(); }
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta pela sétima chave.' }] } }] })}\\n\\n`);
+    });
+  });
+  const url = await listen(gemini);
+  const env = { GEMINI_BASE_URL: url };
+  for (let i = 1; i <= 7; i++) env[i === 1 ? 'GEMINI_API_KEY' : `GEMINI_API_KEY_${i}`] = `chave-${['um','dois','tres','quatro','cinco','seis','sete'][i-1]}`;
+  const { server, account } = await setup(env);
+  t.after(() => { server.close(); gemini.close(); });
+  const call = await account('Sete Chaves');
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste' })).text()).trim().split('\\n').map(JSON.parse);
+  assert.ok(events.some((e) => e.t === 'text' && e.v.includes('sétima chave')));
+  assert.deepStrictEqual(seen, ['chave-um','chave-dois','chave-tres','chave-quatro','chave-cinco','chave-seis','chave-sete']);
 });
