@@ -136,8 +136,12 @@
   }
 
   const SUGGESTIONS = [
-    ['chart', 'Analise minha situação financeira deste mês'], ['users', 'Crie a Sala 1 com canais de chat, anúncios e imagens'],
-    ['note', 'Crie um arquivo com um plano de ação para a minha semana'], ['shield', 'Me ajude a investigar um erro de login com SSO'],
+    ['graduation-cap', 'Monte um plano de estudos e me ensine uma matéria do zero'],
+    ['clipboard-list', 'Crie um simulado interativo e corrija minhas respostas'],
+    ['pen-line', 'Revise meu texto e deixe a escrita mais clara e profissional'],
+    ['chart', 'Analise minha situação financeira deste mês'],
+    ['users', 'Crie a Sala 1 com canais de chat, anúncios e imagens'],
+    ['note', 'Crie um arquivo com um plano de ação para a minha semana'],
   ];
 
   // ---------- Etapas do carregando: cada uma tem sua animação em nova.css ----------
