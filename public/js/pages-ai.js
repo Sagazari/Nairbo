@@ -42,19 +42,26 @@
     if (last < text.length) out.push(text.slice(last));
     return out;
   }
-  function markdown(src) {
+  function markdown(src, options = {}) {
     const root = h('div', { class: 'md' }); const lines = String(src).split('\n'); let i = 0;
     const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
     const block = /^(```|#{1,4}\s|\s*[-*]\s|\s*\d+\.\s|>\s?|\|)/;
     while (i < lines.length) {
       const l = lines[i];
       if (l.startsWith('```')) {
-        const lang = l.slice(3).trim(); const code = []; i++;
-        while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
-        i++; const body = code.join('\n');
-        if (lang.toLowerCase() === 'nairbo-ui' && window.NairboInteractive) {
-          try { root.append(window.NairboInteractive.render(JSON.parse(body))); }
-          catch (e) { root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: 'Bloco interativo indisponível' })), h('pre', {}, h('code', { text: body })))); }
+        const lang = l.slice(3).trim(); const code = []; i++; let closed = false;
+        while (i < lines.length) {
+          if (lines[i].startsWith('```')) { closed = true; i++; break; }
+          code.push(lines[i++]);
+        }
+        const body = code.join('\n');
+        if (lang.toLowerCase() === 'nairbo-ui') {
+          // JSON de componentes nunca aparece durante a geração: só renderiza após a resposta completa.
+          if (options.deferInteractive || !closed) continue;
+          if (window.NairboInteractive) {
+            try { root.append(window.NairboInteractive.render(JSON.parse(body))); }
+            catch (e) { root.append(h('p', { class: 'muted', text: 'Não foi possível montar este componente interativo.' })); }
+          }
         } else {
           root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: lang || 'código' }), h('button', { type: 'button', class: 'link-btn', text: 'Copiar', onclick: () => window.Lib.copy(body) })), h('pre', {}, h('code', { text: body }))));
         }
@@ -256,7 +263,7 @@
     async function follow(b, res) {
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
       let answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
-      const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
+      const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer, { deferInteractive: true })); if (near) toEnd(); };
       // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
       let queue = [], timer = 0;
       const show = () => {
