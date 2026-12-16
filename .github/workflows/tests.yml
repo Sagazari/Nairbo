@@ -1,0 +1,37 @@
+name: Testes e qualidade da Nairbo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes automatizados
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm install --ignore-scripts
+
+      - name: Verificar sintaxe do prompt e dos módulos
+        run: |
+          node --check src/ai-prompt.js
+          node --check src/ai.js
+          node --check public/js/interactive.js
+
+      - name: Executar toda a suíte de testes
+        run: npm test
