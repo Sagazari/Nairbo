@@ -74,7 +74,9 @@
       const body = h('div', { class: 'html-preview' },
         h('div', { class: 'html-preview-toolbar' },
           h('span', { class: 'muted', text: f.name }),
-          h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => { if (frame.requestFullscreen) frame.requestFullscreen().catch(() => toast('Tela cheia indisponível neste navegador.', { error: true })); } }, icon('maximize'), 'Tela cheia')),
+          h('div', { class: 'row-end' },
+            h('a', { class: 'btn btn-secondary btn-sm', href: `/api/files/${f.id}?preview`, target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), 'Abrir no navegador'),
+            h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => { if (frame.requestFullscreen) frame.requestFullscreen().catch(() => toast('Tela cheia indisponível neste navegador.', { error: true })); } }, icon('maximize'), 'Tela cheia'))),
         frame);
       modal({ title: 'Prévia HTML', body });
     } catch (e) { toast(e.message || 'Falha ao abrir a prévia.', { error: true }); }
