@@ -203,6 +203,20 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .web-research-pending { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
 .web-research-pending .icon { width: 15px; height: 15px; }
 .web-research.complete .web-research-head > .icon { color: var(--pos); }
-/* A marca fica parada em repouso; somente o símbolo do assistente em processamento gira. */
-.ni-mark, .ni-mark * { animation: none !important; }
-.working .bot-ico .ni-mark { animation: ni-working-spin 1.5s linear infinite !important; }
+/* Ícones da marca: repouso realmente imóvel, sem transições herdadas ou animações parciais. */
+.nav-spark, .nav-spark *, .ni-mark:not(.is-processing), .ni-mark:not(.is-processing) * {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+.msg.bot.working > .bot-ico > .ni-mark.is-processing {
+  animation: ni-working-spin 1.2s linear 0s infinite normal both !important;
+  animation-play-state: running !important;
+  transform-origin: 50% 50% !important;
+  transition: none !important;
+  will-change: transform;
+}
+@keyframes ni-working-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
