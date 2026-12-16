@@ -91,20 +91,36 @@
     const wrap = h('div', { class: 'pw-wrap' }, input, t); const f = field(label, wrap); f.querySelector('label').setAttribute('for', input.id = 'p' + Math.random().toString(36).slice(2, 8)); wrap.removeAttribute('id'); return { el: f, input };
   }
   async function api(method, path, body) {
-    // Evita que uma requisição presa deixe os botões de autenticação carregando para sempre.
+    // O prazo cobre a resposta inteira, inclusive a leitura do corpo JSON.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60_000);
-    let res;
     try {
-      res = await fetch(path, { method, credentials: 'same-origin', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      const res = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal
+      });
+      const json = await res.json().catch((err) => {
+        if (err && err.name === 'AbortError') throw err;
+        return {};
+      });
+      if (res.status === 401 && json.code === 'auth_required') {
+        location.href = '/entrar';
+        throw Object.assign(new Error('Sessão expirada'), { status: 401 });
+      }
+      if (!res.ok && res.status !== 409) {
+        throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
+      }
+      return { status: res.status, ...json };
     } catch (err) {
       if (err && err.name === 'AbortError') throw new Error('O servidor demorou demais para responder. Tente novamente.');
-      throw new Error('Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.');
-    } finally { clearTimeout(timeout); }
-    const json = await res.json().catch(() => ({}));
-    if (res.status === 401 && json.code === 'auth_required') { location.href = '/entrar'; throw Object.assign(new Error('Sessão expirada'), { status: 401 }); }
-    if (!res.ok && res.status !== 409) throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
-    return { status: res.status, ...json };
+      if (err && Number.isInteger(err.status)) throw err;
+      throw new Error('Não foi possível concluir a conexão. Verifique sua internet e tente novamente.');
+    } finally {
+      clearTimeout(timeout);
+    }
   }
   // Ponte com o app Android (só existe dentro do APK).
   const native = window.NairboNative || null;
