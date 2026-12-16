@@ -15,10 +15,8 @@
     const part = (kind, d, g) => svg('path', { class: 'ni-' + kind, d, fill: `url(#${n}${g})` });
     // CSS não anima o gradiente em si, então o laranja e o brilho usam animação do próprio SVG.
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const move = (g, type, from, to, dur) => { if (!still) g.append(svg('animateTransform', { attributeName: 'gradientTransform', type, from, to, dur, repeatCount: 'indefinite' })); return g; };
-    const star = move(grad('s', 450, 545, 830, 545, [[0, 's1'], [0.4, 's1'], [0.52, 'o1'], [0.7, 'o2'], [1, 'o3']]), 'rotate', '0 638 545', '360 638 545', '2.4s');
+    const star = grad('s', 450, 545, 830, 545, [[0, 's1'], [0.4, 's1'], [0.52, 'o1'], [0.7, 'o2'], [1, 'o3']]);
     const shine = svg('linearGradient', { id: n + 'h', gradientUnits: 'userSpaceOnUse', x1: 40, y1: 920, x2: 300, y2: 800 }, [[0, 0], [0.5, 1], [1, 0]].map(([offset, o]) => svg('stop', { offset, class: 'ni-sh', 'stop-opacity': o })));
-    move(shine, 'translate', '0 0', '1150 -540', '1.6s');
     return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '190 107 896 896', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
       svg('defs', {}, star,
         grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's2'], [0.5, 's1'], [0.75, 'o2'], [1, 'o1']]),
@@ -204,7 +202,7 @@
     // Acompanha a resposta. Se a conexão cair, reconecta: o servidor continua gerando.
     async function follow(b, res) {
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
-      let answer = '', frame = 0, changed = false, done = false, tries = 0;
+      let answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
       const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; b.body.replaceChildren(markdown(answer)); if (near) toEnd(); };
       // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
       let queue = [], timer = 0;
@@ -237,18 +235,20 @@
               while ((i = buf.indexOf('\n')) >= 0) { const ev = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); handle(ev); }
             }
           }
-        } catch { /* conexão caiu: tenta de novo abaixo */ }
+        } catch (e) { streamError = e; /* conexão caiu: mostra o erro real e tenta reconectar */ }
         if (done) break;
-        setStatus('Conexão caiu, recuperando', 'recover');
+        const connectionError = streamError && streamError.message ? streamError.message : 'conexão interrompida';
+        setStatus(`Falha real na conexão: ${connectionError}. Reconectando`, 'recover');
+        streamError = null;
         await awake(); await new Promise((r) => setTimeout(r, Math.min(8000, 800 * ++tries)));
         try {
           res = await fetch(`/api/ai/chats/${chatId}/stream`, { credentials: 'same-origin' });
           if (res.ok) { reset(); continue; }
-          if (res.status === 401) { b.body.append(h('p', { class: 'error-text', text: 'Sua sessão expirou. Entre de novo.' })); break; }
+          if (res.status === 401) { b.body.append(h('p', { class: 'error-text', text: `HTTP 401: ${(await res.json().catch(() => ({}))).error || 'A sessão foi recusada pelo servidor.'}` })); break; }
           if (res.status === 404) { // terminou enquanto estávamos fora
             const last = (await api('GET', '/api/ai/chats/' + chatId)).chat.msgs.at(-1);
             if (frame) cancelAnimationFrame(frame);
-            fill(b, last && last.role === 'model' ? last : { error: 'A resposta se perdeu. Envie a pergunta de novo.' });
+            fill(b, last && last.role === 'model' ? last : { error: 'HTTP 404: o servidor não encontrou uma resposta salva para esta conversa.' });
             answer = ''; changed = true; break;
           }
           res = null;
