@@ -265,7 +265,7 @@ function createServer(cfg) {
     if (pathname.startsWith('/api/orgs/')) {
       const parts=pathname.split('/').filter(Boolean),oid=parts[2],o=orgs.get(oid);
       if(!o||!o.members.some(x=>x.userId===user.id))return sendJson(res,404,{error:'Organização não encontrada.'});
-      if(parts.length===3&&m==='GET')return sendJson(res,200,{organization:o});
+      if(parts.length===3&&m==='GET'){const organization={...o,members:o.members.map(member=>{const account=users.get(member.userId);return {...member,name:account?.name||'Conta indisponível',avatar:account?.avatar||''};})};return sendJson(res,200,{organization});}
       if(parts[3]==='invite'&&m==='POST'){
         const b=await readJson(req,res,2048);if(!b)return;
         const target=users.search(String(b.username||''),12).find(x=>loginKey(x.name)===loginKey(b.username));
