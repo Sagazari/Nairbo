@@ -11,7 +11,9 @@ function createOrgStore(dataDir){
  const can=(o,uid,permission)=>{const m=member(o,uid);return Boolean(m&&(m.role==='owner'||m.permissions?.includes(permission)||m.permissions?.includes('*')));};
  return {
   list(uid){return state.orgs.filter(o=>member(o,uid)).map(o=>({...o,members:o.members.map(m=>({...m}))}));},
-  get,\n  can(uid,oid,permission){return can(org(oid),uid,permission);},\n  create(uid,name,description){const now=Date.now();const o={id:id(),name,description,ownerId:uid,createdAt:now,members:[{userId:uid,role:'owner',permissions:['*'],joinedAt:now}],channels:[{id:id(),name:'geral',kind:'chat',topic:'Conversa da equipe',messages:[]}],image:'',};state.orgs.push(o);save();return o;},
+  get,
+  can(uid,oid,permission){return can(org(oid),uid,permission);},
+  create(uid,name,description){const now=Date.now();const o={id:id(),name,description,ownerId:uid,createdAt:now,members:[{userId:uid,role:'owner',permissions:['*'],joinedAt:now}],channels:[{id:id(),name:'geral',kind:'chat',topic:'Conversa da equipe',messages:[]}],image:'',};state.orgs.push(o);save();return o;},
   update(uid,oid,patch){const o=org(oid);if(!o||!can(o,uid,'manage_settings'))return null; if(patch.name)o.name=patch.name.slice(0,60);if(typeof patch.description==='string')o.description=patch.description.slice(0,240);if(typeof patch.image==='string'&&patch.image.length<300000)o.image=patch.image;save();return o;},
   invite(uid,oid,target,role='member'){const o=org(oid);if(!o||!can(o,uid,'manage_members')||member(o,target))return null;const old=state.invites.find(i=>i.orgId===oid&&i.to===target&&i.status==='pending');if(old)return old;const i={id:id(),orgId:oid,from:uid,to:target,role:['admin','member','viewer'].includes(role)?role:'member',status:'pending',createdAt:Date.now()};state.invites.push(i);save();return i;},
   invites(uid){return state.invites.filter(i=>i.to===uid||org(i.orgId)?.ownerId===uid).map(i=>({...i,organization:org(i.orgId)?{id:org(i.orgId).id,name:org(i.orgId).name,image:org(i.orgId).image}:null}));},
