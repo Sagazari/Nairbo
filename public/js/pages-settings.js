@@ -53,6 +53,8 @@
 
     root.append(section('Organização e IA', 'Dados da empresa, preferências regionais, instruções da IA e o que ela pode ver ficam no setup.', h('div', { class: 'row-line gap wrap' }, h('a', { class: 'btn btn-primary', href: '#/setup', text: 'Abrir setup' }))));
 
+    root.append(section('Convites', 'Convites para participar de organizações e equipes.', h('p', { class: 'muted', text: 'Veja os convites recebidos e escolha se deseja participar.' }), h('a', { class: 'btn btn-primary', href: '#/convites', text: 'Ver meus convites' })));
+
     // Dados
     const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'Arquivo de backup' });
     file.addEventListener('change', async () => {
