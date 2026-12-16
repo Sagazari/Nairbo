@@ -52,7 +52,12 @@
         const lang = l.slice(3).trim(); const code = []; i++;
         while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
         i++; const body = code.join('\n');
-        root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: lang || 'código' }), h('button', { type: 'button', class: 'link-btn', text: 'Copiar', onclick: () => window.Lib.copy(body) })), h('pre', {}, h('code', { text: body }))));
+        if (lang.toLowerCase() === 'nairbo-ui' && window.NairboInteractive) {
+          try { root.append(window.NairboInteractive.render(JSON.parse(body))); }
+          catch (e) { root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: 'Bloco interativo indisponível' })), h('pre', {}, h('code', { text: body })))); }
+        } else {
+          root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: lang || 'código' }), h('button', { type: 'button', class: 'link-btn', text: 'Copiar', onclick: () => window.Lib.copy(body) })), h('pre', {}, h('code', { text: body }))));
+        }
       } else if (/^#{1,4}\s/.test(l)) { root.append(h('h' + Math.min(4, l.indexOf(' ') + 1), {}, inline(l.replace(/^#+\s/, '')))); i++; }
       else if (/^\|.*\|/.test(l) && /^\|?[\s:|-]+\|?$/.test(lines[i + 1] || '')) {
         const head = cells(l); i += 2; const rows = [];
@@ -125,6 +130,7 @@
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
       h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Nairbo AI' })), sendBtn, picker));
+    window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     return { el, input, fill: (t) => { input.value = t; grow(); input.focus(); }, running: (v) => { running = v; sendBtn.replaceChildren(icon(v ? 'stop' : 'up')); sendBtn.setAttribute('aria-label', v ? 'Parar resposta' : 'Enviar'); } };
   }
