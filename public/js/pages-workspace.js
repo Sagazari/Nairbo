@@ -170,7 +170,7 @@
   ];
   P.planos = (ctx) => {
     const cur = S.data.prefs.plan || 'personal';
-    return page('Planos', 'Escolher um plano muda os módulos do menu. Não há cobrança nesta versão.', [], h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
+    return page('Planos', 'Escolher um plano muda os módulos do menu. Não há cobrança nesta versão.', [L.btn('Entrar como Membro', { ico: 'users', onclick: () => ctx.go('convites') })], h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
       L.btn(id === cur ? 'Plano selecionado' : 'Usar ' + name, { kind: id === cur ? 'ghost' : 'primary', onclick: () => { S.setPref('plan', id); changed(); ctx.rerender(); } }),
       h('ul', { class: 'plan-list' }, now.map((t) => h('li', {}, icon('check'), t))), h('p', { class: 'plan-group-title', text: 'Em breve' }), h('ul', { class: 'plan-list soon' }, soon.map((t) => h('li', {}, icon('timer'), t)))))));
   };
