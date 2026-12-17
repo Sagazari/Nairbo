@@ -310,7 +310,7 @@ function createServer(cfg) {
     }
     if (pathname === '/api/voice/config' && m === 'GET') return sendJson(res, 200, { enabled: Boolean(cfg.env.ELEVENLABS_API_KEY), provider: 'elevenlabs' });
 
-    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), admin: admins.isAdmin(user), superAdmin: admins.isSuper(user) }, mail: mailer.enabled, google: googleOn });
 
     if (pathname === '/api/files' && m === 'POST') {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
