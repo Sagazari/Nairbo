@@ -30,7 +30,7 @@
           h('div',{class:'row-line gap wrap'},data.permissions.includes('users.verify')?L.btn(u.verified?'Remover selo':'Verificar',{small:true,ico:'badge-check',onclick:()=>act(u.verified?'unverify':'verify',u.id)}):null,
             data.permissions.includes('users.ban')?L.btn(u.banned?'Desbanir':'Banir',{small:true,ico:u.banned?'unlock':'ban',kind:u.banned?'secondary':'danger',onclick:()=>act(u.banned?'unban':'ban',u.id)}):null,
             data.permissions.includes('admins.manage')&&!u.superAdmin?L.btn(u.admin?'Editar admin':'Tornar admin',{small:true,ico:'shield',onclick:()=>adminForm(u)}):null)
-        ))):L.emptyState('users','Nenhum usuário','Não há contas para mostrar.')};
+        )))):L.emptyState('users','Nenhum usuário','Não há contas para mostrar.')};
       };
       search.addEventListener('input',draw);draw();
       root.append(L.card('Usuários e verificações',h('div',{class:'form-grid'},h('div',{class:'span-2'},search),h('div',{class:'span-2'},list))));
