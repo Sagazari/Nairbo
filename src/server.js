@@ -278,6 +278,31 @@ function createServer(cfg) {
     }
     if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'), url.searchParams.has('preview'));
     if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
+    if (pathname === '/api/voice/transcribe' && m === 'POST') {
+      if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outro áudio.' });
+      const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
+      const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64 : '';
+      if (!encoded || encoded.length > 8 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio vazio ou grande demais.' });
+      const mime = ['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav'].includes(b.mime) ? b.mime : 'audio/webm';
+      const audio = Buffer.from(encoded, 'base64');
+      if (!audio.length || audio.length > 6 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio inválido ou grande demais.' });
+      const key = cfg.env.ELEVENLABS_API_KEY || '';
+      if (!key) return sendJson(res, 503, { error: 'Configure ELEVENLABS_API_KEY no servidor.' });
+      try {
+        const form = new FormData();
+        form.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
+        form.append('model_id', 'scribe_v1');
+        form.append('language_code', 'por');
+        const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: form, signal: AbortSignal.timeout(45000) });
+        if (!r.ok) { log({ level:'warn',event:'voice_transcription_error',status:r.status }); return sendJson(res, r.status === 429 ? 429 : 502, { error: 'A ElevenLabs não conseguiu transcrever o áudio.' }); }
+        const result = await r.json();
+        return sendJson(res, 200, { text: String(result.text || '').trim().slice(0, 12000) });
+      } catch (err) {
+        log({ level:'warn',event:'voice_transcription_failed',message:String(err && err.message) });
+        return sendJson(res, 502, { error:'Não consegui transcrever o áudio agora.' });
+      }
+    }
+
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
