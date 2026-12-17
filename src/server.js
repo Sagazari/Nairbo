@@ -172,6 +172,7 @@ function createServer(cfg) {
       const user = key && typeof b.password === 'string' ? users.byLogin(key) : null;
       const okPw = await verifyPassword(typeof b.password === 'string' ? b.password : '', user ? user.password : dummyHash);
       if (!user || !user.password || !okPw) return sendJson(res, 401, { error: 'Nome ou senha incorretos.' });
+      if (admins.isBanned(user.email)) return sendJson(res, 403, { error: 'Esta conta está bloqueada.' });
       L.login.reset(`${ip}|${key}`);
       setSession(req, res, user);
       return sendJson(res, 200, { user: publicUser(user) });
@@ -204,6 +205,7 @@ function createServer(cfg) {
         g = googleProfile(c);
       } catch { return fail('google_falhou'); }
       const user = googleUser(g);
+      if (admins.isBanned(user.email)) return fail('conta_bloqueada');
       setSession(req, res, user);
       res.writeHead(302, { Location: '/app' }); return res.end();
     }
@@ -223,6 +225,7 @@ function createServer(cfg) {
       appendCookie(res, serializeCookie('nb_gnonce', '', { secure: isHttps(req), maxAge: 0 }));
       let g; try { g = googleProfile(await verifyGoogle(b.idToken, nonce)); } catch { return sendJson(res, 401, { error: 'O Google não confirmou o login. Tente de novo.' }); }
       const user = googleUser(g);
+      if (admins.isBanned(user.email)) return sendJson(res, 403, { error: 'Esta conta está bloqueada.' });
       setSession(req, res, user);
       return sendJson(res, 200, { user: publicUser(user) });
     }
@@ -261,7 +264,7 @@ function createServer(cfg) {
       if (!admins.isAdmin(user)) return sendJson(res, 403, { error: 'Acesso administrativo não autorizado.' });
       const section = url.searchParams.get('section') || 'overview';
       if (pathname === '/api/admin' && m === 'GET') {
-        if (!admins.has(user, section)) return sendJson(res, 403, { error: 'Permissão insuficiente.' });
+        if (!admins.has(user, section) && section !== 'overview') return sendJson(res, 403, { error: 'Permissão insuficiente.' });
         const base = { permissions: admins.permissionsFor(user), superAdmin: admins.isSuper(user) };
         if (section === 'overview') return sendJson(res, 200, { ...base, summary: { users: users.count(), ...admins.summary() } });
         if (section === 'users' || section === 'verifications') return sendJson(res, 200, { ...base, users: users.all().map((u) => ({ ...publicUser(u), banned: admins.isBanned(u.email), verifiedBadge: Boolean(u.verifiedBadge) })) });
