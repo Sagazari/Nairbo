@@ -25,6 +25,9 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # E-mails (confirmados na conta) de quem responde os chamados de suporte, separados por vírgula.
+      - key: SUPPORT_EMAILS
+        sync: false
     # Para as contas e os dados NÃO sumirem a cada reinício, use um plano pago com disco:
     #   plan: starter
     #   disk: { name: nairbo-data, mountPath: /var/data, sizeGB: 1 }

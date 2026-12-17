@@ -48,9 +48,9 @@ test('IA troca de chave, executa ferramenta e não recebe dados privados', async
   const events = (await (await call('/api/ai/chat', 'POST', { text: 'crie a Sala 1' })).text()).trim().split('\n').map(JSON.parse);
   assert.ok(events.some((e) => e.t === 'step' && e.ok && e.label === 'Criando a Sala 1'));
   assert.strictEqual(events.at(-1).changed, true);
-  const { data } = await (await call('/api/data')).json();
-  assert.strictEqual(data.rooms[0].name, 'Sala 1');
-  assert.strictEqual(data.channels[0].room, data.rooms[0].id);
+  const { rooms } = await (await call('/api/rooms')).json();
+  assert.strictEqual(rooms[0].name, 'Sala 1');
+  assert.strictEqual(rooms[0].channels[0].name, 'chat');
   assert.deepStrictEqual(seen.map((s) => s.key), ['chave-um', 'chave-dois', 'chave-dois']);
   assert.ok(!JSON.stringify(seen.map((s) => s.body)).includes('segredo123'));
 });

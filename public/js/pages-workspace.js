@@ -3,93 +3,14 @@
   const { h, icon, toast, api, confirmBox, busy } = UI; const F = NB; const S = window.Store; const L = window.Lib; const P = window.Pages; const AI = window.AI;
   const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== null && v !== undefined));
   const page = (title, sub, actions, ...body) => { const n = h('div', { class: 'page' }, L.pageHeader(title, sub, actions), ...body); n.dataset.title = title; return n; };
-  const KINDS = { chat: ['Chat', 'message-circle'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
-  const COLORS = [['orange', 'Laranja'], ['ink', 'Grafite'], ['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['red', 'Vermelho'], ['teal', 'Turquesa'], ['gold', 'Dourado']];
-  const TEMPLATES = {
-    geral: ['Geral', [['anuncios', 'anuncios'], ['conversa', 'chat'], ['imagens', 'imagens'], ['arquivos', 'arquivos']]],
-    projeto: ['Projeto', [['avisos', 'anuncios'], ['discussão', 'chat'], ['entregas', 'tarefas'], ['referências', 'imagens'], ['documentos', 'arquivos']]],
-    financeiro: ['Financeiro', [['comunicados', 'anuncios'], ['conversa', 'chat'], ['pendências', 'tarefas'], ['comprovantes', 'arquivos']]],
-    marketing: ['Marketing', [['campanhas', 'anuncios'], ['ideias', 'chat'], ['criativos', 'imagens'], ['calendário', 'tarefas']]],
-    suporte: ['Suporte', [['incidentes', 'anuncios'], ['atendimento', 'chat'], ['fila', 'tarefas']]],
-  };
   const changed = () => document.dispatchEvent(new CustomEvent('nb:data'));
-  const dropPost = (p) => { S.remove('posts', p.id); if (p.file) api('DELETE', '/api/files/' + p.file).catch(() => {}); };
-  const channelsOf = (roomId) => S.data.channels.filter((c) => c.room === roomId);
-
-  function makeRoom(name, desc, template, color = 'orange') {
-    const room = S.upsert('rooms', { name, desc, color });
-    for (const [n, kind] of (TEMPLATES[template] || [null, []])[1]) S.upsert('channels', { room: room.id, name: n, kind });
-    return room;
-  }
-  async function newRoom(go) {
-    const v = await L.formModal({ title: 'Nova sala', submit: 'Criar sala', fields: [{ name: 'name', label: 'Nome', required: true, max: 40, placeholder: `Sala ${S.data.rooms.length + 1}` }, { name: 'desc', label: 'Descrição', max: 200 }, { name: 'tpl', label: 'Modelo de canais', type: 'select', value: 'geral', options: [...Object.entries(TEMPLATES).map(([k, t]) => [k, `${t[0]} (${t[1].map((c) => c[0]).join(', ')})`]), ['vazia', 'Sala vazia']] }, { name: 'color', label: 'Cor', type: 'select', value: 'orange', options: COLORS }] });
-    if (!v) return; const r = makeRoom(v.name, v.desc, v.tpl, v.color); changed(); go('sala/' + r.id);
-  }
-  async function channelForm(room, ch) {
-    const v = await L.formModal({ title: ch ? 'Configurar canal' : 'Novo canal', remove: ch ? { label: 'Excluir canal' } : null, fields: [{ name: 'name', label: 'Nome', required: true, max: 40, value: ch && ch.name }, { name: 'kind', label: 'Tipo', type: 'select', value: ch ? ch.kind : 'chat', options: Object.entries(KINDS).map(([k, x]) => [k, x[0]]) }, { name: 'topic', label: 'Assunto', max: 200, value: ch && ch.topic }, { name: 'locked', label: 'Trancar canal (ninguém publica até destrancar)', type: 'checkbox', value: ch && ch.locked }] });
-    if (!v) return null;
-    if (v.__remove) { if (!(await confirmBox('Excluir canal', `Excluir "${ch.name}" e todo o conteúdo dele?`, 'Excluir', true))) return null; S.data.posts.filter((p) => p.channel === ch.id).forEach(dropPost); S.remove('channels', ch.id); changed(); return { removed: true }; }
-    const saved = S.upsert('channels', { ...(ch || {}), room: room.id, ...v }); changed(); return saved;
-  }
-
-  P.salas = (ctx) => page('Salas', 'Espaços por equipe ou assunto, cada um com seus canais.', [L.btn('Nova sala', { kind: 'primary', ico: 'plus', onclick: () => newRoom(ctx.go) })],
-    S.data.rooms.length ? h('div', { class: 'card-grid wide' }, S.data.rooms.map((r) => { const bar = h('i', { class: 'room-color' }); bar.style.background = S.COLORS[r.color] || S.COLORS.orange; return h('a', { class: 'tool-card rip-host', href: '#/sala/' + r.id }, bar, h('b', { class: 'wallet-name', text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' }), h('div', { class: 'tags' }, channelsOf(r.id).slice(0, 6).map((c) => h('span', { class: 'tag', text: c.name })))); }))
-      : L.card(null, L.emptyState('users', 'Nenhuma sala ainda', 'Crie a primeira sala ou peça para a IA: "crie a Sala 1 com chat, anúncios e imagens".', L.btn('Criar sala', { kind: 'primary', onclick: () => newRoom(ctx.go) }))),
-    h('p', { class: 'hint', text: 'As salas são da sua conta. Conversa entre contas diferentes e convites ainda não estão disponíveis.' }));
-
-  P.sala = (ctx) => {
-    const [roomId, chId] = ctx.param.split('/'); const room = S.data.rooms.find((r) => r.id === roomId);
-    if (!room) return P.salas(ctx);
-    const chans = channelsOf(room.id); const ch = chans.find((c) => c.id === chId) || chans[0];
-    const settings = async () => {
-      const v = await L.formModal({ title: 'Configurar sala', remove: { label: 'Excluir sala' }, fields: [{ name: 'name', label: 'Nome', required: true, max: 40, value: room.name }, { name: 'desc', label: 'Descrição', max: 200, value: room.desc }, { name: 'color', label: 'Cor', type: 'select', value: room.color, options: COLORS }] });
-      if (!v) return;
-      if (v.__remove) { if (!(await confirmBox('Excluir sala', `Excluir "${room.name}" com todos os canais e conteúdos?`, 'Excluir', true))) return; for (const c of chans) { S.data.posts.filter((p) => p.channel === c.id).forEach(dropPost); S.remove('channels', c.id); } S.remove('rooms', room.id); changed(); return ctx.go('salas'); }
-      S.upsert('rooms', { ...room, ...v }); changed(); ctx.rerender();
-    };
-    const addChannel = async () => { const c = await channelForm(room); if (c) ctx.go(`sala/${room.id}/${c.id}`); };
-    const tabs = h('nav', { class: 'workspace-tabs', 'aria-label': 'Canais' }, chans.map((c) => h('a', { class: 'workspace-tab' + (ch && c.id === ch.id ? ' active' : ''), href: `#/sala/${room.id}/${c.id}` }, icon(KINDS[c.kind][1]), c.name)), h('button', { type: 'button', class: 'workspace-tab', onclick: addChannel }, icon('plus'), 'Canal'));
-    const body = ch ? channelView(ctx, room, ch) : L.card(null, L.emptyState('plus', 'Sala sem canais', 'Adicione um canal para começar.', L.btn('Novo canal', { kind: 'primary', onclick: addChannel })));
-    return page(room.name, room.desc || 'Sala', [L.btn('Configurar sala', { ico: 'settings', onclick: settings })], tabs, body);
-  };
-
-  function channelView(ctx, room, ch) {
-    const posts = S.data.posts.filter((p) => p.channel === ch.id).sort((a, b) => a.ts - b.ts);
-    const publish = (o) => { S.upsert('posts', { channel: ch.id, text: '', ts: Date.now(), by: S.user.name.slice(0, 40), ...o }); ctx.rerender(); };
-    const del = async (p) => { if (await confirmBox('Excluir', 'Excluir este item?', 'Excluir', true)) { dropPost(p); ctx.rerender(); } };
-    const tool = (ico, label, onclick, on) => h('button', { type: 'button', class: 'mini' + (on ? ' on' : ''), 'aria-label': label, title: label, onclick }, icon(ico));
-    const picker = (accept) => { const i = h('input', { type: 'file', accept, multiple: true, hidden: true }); i.addEventListener('change', async () => { const list = [...i.files].slice(0, 10); toast('Importando…'); for (const f of list) { try { const up = await AI.upload(f); S.upsert('posts', { channel: ch.id, text: '', ts: Date.now(), file: up.id, fileName: up.name.slice(0, 120), by: S.user.name.slice(0, 40) }); } catch (e) { toast(e.message, { error: true }); } } ctx.rerender(); }); return i; };
-    const gear = L.btn('Configurar canal', { small: true, ico: 'settings', onclick: async () => { const r = await channelForm(room, ch); if (!r) return; if (r.removed) ctx.go('sala/' + room.id); else ctx.rerender(); } });
-    const locked = ch.locked ? h('p', { class: 'callout', text: 'Canal trancado. Destranque em Configurar canal para publicar.' }) : null;
-    const card = (...body) => L.card(`${KINDS[ch.kind][0]}: ${ch.name}`, h('div', { class: 'channel' }, ch.topic ? h('p', { class: 'muted', text: ch.topic }) : null, ...body), { actions: [gear] });
-    const isImg = (p) => p.file && /\.(png|jpe?g|webp|gif)$/i.test(p.fileName || '');
-
-    if (ch.kind === 'imagens' || ch.kind === 'arquivos') {
-      const img = ch.kind === 'imagens'; const pk = picker(img ? 'image/png,image/jpeg,image/webp,image/gif' : AI.ACCEPT);
-      const list = posts.filter((p) => p.file).reverse();
-      return card(locked || h('button', { type: 'button', class: 'dropzone', onclick: () => pk.click() }, icon('upload'), h('b', { text: img ? 'Importar imagens' : 'Importar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), pk,
-        !list.length ? h('p', { class: 'muted center-text', text: 'Nada aqui ainda.' }) : img
-          ? h('div', { class: 'gallery' }, list.map((p) => h('figure', {}, h('button', { type: 'button', onclick: () => AI.viewImage(p.file, p.fileName) }, h('img', { src: '/api/files/' + p.file, alt: p.fileName, loading: 'lazy' })), h('figcaption', {}, h('span', { text: p.fileName }), tool('trash', 'Excluir', () => del(p))))))
-          : h('ul', { class: 'rows' }, list.map((p) => h('li', { class: 'row-line' }, h('div', { class: 'row-main' }, h('b', { text: p.fileName }), h('span', { class: 'muted', text: new Date(p.ts).toLocaleString('pt-BR') })), h('div', { class: 'row-end' }, h('a', { class: 'mini', href: `/api/files/${p.file}?baixar`, download: p.fileName, 'aria-label': 'Baixar' }, icon('download')), tool('trash', 'Excluir', () => del(p)))))));
-    }
-    if (ch.kind === 'tarefas') {
-      const input = h('input', { class: 'input', maxlength: 200, placeholder: 'Nova tarefa' });
-      const form = h('form', { class: 'inline-form' }, input, h('button', { class: 'btn btn-primary', type: 'submit', text: 'Adicionar' })); form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) publish({ text: input.value.trim(), done: false }); });
-      return card(locked || form, posts.length ? h('ul', { class: 'rows' }, posts.map((p) => { const c = h('input', { type: 'checkbox' }); c.checked = Boolean(p.done); c.addEventListener('change', () => { S.upsert('posts', { ...p, done: c.checked }); ctx.rerender(); }); return h('li', { class: 'row-line task' + (p.done ? ' done' : '') }, h('label', { class: 'check' }, c, h('span', { text: p.text })), tool('trash', 'Excluir', () => del(p))); })) : h('p', { class: 'muted center-text', text: 'Nenhuma tarefa.' }));
-    }
-    const ann = ch.kind === 'anuncios';
-    const ordered = ann ? [...posts].reverse().sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))) : posts;
-    const input = h('textarea', { class: 'textarea compact', maxlength: 4000, placeholder: ann ? 'Escreva um anúncio' : 'Escreva uma mensagem', 'aria-label': 'Mensagem' });
-    const pk = picker('image/png,image/jpeg,image/webp,image/gif');
-    const form = h('div', { class: 'post-form' }, input, h('div', { class: 'row-line' }, L.btn('Imagem', { small: true, ico: 'image', onclick: () => pk.click() }), L.btn(ann ? 'Publicar' : 'Enviar', { small: true, kind: 'primary', onclick: () => { if (input.value.trim()) publish({ text: input.value.trim() }); } })), pk);
-    const list = h('div', { class: 'posts' }, ordered.length ? ordered.map((p) => h('article', { class: 'post' + (p.pinned ? ' pinned' : '') }, h('header', {}, h('b', { text: p.by || 'Você' }), h('time', { class: 'muted', text: new Date(p.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }), tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => { S.upsert('posts', { ...p, pinned: !p.pinned }); ctx.rerender(); }, p.pinned), tool('copy', 'Copiar', () => L.copy(p.text)), tool('trash', 'Excluir', () => del(p))),
-      p.text ? AI.markdown(p.text) : null, isImg(p) ? h('button', { type: 'button', class: 'thumb big', onclick: () => AI.viewImage(p.file, p.fileName) }, h('img', { src: '/api/files/' + p.file, alt: p.fileName })) : null)) : h('p', { class: 'muted center-text', text: ann ? 'Nenhum anúncio.' : 'Nenhuma mensagem.' }));
-    return card(ann ? (locked || form) : list, ann ? list : (locked || form));
-  }
+  // Modelos de sala oferecidos no setup (as salas em si ficam em rooms.js).
+  const TEMPLATES = { geral: 'Geral', projeto: 'Projeto', financeiro: 'Financeiro', marketing: 'Marketing', suporte: 'Atendimento' };
+  const TEMPLATE_INFO = { geral: 'anúncios, conversa, imagens, arquivos', projeto: 'avisos, discussão, entregas, referências, documentos', financeiro: 'comunicados, conversa, pendências, comprovantes', marketing: 'campanhas, ideias, criativos, calendário', suporte: 'incidentes, atendimento, fila' };
 
   // ---------- Módulos de equipe e negócio ----------
   const MODULES = {
-    membros: { type: 'membro', title: 'Equipe', icon: 'users', sub: 'Pessoas, cargos e situação.', one: 'membro', status: ['Ativo', 'Em férias', 'Inativo'], info: 'Cargo e contato', note: 'É um cadastro. O envio de convites ainda não está disponível.' },
+    membros: { type: 'membro', title: 'Equipe', icon: 'users', sub: 'Pessoas, cargos e situação.', one: 'membro', status: ['Ativo', 'Em férias', 'Inativo'], info: 'Cargo e contato', note: 'É um cadastro interno. Para convidar contas, abra uma sala e use Convidar.' },
     departamentos: { type: 'departamento', title: 'Departamentos', icon: 'network', sub: 'Áreas da organização e seus responsáveis.', one: 'departamento', info: 'Responsável e atribuições', money: 'Orçamento' },
     projetos: { type: 'projeto', title: 'Projetos', icon: 'briefcase', sub: 'Do planejamento à entrega.', one: 'projeto', status: ['Planejado', 'Em andamento', 'Pausado', 'Concluído'], info: 'Escopo', money: 'Orçamento', date: 'Prazo' },
     aprovacoes: { type: 'aprovacao', title: 'Aprovações', icon: 'clipboard', sub: 'Pedidos que precisam de decisão.', one: 'pedido', status: ['Pendente', 'Aprovado', 'Recusado'], info: 'Justificativa', money: 'Valor', date: 'Data', decide: true },
@@ -99,7 +20,7 @@
     automacoes: { type: 'automacao', title: 'Automações', icon: 'workflow', sub: 'Desenho dos fluxos: quando acontecer X, fazer Y.', one: 'automação', status: ['Rascunho', 'Revisada'], info: 'Gatilho, condições e ação', note: 'Os fluxos ficam documentados aqui. A execução automática ainda não está ligada.' },
     webhooks: { type: 'webhook', title: 'Webhooks', icon: 'plug', sub: 'Endereços e eventos planejados.', one: 'webhook', status: ['Rascunho'], info: 'URL e eventos', note: 'Cadastro apenas. A Nairbo ainda não envia chamadas para essas URLs.' },
     filiais: { type: 'filial', title: 'Empresas e filiais', icon: 'building', sub: 'Unidades da organização.', one: 'unidade', status: ['Ativa', 'Inativa'], info: 'Endereço, identificador e responsável' },
-    permissoes: { type: 'permissao', title: 'Funções e permissões', icon: 'shield', sub: 'Matriz de quem pode fazer o quê.', one: 'função', info: 'O que essa função pode ver e alterar', note: 'Documento da matriz. O bloqueio por função depende do acesso com várias pessoas, ainda indisponível.' },
+    permissoes: { type: 'permissao', title: 'Funções e permissões', icon: 'shield', sub: 'Matriz de quem pode fazer o quê.', one: 'função', info: 'O que essa função pode ver e alterar', note: 'Documento da matriz da empresa. As permissões que valem de verdade ficam em cada sala, em Configurações > Permissões.' },
     politicas: { type: 'politica', title: 'Políticas', icon: 'book', sub: 'Regras internas e governança.', one: 'política', status: ['Rascunho', 'Vigente', 'Arquivada'], info: 'Texto da política', date: 'Vigência' },
   };
   async function recordForm(m, rec) {
@@ -150,7 +71,7 @@
       const d = S.data, mk = F.today().slice(0, 7), t = S.monthTotals(mk); const months = S.lastMonths(6);
       const won = d.records.filter((r) => r.type === 'cliente' && r.status === 'Ganho').reduce((s, r) => s + (r.cents || 0), 0);
       const metric = (a, b) => h('div', { class: 'metric-card' }, h('small', { text: a }), h('strong', { text: b }));
-      return page('Análises', 'Números calculados a partir dos seus dados.', [], h('div', { class: 'metric-grid' }, metric('Saldo total', S.money(S.totalBalance())), metric('Resultado do mês', S.money(t.net)), metric('Vendas ganhas', S.money(won)), metric('Tarefas abertas', String(d.tasks.filter((x) => !x.done).length)), metric('Projetos', String(d.records.filter((r) => r.type === 'projeto').length)), metric('Aprovações pendentes', String(d.records.filter((r) => r.type === 'aprovacao' && r.status === 'Pendente').length)), metric('Salas', String(d.rooms.length)), metric('Mensagens', String(d.posts.length))),
+      return page('Análises', 'Números calculados a partir dos seus dados.', [], h('div', { class: 'metric-grid' }, metric('Saldo total', S.money(S.totalBalance())), metric('Resultado do mês', S.money(t.net)), metric('Vendas ganhas', S.money(won)), metric('Tarefas abertas', String(d.tasks.filter((x) => !x.done).length)), metric('Projetos', String(d.records.filter((r) => r.type === 'projeto').length)), metric('Aprovações pendentes', String(d.records.filter((r) => r.type === 'aprovacao' && r.status === 'Pendente').length)), metric('Salas', String(window.Rooms.list.length))),
         L.card('Receitas e despesas (6 meses)', L.barChart(months.map((k) => { const x = S.monthTotals(k); return { label: F.monthShort(k), values: [x.inc, x.out] }; }), { fmt: S.money })));
     },
     integracoes: async () => {
@@ -159,18 +80,20 @@
       return page('Integrações', 'Serviços ligados a este site.', [], L.card(null, h('ul', { class: 'rows' }, row('message-circle', 'Gemini', ai.ready ? `${ai.keys} chave(s) configurada(s) no servidor` : 'Defina GEMINI_API_KEY no servidor', ai.ready), row('user', 'Login com Google', 'GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET', S.google), row('mail', 'E-mail (Resend)', 'RESEND_API_KEY e MAIL_FROM', S.mail))));
     },
     seguranca: () => page('Segurança', 'Controle de acesso da sua conta.', [], L.card('Sessões', h('div', {}, h('p', { class: 'muted', text: 'Encerra o acesso em todos os outros aparelhos.' }), L.btn('Sair dos outros aparelhos', { ico: 'logout', onclick: async (e) => busy(e.currentTarget, async () => { try { await api('POST', '/api/sessions/revoke', {}); toast('Outros aparelhos desconectados.'); } catch (err) { toast(err.message, { error: true }); } }) }))), L.card('Senha', h('a', { class: 'btn btn-ghost', href: '#/config', text: 'Alterar em Configurações' })), L.card('SSO e duas etapas', h('p', { class: 'callout', text: 'Login único (SAML), provisionamento (SCIM) e verificação em duas etapas ainda não estão disponíveis.' }))),
-    backup: () => page('Backup', 'Cópia dos seus dados para guardar onde quiser.', [], L.card(null, h('div', {}, h('p', { class: 'muted', text: 'Inclui finanças, rotina, salas e registros. Imagens e conversas com a IA não entram. Para restaurar, use Configurações > Seus dados.' }), L.btn('Baixar backup', { kind: 'primary', ico: 'download', onclick: () => L.download(`nairbo-backup-${F.today()}.json`, JSON.stringify({ app: 'nairbo', exportedAt: new Date().toISOString(), data: S.data }, null, 2), 'application/json') })))),
+    backup: () => page('Backup', 'Cópia dos seus dados para guardar onde quiser.', [], L.card(null, h('div', {}, h('p', { class: 'muted', text: 'Inclui finanças, rotina e registros. Salas, imagens e conversas com a IA ficam no servidor e não entram. Para restaurar, use Configurações > Seus dados.' }), L.btn('Baixar backup', { kind: 'primary', ico: 'download', onclick: () => L.download(`nairbo-backup-${F.today()}.json`, JSON.stringify({ app: 'nairbo', exportedAt: new Date().toISOString(), data: S.data }, null, 2), 'application/json') })))),
   };
 
   // ---------- Planos ----------
   const PLANS = [
-    ['personal', 'Personal', 'R$ 19,90', '/mês', 'Para organizar a própria vida.', ['Nairbo IA com Gemini', 'Importar imagens e PDFs na conversa', 'Arquivos criados pela IA', 'Carteiras, lançamentos e transferências', 'Orçamentos, metas e contas recorrentes', 'Relatórios e exportação CSV', 'Tarefas, notas, hábitos e compras', 'Modo foco com pomodoro', '16 calculadoras e ferramentas', 'Salas com 5 tipos de canal', 'Tema claro e escuro, ocultar valores', 'Backup dos dados'], ['Resumo diário pela IA', 'Leitura automática de comprovantes', 'Importar extrato do banco']],
-    ['business', 'Business', 'R$ 59,90', '/mês', 'Para operar um negócio.', ['Tudo do Personal', 'IA que cria salas, canais, tarefas e registros', 'Cadastro de equipe e departamentos', 'Projetos com prazo e orçamento', 'Calendário unificado', 'Fluxo de aprovações', 'CRM com funil de vendas', 'Fornecedores e estoque com alerta', 'Análises e gráficos', 'Exportação CSV por módulo'], ['Convites e conversa entre contas', 'Automações que executam sozinhas', 'Entrega de webhooks', 'API pública com chaves', 'Integração com agenda e e-mail']],
-    ['enterprise', 'Enterprise', 'Sob consulta', '', 'Para governança em escala.', ['Tudo do Business', 'Empresas e filiais', 'Matriz de funções e permissões', 'Biblioteca de políticas', 'Auditoria exportável', 'Setup organizacional detalhado', 'Instruções próprias para a IA', 'Controle do que a IA pode ver e fazer'], ['SSO (SAML) e SCIM', 'Verificação em duas etapas', 'Permissões aplicadas por usuário', 'Retenção e residência de dados', 'Suporte com SLA']],
+    ['personal', 'Personal', 'R$ 19,90', '/mês', 'Para organizar a própria vida.', ['Nairbo IA com Gemini', 'Importar imagens e PDFs na conversa', 'Arquivos criados pela IA', 'Carteiras, lançamentos e transferências', 'Orçamentos, metas e contas recorrentes', 'Relatórios e exportação CSV', 'Tarefas, notas, hábitos e compras', 'Modo foco com pomodoro', '16 calculadoras e ferramentas', 'Salas compartilhadas com 5 tipos de canal', 'Convites, funções e permissões', 'Foto de perfil e suporte', 'Tema claro e escuro, ocultar valores', 'Backup dos dados'], ['Resumo diário pela IA', 'Leitura automática de comprovantes', 'Importar extrato do banco']],
+    ['business', 'Business', 'R$ 59,90', '/mês', 'Para operar um negócio.', ['Tudo do Personal', 'IA que cria salas, canais, tarefas e registros', 'Cadastro de equipe e departamentos', 'Projetos com prazo e orçamento', 'Calendário unificado', 'Fluxo de aprovações', 'CRM com funil de vendas', 'Fornecedores e estoque com alerta', 'Análises e gráficos', 'Exportação CSV por módulo'], ['Automações que executam sozinhas', 'Entrega de webhooks', 'API pública com chaves', 'Integração com agenda e e-mail']],
+    ['enterprise', 'Enterprise', 'Sob consulta', '', 'Para governança em escala.', ['Tudo do Business', 'Empresas e filiais', 'Matriz de funções e permissões', 'Biblioteca de políticas', 'Auditoria exportável', 'Setup organizacional detalhado', 'Instruções próprias para a IA', 'Controle do que a IA pode ver e fazer'], ['SSO (SAML) e SCIM', 'Verificação em duas etapas', 'Permissões por usuário nos módulos', 'Retenção e residência de dados', 'Suporte com SLA']],
   ];
   P.planos = (ctx) => {
     const cur = S.data.prefs.plan || 'personal';
-    return page('Planos', 'Escolher um plano muda os módulos do menu. Não há cobrança nesta versão.', [L.btn('Entrar como Membro', { ico: 'users', onclick: () => ctx.go('convites') })], h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
+    const join = h('section', { class: 'panel join-card', id: 'entrar-membro' }, h('div', { class: 'join-head' }, h('span', { class: 'join-ico' }, icon('user-plus')), h('div', { class: 'grow' }, h('h2', { text: 'Entrar como Membro' }), h('p', { class: 'muted', text: 'Foi chamado para uma sala? Entre sem escolher plano: basta aceitar o convite.' })),
+      L.btn(P._join ? 'Esconder convites' : `Ver convites (${window.Rooms.invites.length})`, { kind: 'primary', onclick: async () => { P._join = !P._join; if (P._join) await window.Rooms.notifications(true).catch(() => {}); ctx.rerender(); } })), P._join ? window.People.inviteList(ctx.go, ctx.rerender) : null);
+    return page('Planos', 'Escolher um plano muda os módulos do menu. Não há cobrança nesta versão.', [], join, h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
       L.btn(id === cur ? 'Plano selecionado' : 'Usar ' + name, { kind: id === cur ? 'ghost' : 'primary', onclick: () => { S.setPref('plan', id); changed(); ctx.rerender(); } }),
       h('ul', { class: 'plan-list' }, now.map((t) => h('li', {}, icon('check'), t))), h('p', { class: 'plan-group-title', text: 'Em breve' }), h('ul', { class: 'plan-list soon' }, soon.map((t) => h('li', {}, icon('timer'), t)))))));
   };
@@ -190,12 +113,12 @@
       ['Você e os objetivos', () => [text('role', 'Seu cargo', 60, 'Ex.: Fundador'), text('departments', 'Departamentos', 300, 'Ex.: Produto, Vendas, Financeiro'), area('goals', 'O que você quer resolver com a Nairbo?', 600, 'Ex.: controlar o caixa, organizar a equipe, acompanhar vendas')]],
       ['Região e contato', () => [sel('country', 'País', [['BR', 'Brasil'], ['PT', 'Portugal'], ['US', 'Estados Unidos'], ['ES', 'Espanha']]), sel('currency', 'Moeda de referência', [['BRL', 'Real'], ['EUR', 'Euro'], ['USD', 'Dólar']]), sel('timezone', 'Fuso horário', ['America/Sao_Paulo', 'America/Fortaleza', 'America/Manaus', 'America/New_York', 'Europe/Lisbon', 'Europe/Madrid']), text('phone', 'Telefone (opcional)', 30, '+55'), text('domains', 'Domínios da empresa (opcional)', 200, 'empresa.com')]],
       ['Inteligência artificial', () => [sel('tone', 'Tom das respostas', ['Profissional e direto', 'Amigável e didático', 'Técnico e detalhado', 'Curto e objetivo']), area('instructions', 'Instruções para a IA', 2000, 'Ex.: sempre mostre os números em tabela; nosso ano fiscal começa em março'), h('div', { class: 'settings-checks' }, check(draft.ai, 'aiFinance', 'A IA pode ver as finanças'), check(draft.ai, 'aiNotes', 'A IA pode ler as notas pessoais'), check(draft.ai, 'aiWrite', 'A IA pode criar itens')), h('p', { class: 'hint', text: 'Senha, sessão, chaves e e-mail de login nunca são enviados à IA. O que você liberar é enviado ao Google (Gemini) para gerar as respostas.' })]],
-      ['Estrutura inicial', () => [h('p', { class: 'muted', text: 'Marque as salas que deseja criar agora.' }), h('div', { class: 'settings-checks' }, Object.entries(TEMPLATES).map(([k, t]) => { const c = h('input', { type: 'checkbox' }); c.checked = draft.rooms.includes(k); c.disabled = S.data.rooms.some((r) => r.name === t[0]); c.addEventListener('change', () => { draft.rooms = c.checked ? [...draft.rooms, k] : draft.rooms.filter((x) => x !== k); }); return h('label', { class: 'check' }, c, h('span', {}, h('b', { text: t[0] + (c.disabled ? ' (já existe)' : '') }), h('br'), t[1].map((x) => x[0]).join(', '))); }))]],
+      ['Estrutura inicial', () => [h('p', { class: 'muted', text: 'Marque as salas que deseja criar agora.' }), h('div', { class: 'settings-checks' }, Object.entries(TEMPLATES).map(([k, t]) => { const c = h('input', { type: 'checkbox' }); c.checked = draft.rooms.includes(k); c.disabled = window.Rooms.list.some((r) => r.name === t); c.addEventListener('change', () => { draft.rooms = c.checked ? [...draft.rooms, k] : draft.rooms.filter((x) => x !== k); }); return h('label', { class: 'check' }, c, h('span', {}, h('b', { text: t + (c.disabled ? ' (já existe)' : '') }), h('br'), TEMPLATE_INFO[k])); }))]],
     ];
     const last = stepNo === STEPS.length - 1;
     const finish = () => {
       S.data.setup = clean({ ...d, done: true, u: Date.now() }); Object.assign(S.data.prefs, draft.ai); S.log('Setup atualizado'); S.touch();
-      for (const k of draft.rooms) makeRoom(TEMPLATES[k][0], '', k);
+      const chosen = draft.rooms; (async () => { for (const k of chosen) await api('POST', '/api/rooms', { name: TEMPLATES[k], template: k }); if (chosen.length) await window.Rooms.load(); })().catch((e) => toast(e.message, { error: true }));
       draft = null; stepNo = 0; changed(); toast('Setup salvo.'); ctx.go('home');
     };
     const bar = h('ol', { class: 'wizard' }, STEPS.map(([t], i) => h('li', { class: i === stepNo ? 'on' : i < stepNo ? 'done' : '' }, h('button', { type: 'button', onclick: () => { stepNo = i; ctx.rerender(); } }, h('i', { text: String(i + 1) }), h('span', { text: t })))));
@@ -203,17 +126,27 @@
     n.classList.add('narrow-page'); return n;
   };
 
-  // ---------- Início: caixa da IA acima do painel ----------
+  // ---------- Início: caixa da IA, atalhos e salas acima do painel ----------
   const home = P.home;
+  const IDEAS = [['chart', 'Resuma minhas finanças do mês'], ['users', 'Crie uma sala para o meu time'], ['tasks', 'Planeje minha semana em tarefas'], ['note', 'Escreva um comunicado']];
+  const SHORTCUTS = [['ia', 'Nairbo IA', 'spark', 'orange'], ['salas', 'Salas', 'users', 'blue'], ['lancamentos', 'Lançamentos', 'wallet', 'green'], ['tarefas', 'Tarefas', 'tasks', 'purple'], ['notas', 'Notas', 'note', 'gold'], ['relatorios', 'Relatórios', 'chart', 'teal'], ['ferramentas', 'Ferramentas', 'tools', 'ink'], ['suporte', 'Suporte', 'help', 'red']];
   P.home = async (ctx) => {
     const base = await home(ctx);
-    const box = AI.composer({ placeholder: 'Pergunte ou peça algo', onSend: (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); } });
-    const hero = h('section', { class: 'home-ai' }, h('h1', { text: 'O que vamos resolver hoje?' }), box.el);
-    base.prepend(hero);
-    if (!S.data.setup.done) hero.after(h('a', { class: 'setup-banner', href: '#/setup' }, icon('settings'), h('span', {}, h('b', { text: 'Termine o setup' }), h('br'), 'Deixe a IA e os módulos com a cara da sua organização.'), icon('chevron')));
-    if (S.data.rooms.length) base.append(L.card('Suas salas', h('div', { class: 'tags' }, S.data.rooms.slice(0, 12).map((r) => h('a', { class: 'workspace-tab', href: '#/sala/' + r.id, text: r.name })))));
+    const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
+    const box = AI.composer({ placeholder: 'Pergunte ou peça qualquer coisa', onSend: send });
+    const hour = new Date().getHours(); const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+    const hero = h('section', { class: 'studio-hero' }, h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
+      h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))));
+    const shortcuts = h('nav', { class: 'shortcuts', 'aria-label': 'Atalhos' }, SHORTCUTS.map(([r, t, ic, color]) => { const b = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic)); b.style.setProperty('--tone', S.COLORS[color]); return h('a', { class: 'shortcut rip-host', href: '#/' + r }, b, h('span', { text: t })); }));
+    const R = window.Rooms;
+    const recent = h('section', { class: 'studio-sec' }, h('div', { class: 'sec-head' }, h('h2', { text: 'Suas salas' }), h('a', { class: 'link', href: '#/salas', text: 'Ver todas' })),
+      h('div', { class: 'room-strip' }, R.list.slice(0, 6).map((r) => { const cover = h('span', { class: 'room-cover' }); cover.style.setProperty('--room', S.COLORS[r.color] || S.COLORS.orange); return h('a', { class: 'room-card rip-host', href: '#/sala/' + r.id }, cover, window.People.roomIcon(r, 'lg'), h('b', { text: r.name }), h('span', { class: 'muted', text: `${r.members} ${r.members === 1 ? 'membro' : 'membros'} · ${r.channels.length} canais` })); }),
+        h('button', { type: 'button', class: 'room-card new rip-host', onclick: () => R.create(ctx.go) }, icon('plus'), h('b', { text: 'Criar sala' }))));
+    const invites = R.invites.length ? h('a', { class: 'setup-banner', href: '#/config/convites' }, icon('mail'), h('span', {}, h('b', { text: R.invites.length === 1 ? 'Você tem 1 convite' : `Você tem ${R.invites.length} convites` }), h('br'), 'Toque para ver e entrar na sala.'), icon('chevron')) : null;
+    const setup = !S.data.setup.done ? h('a', { class: 'setup-banner', href: '#/setup' }, icon('settings'), h('span', {}, h('b', { text: 'Termine o setup' }), h('br'), 'Deixe a IA e os módulos com a cara da sua organização.'), icon('chevron')) : null;
+    base.prepend(...[hero, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };
-  window.WS = { MODULES, KINDS, newRoom, channelsOf };
+  window.WS = { MODULES };
 })();

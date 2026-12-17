@@ -29,11 +29,12 @@
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
   function inline(text) {
-    const out = []; const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g; let last = 0, m;
+    const out = []; const re = /(!\[[^\]]*\]\(\/assets\/[\w-]+\.(?:png|jpg)\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g; let last = 0, m;
     while ((m = re.exec(text))) {
       if (m.index > last) out.push(text.slice(last, m.index));
       const t = m[0];
-      if (t[0] === '`') out.push(h('code', { text: t.slice(1, -1) }));
+      if (t[0] === '!') { const l = t.match(/^!\[([^\]]*)\]\((.+)\)$/); out.push(h('img', { class: 'md-img', src: l[2], alt: l[1] })); }
+      else if (t[0] === '`') out.push(h('code', { text: t.slice(1, -1) }));
       else if (t.startsWith('**')) out.push(h('strong', { text: t.slice(2, -2) }));
       else if (t[0] === '*') out.push(h('em', { text: t.slice(1, -1) }));
       else { const l = t.match(/^\[([^\]]+)\]\((.+)\)$/); out.push(h('a', { href: l[2], target: '_blank', rel: 'noopener noreferrer', text: l[1] })); }

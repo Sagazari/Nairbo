@@ -45,13 +45,12 @@ function createUsers(dataDir) {
     },
     save(u) { unindex(u.id); index(u); writeJsonAtomic(file(u.id), u); return u; },
     remove(id) { if (!byId.has(id)) return; unindex(id); try { fs.unlinkSync(file(id)); } catch { /* já removido */ } },
-    all: () => [...byId.values()],
-    search(q, limit = 12) { const key = loginKey(q); return [...byId.values()].filter(u => key && loginKey(u.name).includes(key)).slice(0, limit); },
     count: () => byId.size,
+    all: () => [...byId.values()],
   };
 }
 
 // Dados que o navegador pode ver sobre a própria conta (nunca hashes nem códigos).
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || '', emailVerified: Boolean(u.emailVerified), hasPassword: Boolean(u.password), google: Boolean(u.googleSub), createdAt: u.createdAt, avatar: typeof u.avatar === 'string' ? u.avatar : '' });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || '', emailVerified: Boolean(u.emailVerified), hasPassword: Boolean(u.password), google: Boolean(u.googleSub), createdAt: u.createdAt, avatar: !u.avatar ? '' : typeof u.avatar === 'string' ? u.avatar : `/api/avatar/${u.id}?v=${u.avatar.v}`, discoverable: !u.hidden });
 
 module.exports = { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser };
