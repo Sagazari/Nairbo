@@ -1,0 +1,255 @@
+/* Salas no estilo Discord: trilho de salas, canais por categoria, conversa, membros, permissões e convites. */
+(function () {
+  const { h, icon, toast, api, confirmBox, modal, busy, field } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages; const AI = window.AI;
+
+  const KINDS = { chat: ['Chat', 'hash'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
+  const COLORS = [['orange', 'Laranja'], ['ink', 'Grafite'], ['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['red', 'Vermelho'], ['teal', 'Turquesa'], ['gold', 'Dourado']];
+  const TEMPLATES = [['geral', 'Geral (avisos, conversa, imagens, arquivos)'], ['projeto', 'Projeto'], ['financeiro', 'Financeiro'], ['marketing', 'Marketing'], ['suporte', 'Atendimento'], ['vazia', 'Sala vazia']];
+  const ROLES = { owner: 'Dono', admin: 'Admin', mod: 'Moderador', member: 'Membro' };
+  const PERM_LABELS = [['manageRoom', 'Gerenciar sala', 'Mudar nome, cor e funções das pessoas'], ['manageChannels', 'Gerenciar canais', 'Criar, editar, trancar e excluir canais'], ['invite', 'Convidar pessoas', 'Procurar contas e enviar convites'], ['kick', 'Remover pessoas', 'Tirar membros com função abaixo da sua'], ['send', 'Enviar mensagens', 'Conversar, enviar arquivos e marcar tarefas'], ['announce', 'Publicar anúncios', 'Escrever nos canais de anúncios'], ['moderate', 'Moderar', 'Fixar e excluir mensagens dos outros']];
+
+  const R = {
+    list: [], invites: [], support: 0, loaded: false,
+    async load() {
+      const r = await api('GET', '/api/rooms'); R.list = r.rooms; R.loaded = true;
+      await R.notifications(true); changed();
+      return R.list;
+    },
+    async notifications(silent) {
+      const n = await api('GET', '/api/notifications');
+      const before = `${R.invites.length}|${R.support}`; R.invites = n.invites; R.support = n.support;
+      if (!silent && before !== `${R.invites.length}|${R.support}`) changed();
+    },
+    create: newRoom, answer,
+  };
+  const changed = () => document.dispatchEvent(new CustomEvent('nb:data'));
+  const oops = (e) => toast(e.message, { error: true });
+
+  // Foto de perfil, ou as iniciais sobre uma cor fixa da pessoa.
+  function avatar(who, size = 'md') {
+    const name = (who && who.name) || '?';
+    const el = h('span', { class: 'ava ava-' + size, 'aria-hidden': 'true' });
+    if (who && who.avatar) el.append(h('img', { src: who.avatar, alt: '' }));
+    else {
+      let n = 0; for (const c of name) n = (n * 31 + c.codePointAt(0)) % 360;
+      el.style.background = `hsl(${n} 55% 45%)`; el.textContent = name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+    }
+    return el;
+  }
+  const roomIcon = (room, size = 'md') => { const el = h('span', { class: `room-ico ava-${size}`, 'aria-hidden': 'true', text: room.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() }); el.style.background = S.COLORS[room.color] || S.COLORS.orange; return el; };
+
+  async function newRoom(go) {
+    const v = await L.formModal({ title: 'Criar sala', submit: 'Criar sala', fields: [{ name: 'name', label: 'Nome da sala', required: true, max: 40, placeholder: 'Ex.: Time de vendas' }, { name: 'desc', label: 'Descrição', max: 200 }, { name: 'template', label: 'Modelo de canais', type: 'select', value: 'geral', options: TEMPLATES }, { name: 'color', label: 'Cor', type: 'select', value: 'orange', options: COLORS }] });
+    if (!v) return;
+    try { const r = await api('POST', '/api/rooms', v); await R.load(); go('sala/' + r.id); } catch (e) { oops(e); }
+  }
+  async function answer(inviteId, accept) {
+    try { const r = await api('POST', '/api/invites/' + inviteId, { accept }); await R.load(); toast(accept ? 'Você entrou na sala.' : 'Convite recusado.'); return r.room; }
+    catch (e) { oops(e); await R.load().catch(() => {}); return ''; }
+  }
+  // Lista de convites recebidos (usada em Configurações, Planos e no sino).
+  function inviteList(go, after) {
+    if (!R.invites.length) return h('div', { class: 'empty-state small' }, h('span', { class: 'empty-ico' }, icon('mail')), h('h3', { text: 'Nenhum convite por enquanto' }), h('p', { class: 'muted', text: 'Quando alguém chamar você para uma sala, o convite aparece aqui.' }));
+    return h('ul', { class: 'invite-list' }, R.invites.map((i) => {
+      const act = async (ok) => { const room = await R.answer(i.id, ok); if (room) go('sala/' + room); else if (after) after(); };
+      return h('li', { class: 'invite' }, roomIcon(i.room), h('div', { class: 'grow' }, h('b', { text: i.room.name }), h('span', { class: 'muted', text: `${i.from ? i.from.name : 'Alguém'} convidou você · ${i.room.members} ${i.room.members === 1 ? 'membro' : 'membros'}` })),
+        h('div', { class: 'invite-actions' }, L.btn('Recusar', { small: true, onclick: () => act(false) }), L.btn('Entrar', { small: true, kind: 'primary', onclick: () => act(true) })));
+    }));
+  }
+
+  // ----- lista de salas -----
+  const page = (title, ...body) => { const n = h('div', { class: 'page' }, ...body); n.dataset.title = title; return n; };
+  P.salas = async (ctx) => {
+    try { await R.load(); } catch (e) { oops(e); }
+    return page('Salas',
+      L.pageHeader('Salas', 'Espaços com canais, membros e permissões. Convide qualquer pessoa que tenha conta.', [L.btn('Criar sala', { kind: 'primary', ico: 'plus', onclick: () => newRoom(ctx.go) })]),
+      R.invites.length ? L.card('Convites para você', inviteList(ctx.go, ctx.rerender)) : null,
+      R.list.length ? h('div', { class: 'room-grid' }, R.list.map((r) => { const cover = h('span', { class: 'room-cover' }); cover.style.setProperty('--room', S.COLORS[r.color] || S.COLORS.orange); return h('a', { class: 'room-card rip-host', href: '#/sala/' + r.id }, cover, roomIcon(r, 'lg'), h('b', { text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' }), h('span', { class: 'room-meta' }, h('span', {}, icon('users'), `${r.members}`), h('span', {}, icon('hash'), `${r.channels.length}`), h('span', { class: 'tag', text: ROLES[r.role] }))); }))
+        : L.card(null, L.emptyState('users', 'Nenhuma sala ainda', 'Crie a primeira sala, aceite um convite ou peça para a IA: "crie a sala Time com chat e anúncios".', L.btn('Criar sala', { kind: 'primary', onclick: () => newRoom(ctx.go) }))));
+  };
+
+  // ----- uma sala -----
+  P.sala = async (ctx) => {
+    const [roomId, wanted] = ctx.param.split('/');
+    if (!R.loaded) await R.load().catch(() => {});
+    let room;
+    try { room = await api('GET', `/api/rooms/${encodeURIComponent(roomId)}?channel=${encodeURIComponent(wanted || '')}`); }
+    catch (e) { return page('Salas', L.card(null, L.emptyState('lock', 'Sala indisponível', e.message, L.btn('Ver minhas salas', { kind: 'primary', onclick: () => ctx.go('salas') })))); }
+
+    const root = h('div', { class: 'discord' }); root.dataset.title = room.name;
+    const rail = h('nav', { class: 'd-rail', 'aria-label': 'Suas salas' });
+    const side = h('aside', { class: 'd-channels', 'aria-label': 'Canais' });
+    const head = h('header', { class: 'd-head' });
+    const stream = h('div', { class: 'd-stream', role: 'log', 'aria-live': 'polite' });
+    const foot = h('div', { class: 'd-foot' });
+    const people = h('aside', { class: 'd-members', 'aria-label': 'Membros' });
+    const shade = h('button', { class: 'd-shade', type: 'button', 'aria-label': 'Fechar painel', onclick: () => root.classList.remove('show-channels', 'show-members') });
+    root.append(rail, side, h('section', { class: 'd-chat' }, head, stream, foot), people, shade);
+
+    const channel = () => room.channels.find((c) => c.id === room.channel);
+    const base = `/api/rooms/${room.id}`;
+    let stamp = '';
+
+    async function refresh(force) {
+      const q = `?channel=${encodeURIComponent(room.channel)}${force ? '' : '&rev=' + room.rev}`;
+      const next = await api('GET', base + q);
+      if (next.unchanged) return;
+      const chBefore = JSON.stringify(channel()) + JSON.stringify(room.perms);
+      room = next; paint(chBefore !== JSON.stringify(channel()) + JSON.stringify(room.perms));
+    }
+    const run = async (fn) => { try { await fn(); await refresh(true); } catch (e) { oops(e); } };
+
+    function paintRail() {
+      rail.replaceChildren(...R.list.map((r) => h('a', { class: 'd-server' + (r.id === room.id ? ' active' : ''), href: '#/sala/' + r.id, title: r.name, 'aria-label': r.name }, roomIcon(r))), h('button', { type: 'button', class: 'd-server d-add', title: 'Criar sala', 'aria-label': 'Criar sala', onclick: () => newRoom(ctx.go) }, icon('plus')));
+    }
+    function paintSide() {
+      const cats = new Map(); for (const c of room.channels) { if (!cats.has(c.category)) cats.set(c.category, []); cats.get(c.category).push(c); }
+      side.replaceChildren(
+        h('button', { type: 'button', class: 'd-title', onclick: () => settings('geral') }, h('b', { text: room.name }), icon('settings')),
+        h('div', { class: 'd-scroll' }, [...cats].map(([cat, list]) => h('div', { class: 'd-cat' }, h('div', { class: 'd-cat-head' }, h('span', { text: cat }), room.perms.manageChannels ? h('button', { type: 'button', 'aria-label': 'Novo canal em ' + cat, onclick: () => channelForm(null, cat) }, icon('plus')) : null),
+          list.map((c) => h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : ''), href: `#/sala/${room.id}/${c.id}` }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name }))))),
+          room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
+        h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', { text: S.user.name }), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
+    }
+    function paintHead() {
+      const c = channel();
+      head.replaceChildren(
+        h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
+        h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
+        c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
+        room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Membros', title: 'Membros', onclick: () => root.classList.toggle(matchMedia('(max-width: 1180px)').matches ? 'show-members' : 'hide-members') }, icon('users')));
+    }
+    function paintMembers() {
+      const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role }, avatar(m, 'sm'), h('span', { text: m.name }), role === 'owner' ? icon('crown') : null)))),
+        room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
+    }
+
+    const tool = (ico, label, onclick, on) => h('button', { type: 'button', class: 'mini' + (on ? ' on' : ''), 'aria-label': label, title: label, onclick }, icon(ico));
+    const isImg = (p) => p.file && /\.(png|jpe?g|webp|gif)$/i.test(p.fileName || '');
+    const when = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const view = (p) => modal({ title: p.fileName, body: h('img', { class: 'lightbox', src: p.file, alt: p.fileName }), actions: [() => h('a', { class: 'btn btn-primary', href: p.file + '?baixar', download: p.fileName, text: 'Baixar' })] });
+    const del = async (p) => { if (await confirmBox('Excluir', 'Excluir este item?', 'Excluir', true)) run(() => api('DELETE', `${base}/posts/${p.id}`)); };
+    const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
+    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : '') }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : avatar({ name: p.author, avatar: p.avatar }), h('div', { class: 'grow' }, h('header', {}, h('b', { text: p.author }), p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+      isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
+
+    function paintStream() {
+      const c = channel(); const atEnd = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 80;
+      const key = JSON.stringify([room.channel, room.posts, c && c.kind, room.perms]); if (key === stamp) return; const first = !stamp; stamp = key;
+      if (!c) return stream.replaceChildren(L.emptyState('hash', 'Sala sem canais', 'Crie um canal para começar.', room.perms.manageChannels ? L.btn('Criar canal', { kind: 'primary', onclick: () => channelForm(null) }) : null));
+      const posts = room.posts;
+      const welcome = h('div', { class: 'd-welcome' }, h('span', { class: 'd-welcome-ico' }, icon(KINDS[c.kind][1])), h('h2', { text: c.name }), h('p', { class: 'muted', text: c.topic || `Este é o começo do canal ${c.name}.` }));
+      let body;
+      if (c.kind === 'imagens') body = posts.some(isImg) ? h('div', { class: 'gallery' }, posts.filter(isImg).reverse().map((p) => h('figure', {}, h('button', { type: 'button', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })), h('figcaption', {}, h('span', { text: p.author }), tools(p))))) : null;
+      else if (c.kind === 'arquivos') body = h('ul', { class: 'rows' }, posts.filter((p) => p.file).reverse().map((p) => h('li', { class: 'row-line' }, h('span', { class: 'tx-ico' }, icon('archive')), h('div', { class: 'row-main grow' }, h('b', { text: p.fileName }), h('span', { class: 'muted', text: `${p.author} · ${when(p.ts)}` })), h('a', { class: 'mini', href: p.file + '?baixar', download: p.fileName, 'aria-label': 'Baixar' }, icon('download')), tools(p))));
+      else if (c.kind === 'tarefas') body = h('ul', { class: 'rows' }, posts.map((p) => { const box = h('input', { type: 'checkbox' }); box.checked = p.done; box.disabled = !room.perms.send; box.addEventListener('change', () => run(() => api('POST', `${base}/posts/${p.id}`, { done: box.checked }))); return h('li', { class: 'row-line task' + (p.done ? ' done' : '') }, h('label', { class: 'check grow' }, box, h('span', { text: p.text })), h('span', { class: 'muted', text: p.author }), tools(p)); }));
+      else body = h('div', { class: 'd-msgs' }, (c.kind === 'anuncios' ? [...posts].sort((a, b) => Number(b.pinned) - Number(a.pinned)) : posts).map(message));
+      stream.replaceChildren(welcome, body || h('p', { class: 'muted center-text', text: 'Nada aqui ainda.' }));
+      if (c.kind !== 'imagens' && c.kind !== 'arquivos' && (atEnd || first)) requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; });
+    }
+
+    function paintFoot() {
+      const c = channel(); if (!c) return foot.replaceChildren();
+      const why = c.locked && !room.perms.manageChannels ? 'Este canal está trancado.' : c.kind === 'anuncios' && !room.perms.announce ? 'Só quem tem permissão publica anúncios.' : c.kind !== 'anuncios' && !room.perms.send ? 'Sua função não envia mensagens nesta sala.' : '';
+      if (why) return foot.replaceChildren(h('p', { class: 'd-blocked' }, icon('lock'), why));
+      const onlyFiles = c.kind === 'imagens' || c.kind === 'arquivos';
+      const url = () => `${base}/channels/${c.id}/posts`;
+      const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: c.kind === 'imagens' ? 'image/png,image/jpeg,image/webp,image/gif' : AI.ACCEPT });
+      picker.addEventListener('change', async () => { const list = [...picker.files].slice(0, 6); picker.value = ''; toast('Enviando…'); for (const f of list) await run(async () => { const up = await AI.upload(f); await api('POST', url(), { file: up.id }); }); });
+      if (onlyFiles) return foot.replaceChildren(h('button', { type: 'button', class: 'dropzone', onclick: () => picker.click() }, icon('upload'), h('b', { text: c.kind === 'imagens' ? 'Enviar imagens' : 'Enviar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), picker);
+      const input = h('textarea', { class: 'd-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
+      const submit = async () => { const text = input.value.trim(); if (!text) return input.focus(); input.value = ''; input.style.height = 'auto'; try { await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight; } catch (e) { input.value = text; oops(e); } };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
+      input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
+      foot.replaceChildren(h('div', { class: 'd-composer' }, c.kind === 'tarefas' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Anexar arquivo', onclick: () => picker.click() }, icon('plus')), input, h('button', { type: 'button', class: 'icon-btn d-send', 'aria-label': 'Enviar', onclick: submit }, icon('send')), picker));
+    }
+
+    function paint(withFoot) { paintRail(); paintSide(); paintHead(); paintMembers(); paintStream(); if (withFoot) paintFoot(); }
+
+    async function channelForm(c, category) {
+      const v = await L.formModal({ title: c ? 'Configurar canal' : 'Novo canal', remove: c ? { label: 'Excluir canal' } : null, fields: [{ name: 'name', label: 'Nome', required: true, max: 40, value: c && c.name }, { name: 'kind', label: 'Tipo', type: 'select', value: c ? c.kind : 'chat', options: Object.entries(KINDS).map(([k, x]) => [k, x[0]]) }, { name: 'category', label: 'Categoria', max: 30, value: c ? c.category : category || 'Conversas' }, { name: 'topic', label: 'Assunto', max: 200, value: c && c.topic }, { name: 'locked', label: 'Trancar canal (só quem gerencia canais publica)', type: 'checkbox', value: c && c.locked }] });
+      if (!v) return;
+      if (v.__remove) { if (await confirmBox('Excluir canal', `Excluir "${c.name}" e todo o conteúdo dele?`, 'Excluir', true)) { await run(() => api('DELETE', `${base}/channels/${c.id}`)); R.load().catch(() => {}); if (c.id === wanted) ctx.go('sala/' + room.id); else stamp = ''; } return; }
+      try { const r = await api('POST', c ? `${base}/channels/${c.id}` : `${base}/channels`, v); await R.load(); if (c) { await refresh(true); paintFoot(); } else ctx.go(`sala/${room.id}/${r.channel}`); } catch (e) { oops(e); }
+    }
+
+    // Janela de configurações da sala, em abas.
+    function settings(start) {
+      const owner = room.role === 'owner';
+      const tabs = [['geral', 'Visão geral', 'info'], ['membros', 'Membros', 'users'], room.perms.invite && ['convidar', 'Convidar', 'user-plus'], ['permissoes', 'Permissões', 'shield']].filter(Boolean);
+      let tab = tabs.some((t) => t[0] === start) ? start : 'geral';
+      const nav = h('div', { class: 'set-tabs', role: 'tablist' }); const pane = h('div', { class: 'set-pane' });
+      let close;
+      const after = async (fn, ok) => { try { await fn(); await refresh(true); await R.load(); if (ok) toast(ok); draw(); } catch (e) { oops(e); } };
+      const PANES = {
+        geral() {
+          const can = room.perms.manageRoom;
+          const name = h('input', { class: 'input', maxlength: 40, value: room.name, disabled: !can }), desc = h('input', { class: 'input', maxlength: 200, value: room.desc, disabled: !can });
+          const color = h('select', { class: 'select', disabled: !can }, COLORS.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === room.color) o.selected = true; return o; }));
+          return [field('Nome da sala', name), field('Descrição', desc), field('Cor', color),
+            can ? L.btn('Salvar alterações', { kind: 'primary', onclick: () => after(() => api('POST', base, { name: name.value, desc: desc.value, color: color.value }), 'Sala atualizada.') }) : h('p', { class: 'hint', text: 'Sua função não altera os dados da sala.' }),
+            h('hr'), owner
+              ? L.btn('Excluir sala', { kind: 'danger', ico: 'trash', onclick: async () => { if (!(await confirmBox('Excluir sala', `Excluir "${room.name}" com todos os canais e conteúdos, para todos os membros?`, 'Excluir', true))) return; try { await api('DELETE', base); close(null); await R.load(); ctx.go('salas'); } catch (e) { oops(e); } } })
+              : L.btn('Sair da sala', { kind: 'danger', ico: 'logout', onclick: async () => { if (!(await confirmBox('Sair da sala', `Sair de "${room.name}"? Para voltar você precisa de um novo convite.`, 'Sair', true))) return; try { await api('DELETE', `${base}/members/${S.user.id}`); close(null); await R.load(); ctx.go('salas'); } catch (e) { oops(e); } } })];
+        },
+        membros() {
+          const order = ['member', 'mod', 'admin', 'owner'], mine = order.indexOf(room.role);
+          return [h('ul', { class: 'rows' }, room.memberList.map((m) => {
+            const below = order.indexOf(m.role) < mine && m.id !== S.user.id;
+            let control = h('span', { class: 'tag', text: ROLES[m.role] });
+            if (below && room.perms.manageRoom) { control = h('select', { class: 'select role-select', 'aria-label': 'Função de ' + m.name }, ['member', 'mod', 'admin'].filter((r) => order.indexOf(r) < mine).map((r) => { const o = h('option', { value: r, text: ROLES[r] }); if (r === m.role) o.selected = true; return o; })); const sel = control; sel.addEventListener('change', () => after(() => api('POST', `${base}/members/${m.id}`, { role: sel.value }), 'Função atualizada.')); }
+            return h('li', { class: 'row-line person-row' }, avatar(m, 'sm'), h('b', { class: 'grow', text: m.name + (m.id === S.user.id ? ' (você)' : '') }), control,
+              owner && m.id !== S.user.id ? tool('crown', 'Passar a posse', async () => { if (await confirmBox('Passar a posse', `${m.name} vira o dono da sala e você vira Admin.`, 'Passar')) after(() => api('POST', `${base}/transfer`, { userId: m.id }), 'Posse transferida.'); }) : null,
+              below && room.perms.kick ? tool('x', 'Remover da sala', async () => { if (await confirmBox('Remover', `Remover ${m.name} da sala?`, 'Remover', true)) after(() => api('DELETE', `${base}/members/${m.id}`), 'Pessoa removida.'); }) : null);
+          }))];
+        },
+        convidar() {
+          const input = h('input', { class: 'input', type: 'search', placeholder: 'Digite o nome da pessoa', 'aria-label': 'Procurar conta pelo nome', autocomplete: 'off' });
+          const results = h('ul', { class: 'rows' }); let timer, seq = 0;
+          const inRoom = (id) => room.memberList.some((m) => m.id === id), invited = (id) => room.invites.some((i) => i.user.id === id);
+          const find = async () => {
+            const q = input.value.trim(); const my = ++seq;
+            if (q.length < 2) return results.replaceChildren(h('li', { class: 'muted', text: 'Digite pelo menos 2 letras do nome.' }));
+            try {
+              const r = await api('GET', '/api/users/search?q=' + encodeURIComponent(q)); if (my !== seq) return;
+              results.replaceChildren(...(r.users.length ? r.users.map((u) => h('li', { class: 'row-line person-row' }, avatar(u, 'sm'), h('b', { class: 'grow', text: u.name }),
+                inRoom(u.id) ? h('span', { class: 'tag pos', text: 'Na sala' }) : invited(u.id) ? h('span', { class: 'tag warn', text: 'Convidado' }) : L.btn('Convidar', { small: true, kind: 'primary', onclick: (e) => busy(e.currentTarget, async () => { try { await api('POST', `${base}/invites`, { userId: u.id }); await refresh(true); toast(`Convite enviado para ${u.name}.`); find(); } catch (err) { oops(err); } }) }))) : [h('li', { class: 'muted', text: 'Nenhuma conta com esse nome.' })]));
+            } catch (e) { oops(e); }
+          };
+          input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 250); });
+          find(); setTimeout(() => input.focus(), 0);
+          return [h('p', { class: 'muted', text: 'Aparecem as contas criadas neste site. A pessoa aceita o convite em Configurações > Convites.' }), input, results,
+            room.invites.length ? h('div', {}, h('p', { class: 'plan-group-title', text: 'Convites pendentes' }), h('ul', { class: 'rows' }, room.invites.map((i) => h('li', { class: 'row-line person-row' }, avatar(i.user, 'sm'), h('b', { class: 'grow', text: i.user.name }), tool('x', 'Cancelar convite', () => after(() => api('DELETE', `${base}/invites/${i.id}`))))))) : null];
+        },
+        permissoes() {
+          const cols = ['admin', 'mod', 'member'];
+          return [h('p', { class: 'muted', text: owner ? 'O dono pode tudo. Marque o que cada função pode fazer.' : 'Só o dono pode mudar. O dono sempre pode tudo.' }),
+            h('div', { class: 'table-scroll' }, h('table', { class: 'table perm-table' }, h('thead', {}, h('tr', {}, h('th', { text: 'Permissão' }), cols.map((c) => h('th', { text: ROLES[c] })))), h('tbody', {}, PERM_LABELS.map(([key, label, hint]) => h('tr', {}, h('td', {}, h('b', { text: label }), h('span', { class: 'muted', text: hint })), cols.map((role) => { const box = h('input', { type: 'checkbox', class: 'switch', 'aria-label': `${label}: ${ROLES[role]}` }); box.checked = room.rolePerms[role][key]; box.disabled = !owner; box.addEventListener('change', () => after(() => api('POST', `${base}/perms`, { perms: { [role]: { [key]: box.checked } } }))); return h('td', {}, box); }))))))];
+        },
+      };
+      function draw() {
+        nav.replaceChildren(...tabs.map(([k, t, ic]) => h('button', { type: 'button', role: 'tab', class: 'set-tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; draw(); } }, icon(ic), t)));
+        pane.replaceChildren(...PANES[tab]().filter(Boolean));
+      }
+      draw();
+      modal({ title: `Configurações de ${room.name}`, body: h('div', { class: 'room-settings' }, nav, pane), onOpen: (dlg, c) => { close = c; dlg.classList.add('modal-wide'); } });
+    }
+
+    paint(true);
+    // Atualiza sozinho enquanto a sala está aberta.
+    const timer = setInterval(async () => {
+      if (!root.isConnected) return clearInterval(timer);
+      if (document.hidden) return;
+      try { await refresh(false); } catch (e) { if (e.status === 404) { clearInterval(timer); toast('Você não está mais nesta sala.'); await R.load().catch(() => {}); ctx.go('salas'); } }
+    }, 3500);
+    return root;
+  };
+
+  // Verifica convites e respostas do suporte de tempos em tempos.
+  setInterval(() => { if (R.loaded && !document.hidden) R.notifications().catch(() => {}); }, 20000);
+
+  window.Rooms = R;
+  window.People = { avatar, roomIcon, inviteList, KINDS, ROLES };
+})();

@@ -9,6 +9,7 @@ const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
 const { createAI } = require('./ai');
+const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -32,7 +33,8 @@ function createServer(cfg) {
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
   const files = createFileStore(cfg.dataDir);
-  const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files });
+  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env });
+  const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }) };
@@ -100,7 +102,17 @@ function createServer(cfg) {
       res.end(html);
       return true;
     }
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', 'Content-Length': st.size });
+    const head = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600' };
+    const range = ext === '.mp4' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, st.size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(), true; }
+      res.writeHead(206, { ...head, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return true;
+    }
+    res.writeHead(200, { ...head, ...(ext === '.mp4' ? { 'Accept-Ranges': 'bytes' } : {}), 'Content-Length': st.size });
     fs.createReadStream(file).pipe(res);
     return true;
   }
@@ -254,6 +266,8 @@ function createServer(cfg) {
     if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
     if (pathname.startsWith('/api/ai/')) return ai.handle(req, res, pathname, m, user);
 
+    if (social.matches(pathname)) return social.handle(req, res, pathname, m, user, url);
+
     if (pathname === '/api/data' && m === 'GET') return sendJson(res, 200, store.read(user.id));
     if (pathname === '/api/data' && m === 'PUT') {
       const b = await readJson(req, res, 4 * 1024 * 1024); if (!b) return;
@@ -329,7 +343,7 @@ function createServer(cfg) {
       const b = await readJson(req, res, 2048); if (!b) return;
       if (b.confirm !== 'EXCLUIR') return sendJson(res, 400, { error: 'Digite EXCLUIR para confirmar.' });
       if (user.password && !(await verifyPassword(String(b.password || ''), user.password))) return sendJson(res, 403, { error: 'A senha está incorreta.' });
-      store.remove(user.id); files.removeAll(user.id); ai.removeAll(user.id); users.remove(user.id); clearSession(req, res);
+      social.removeUser(user.id); store.remove(user.id); files.removeAll(user.id); ai.removeAll(user.id); users.remove(user.id); clearSession(req, res);
       return sendJson(res, 200, { ok: true });
     }
 

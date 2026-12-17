@@ -19,6 +19,8 @@
 
   // Ícones (traço único, estilo simples). Cada um é uma lista de caminhos.
   const PATHS = {
+    spark: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z',
+    hash: 'M4 9h16M4 15h16M10 3L8 21M16 3l-2 18', grid: 'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01', help: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.5 9a2.5 2.5 0 014.9.7c0 1.7-2.4 2.2-2.4 3.8M12 17.5h.01', send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z', crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z', camera: 'M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 100-8 4 4 0 000 8z', 'user-plus': 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M19 8v6M16 11h6',
     home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', wallet: 'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0V6a2 2 0 012-2h11M17 14h.01', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
     pie: 'M12 3v9h9a9 9 0 11-9-9zM15 3.5A9 9 0 0120.5 9H15z', target: 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-5a4 4 0 100-8 4 4 0 000 8zm0-3a1 1 0 100-2 1 1 0 000 2z', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', check: 'M5 12l5 5L20 7', tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h9', note: 'M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6',

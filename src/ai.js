@@ -36,7 +36,7 @@ const FILE_TOOL = fn('criar_arquivo', 'Cria um arquivo para a pessoa baixar.', {
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 
-function createAI({ env, dataDir, store, files }) {
+function createAI({ env, dataDir, store, files, social }) {
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DEFAULT_MODELS;
@@ -67,7 +67,23 @@ function createAI({ env, dataDir, store, files }) {
     data.audit = [...data.audit.slice(-499), { id: newId(6), text: `IA criou ${coll}: ${String(it.name || it.title || it.desc || it.text || '').replace(/\s+/g, ' ').slice(0, 100)}`, ts: t, u: t }];
     return it;
   };
-  const findRoom = (d, name) => d.rooms.find((r) => norm(r.name) === norm(name));
+
+  // Salas são compartilhadas: passam pelas mesmas regras de permissão da tela.
+  function roomTool(uid, name, a) {
+    const toChannel = (c) => ({ name: c.nome, kind: c.tipo, topic: c.assunto, category: c.tipo === 'chat' ? 'Conversas' : c.tipo === 'anuncios' ? 'Informações' : 'Conteúdo' });
+    if (name === 'criar_sala') {
+      if (social.ai.find(uid, a.nome)) return { erro: 'Já existe uma sala com esse nome. Use criar_canal.' };
+      const r = social.ai.create(uid, { name: a.nome, desc: a.descricao, channels: (Array.isArray(a.canais) ? a.canais : []).slice(0, 30).map(toChannel) });
+      return r.error ? { erro: r.error } : { ok: true, sala: r.room.name, sala_id: r.room.id, canais: r.room.channels.map((c) => c.name) };
+    }
+    const room = social.ai.find(uid, a.sala); if (!room) return { erro: 'Sala não encontrada.' };
+    if (name === 'criar_canal') {
+      if (room.channels.some((c) => norm(c.name) === norm(a.nome))) return { erro: 'Esse canal já existe.' };
+      const r = social.ai.addChannel(uid, room.id, toChannel(a)); return r.error ? { erro: r.error } : { ok: true };
+    }
+    const ch = room.channels.find((c) => norm(c.name) === norm(a.canal)); if (!ch) return { erro: 'Canal não encontrado.' };
+    const r = social.ai.publish(uid, room.id, ch.id, String(a.texto || '')); return r.error ? { erro: r.error } : { ok: true };
+  }
 
   function runTool(uid, name, a, attachments) {
     const { data } = store.read(uid); const p = data.prefs; const today = todayIn(data.setup.timezone);
@@ -85,7 +101,9 @@ function createAI({ env, dataDir, store, files }) {
       if (c === 'notes' && p.aiNotes !== true) return { erro: 'A pessoa não liberou as notas pessoais para a IA.' };
       if (['transactions', 'goals', 'bills'].includes(c) && p.aiFinance === false) return { erro: 'A pessoa desativou o acesso da IA às finanças.' };
       const f = norm(a.filtro);
-      const list = data[c].filter((i) => !f || norm(JSON.stringify(i)).includes(f));
+      const mine = ['rooms', 'channels', 'posts'].includes(c) ? social.ai.list(uid) : null;
+      const source = c === 'rooms' ? mine.map((r) => ({ id: r.id, name: r.name, desc: r.desc })) : c === 'channels' ? mine.flatMap((r) => r.channels.map((x) => ({ id: x.id, sala: r.name, name: x.name, kind: x.kind, topic: x.topic }))) : c === 'posts' ? mine.flatMap((r) => r.posts.map((x) => ({ sala: r.name, canal: r.channels.find((y) => y.id === x.channel)?.name, autor: x.bot ? 'Nairbo IA' : x.name, text: x.text, ts: x.ts, done: x.done }))) : data[c];
+      const list = source.filter((i) => !f || norm(JSON.stringify(i)).includes(f));
       return { total: list.length, itens: list.slice(-60).map(({ u, file, ...i }) => i) };
     }
     if (name === 'criar_arquivo') {
@@ -95,25 +113,9 @@ function createAI({ env, dataDir, store, files }) {
       return { ok: true, arquivo: r.file.name };
     }
     if (p.aiWrite === false) return { erro: 'A pessoa desativou a criação de itens pela IA.' };
+    if (['criar_sala', 'criar_canal', 'publicar'].includes(name)) return roomTool(uid, name, a);
     return mutate(uid, (d) => {
-      const channel = (room, c) => add(d, 'channels', { room: room.id, name: String(c.nome || '').slice(0, 40), kind: CHANNEL_KINDS.includes(c.tipo) ? c.tipo : 'chat', topic: String(c.assunto || '').slice(0, 200) });
       switch (name) {
-        case 'criar_sala': {
-          if (findRoom(d, a.nome)) return { erro: 'Já existe uma sala com esse nome. Use criar_canal.' };
-          const room = add(d, 'rooms', { name: a.nome, desc: String(a.descricao || '').slice(0, 200), color: 'orange' });
-          const list = (Array.isArray(a.canais) ? a.canais : []).slice(0, 30).map((c) => channel(room, c));
-          return { ok: true, sala: room.name, sala_id: room.id, canais: list.map((c) => c.name) };
-        }
-        case 'criar_canal': {
-          const room = findRoom(d, a.sala); if (!room) return { erro: 'Sala não encontrada.' };
-          if (d.channels.some((c) => c.room === room.id && norm(c.name) === norm(a.nome))) return { erro: 'Esse canal já existe.' };
-          channel(room, { nome: a.nome, tipo: a.tipo, assunto: a.assunto }); return { ok: true };
-        }
-        case 'publicar': {
-          const room = findRoom(d, a.sala); const ch = room && d.channels.find((c) => c.room === room.id && norm(c.name) === norm(a.canal));
-          if (!ch) return { erro: 'Sala ou canal não encontrado.' };
-          add(d, 'posts', { channel: ch.id, text: String(a.texto || '').slice(0, 4000), by: 'Nairbo IA', ts: Date.now() }); return { ok: true };
-        }
         case 'criar_tarefa': add(d, 'tasks', { text: a.texto, done: false, due: a.data, prio: ['low', 'mid', 'high'].includes(a.prioridade) ? a.prioridade : 'mid' }); return { ok: true };
         case 'criar_nota': add(d, 'notes', { title: String(a.titulo || '').slice(0, 80), body: String(a.texto || '').slice(0, 10000) }); return { ok: true };
         case 'criar_lancamento': {
@@ -245,7 +247,7 @@ function createAI({ env, dataDir, store, files }) {
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
-      const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, today: todayIn(data.setup.timezone) }) }] };
+      const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
         const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }));
