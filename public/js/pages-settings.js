@@ -61,7 +61,7 @@
     const language = h('select', { class: 'input', 'aria-label': 'Idioma da Nairbo' });
     for (const [value,label] of languages) language.append(h('option',{value,text:label}));
     language.value = S.data.prefs.language || 'pt-BR';
-    language.addEventListener('change',()=>{S.setPref('language',language.value);toast('Idioma salvo. A Nairbo continuará se chamando Nairbo.');});
+    language.addEventListener('change',()=>{S.setPref('language',language.value);document.documentElement.lang=language.value;toast('Idioma salvo. A Nairbo continuará se chamando Nairbo.');});
     const regions = [['neutro','Brasileiro neutro'],['nordeste','Nordeste'],['paraiba','Paraíba'],['pernambuco','Pernambuco'],['bahia','Bahia'],['ceara','Ceará'],['norte','Norte'],['sudeste','Sudeste'],['sul','Sul']];
     const region = h('select',{class:'input','aria-label':'Variante regional da fala'});
     for(const [value,label] of regions)region.append(h('option',{value,text:label}));
