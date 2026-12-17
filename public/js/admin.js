@@ -30,7 +30,7 @@
           const actions=h('div',{class:'row-line gap wrap'},
             data.permissions.includes('users.verify')?L.btn(u.verified?'Remover selo':'Verificar',{small:true,ico:'badge-check',onclick:()=>act(u.verified?'unverify':'verify',u.id)}):null,
             data.permissions.includes('users.ban')?L.btn(u.banned?'Desbanir':'Banir',{small:true,ico:u.banned?'unlock':'ban',kind:u.banned?'secondary':'danger',onclick:()=>act(u.banned?'unban':'ban',u.id)}):null,
-            data.permissions.includes('admins.manage')&&!u.superAdmin?L.btn(u.admin?'Editar admin':'Tornar admin',{small:true,ico:'shield',onclick:()=>adminForm(u)}):null);
+            data.superAdmin&&data.permissions.includes('admins.manage')&&!u.superAdmin?L.btn(u.admin?'Editar admin':'Tornar admin',{small:true,ico:'shield',onclick:()=>adminForm(u)}):null);
           return h('article',{class:'panel admin-user'},identity,status,actions);
         });
         list.replaceChildren(cards.length?h('div',{class:'admin-users'},...cards):L.emptyState('users','Nenhum usuário','Não há contas para mostrar.'));
@@ -45,7 +45,7 @@
         h('div',{class:'span-2 row-line gap wrap'},L.btn('Salvar permissões',{kind:'primary',onclick:async()=>{const permissions=checks.filter(c=>c.querySelector('input').checked).map(c=>c.querySelector('input').value);close(null);await act('grant_admin',u.id,permissions);}}),L.btn('Remover administrador',{kind:'danger',onclick:async()=>{close(null);if(await confirmBox('Remover administrador','Essa pessoa perderá o acesso administrativo.','Remover',true))await act('revoke_admin',u.id);}})));
       UI.modal({title:'Permissões de '+u.name,body,onOpen:(d,c)=>{close=c;}});
     }
-    if(data.permissions.includes('admins.manage')) root.append(L.card('Administradores delegados',data.admins.length?h('ul',{class:'rows'},data.admins.map(a=>h('li',{class:'row-line'},h('div',{class:'grow'},h('b',{text:a.user}),h('p',{class:'muted',text:a.email||a.id}),h('small',{class:'muted',text:a.permissions.length+' permissões'})),L.btn('Gerenciar',{small:true,onclick:()=>{const u=data.users.find(x=>x.id===a.id);if(u)adminForm(u);}})))):h('p',{class:'muted',text:'Nenhum administrador delegado ainda. Use “Tornar admin” na lista de usuários.'})));
+    if(data.superAdmin&&data.permissions.includes('admins.manage')) root.append(L.card('Administradores delegados',data.admins.length?h('ul',{class:'rows'},data.admins.map(a=>h('li',{class:'row-line'},h('div',{class:'grow'},h('b',{text:a.user}),h('p',{class:'muted',text:a.email||a.id}),h('small',{class:'muted',text:a.permissions.length+' permissões'})),L.btn('Gerenciar',{small:true,onclick:()=>{const u=data.users.find(x=>x.id===a.id);if(u)adminForm(u);}})))):h('p',{class:'muted',text:'Nenhum administrador delegado ainda. Use “Tornar admin” na lista de usuários.'})));
     if(data.permissions.includes('servers.manage')){
       const add=L.btn('Adicionar servidor',{kind:'primary',ico:'plus',onclick:async()=>{const v=await L.formModal({title:'Novo servidor',fields:[{name:'name',label:'Nome do servidor',required:true,max:80}]});if(v)await act('server_save','',[],{name:v.name});}});
       const servers=h('div');
