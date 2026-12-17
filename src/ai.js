@@ -184,19 +184,26 @@ function createAI({ env, dataDir, store, files, social }) {
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
-        // Erros permanentes não melhoram com outra chave/modelo.
-        if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408 && res.status !== 429)) {
+        // Quota esgotada é aplicada ao projeto/conta, não à chave individual.
+        // Repetir com outra chave do mesmo projeto só desperdiça tempo.
+        if (res.status === 429) {
           k = attempts;
           m = candidates.length;
           break;
         }
-        // Em 404/410, tenta o próximo modelo; em 429/5xx, só resta uma tentativa.
+        // Erros permanentes não melhoram com outra chave/modelo.
+        if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408)) {
+          k = attempts;
+          m = candidates.length;
+          break;
+        }
+        // Em 404/410, tenta o próximo modelo; erros 5xx podem usar uma tentativa reserva.
         if (res.status === 404 || res.status === 410) break;
       }
     }
     goodModel[profile.key] = 0;
     if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
-    const why = last.status === 429 ? 'API usage limit reached' : [400, 401, 403].includes(last.status) ? 'Invalid API Key or request configuration' : last.status === 404 || last.status === 410 ? 'AI model unavailable' : 'Error connecting to the AI API';
+    const why = last.status === 429 ? 'Cota da API Gemini esgotada neste projeto. Verifique o limite do Google AI Studio ou ative um plano com faturamento; trocar apenas a chave do mesmo projeto não libera a cota.' : [400, 401, 403].includes(last.status) ? 'Invalid API Key or request configuration' : last.status === 404 || last.status === 410 ? 'AI model unavailable' : 'Error connecting to the AI API';
     logs.push({ label: 'Request failed', detail: why });
     throw Object.assign(new Error(why), { logs });
   }
