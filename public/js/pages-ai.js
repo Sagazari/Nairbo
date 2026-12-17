@@ -228,7 +228,7 @@
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
     let muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
-    let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, speechChunks = [], speechRecorder = null, micSource = null;
+    let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
       voiceOutputToken++;
       if (currentAudio) { const audio = currentAudio; currentAudio = null; audio.pause(); audio.currentTime = 0; if (audio.__nairboUrl) URL.revokeObjectURL(audio.__nairboUrl); }
@@ -278,10 +278,18 @@
         audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
         analyser = audioCtx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = .78;
-        micSource = audioCtx.createMediaStreamSource(micStream); micSource.connect(analyser);
-        listening = true; noiseFloor = 0.012; speechStartedAt = 0; lastVoiceAt = 0; voiceCandidateAt = 0;
-        voiceStatus.textContent = 'Pode falar. Estou ouvindo.';
-        startRecorder(); drawVoice();
+        micSource = audioCtx.createMediaStreamSource(micStream);
+        micFilter = audioCtx.createBiquadFilter(); micFilter.type = 'highpass'; micFilter.frequency.value = 110; micFilter.Q.value = .7;
+        micSource.connect(micFilter); micFilter.connect(analyser);
+        listening = true; noiseFloor = 0; speechStartedAt = 0; lastVoiceAt = 0; voiceCandidateAt = 0;
+        noiseCalibrationUntil = performance.now() + 450;
+        voiceStatus.textContent = 'Ajustando o microfone…';
+        drawVoice();
+        clearTimeout(noiseCalibrationTimer);
+        noiseCalibrationTimer = setTimeout(() => {
+          noiseCalibrationTimer = 0;
+          if (voiceMode && !muted && micStream) { noiseFloor = Math.max(noiseFloor, .008); voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
+        }, 500);
       } catch (e) { voiceStatus.textContent = e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone.' : 'Não consegui acessar o microfone.'; }
     };
     const voiceButton = h('button',{type:'button',class:'nairbo-voice-mute', 'aria-label':'Mutar microfone',onclick:()=>{
@@ -293,6 +301,7 @@
     let voiceScreen;
     const closeVoice = () => {
       if (speechRecorder && speechRecorder.state !== 'inactive') { discardRecorderStop = true; speechRecorder.stop(); }
+      clearTimeout(noiseCalibrationTimer); noiseCalibrationTimer = 0;
       stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
@@ -315,20 +324,23 @@
       const wave=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(wave);
       let rms = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; rms += v * v; } rms = Math.sqrt(rms / wave.length);
       const now = performance.now();
-      const threshold = Math.max(0.055, noiseFloor * 2.6 + 0.022);
-      if (!speechStartedAt && rms < 0.05) noiseFloor = noiseFloor * 0.97 + rms * 0.03;
-      if (rms > threshold) {
-        if (!voiceCandidateAt) voiceCandidateAt = now;
-        if (!speechStartedAt && now - voiceCandidateAt >= 180) speechStartedAt = voiceCandidateAt;
-        if (speechStartedAt) lastVoiceAt = now;
-        if (voiceOutputPending && speechStartedAt && now - speechStartedAt > 320) {
-          stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
+      if (now < noiseCalibrationUntil) {
+        noiseFloor = noiseFloor * 0.8 + rms * 0.2;
+      } else {
+        const threshold = Math.max(0.06, noiseFloor * 1.6 + 0.025);
+        if (rms > threshold) {
+          if (!voiceCandidateAt) voiceCandidateAt = now;
+          if (!speechStartedAt && now - voiceCandidateAt >= 220) speechStartedAt = voiceCandidateAt;
+          if (speechStartedAt) lastVoiceAt = now;
+          if (voiceOutputPending && speechStartedAt && now - speechStartedAt > 320) {
+            stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
+          }
+        } else if (!speechStartedAt) voiceCandidateAt = 0;
+        else if (now - lastVoiceAt > 1000) {
+          const duration = lastVoiceAt - speechStartedAt;
+          speechStartedAt = 0; voiceCandidateAt = 0;
+          if (duration >= 380 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
         }
-      } else if (!speechStartedAt) voiceCandidateAt = 0;
-      else if (now - lastVoiceAt > 950) {
-        const duration = lastVoiceAt - speechStartedAt;
-        speechStartedAt = 0; voiceCandidateAt = 0;
-        if (duration >= 350 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
       }
       c.clearRect(0,0,w,hg);
       const energy=Math.min(1,rms*7), center=w/2;
