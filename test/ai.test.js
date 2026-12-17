@@ -136,7 +136,7 @@ test('IA não percorre outros modelos quando a requisição está mal configurad
   const { server, account } = await setup({ GEMINI_API_KEY: 'chave-modelos', GEMINI_BASE_URL: url });
   t.after(() => { server.close(); gemini.close(); });
   const call = await account('Erro rápido');
-  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste', model: 'atrium' })).text()).trim().split('\\n').map(JSON.parse);
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste', model: 'atrium' })).text()).trim().split('\n').map(JSON.parse);
   assert.strictEqual(calls, 1);
   assert.ok(events.some((e) => e.t === 'error'));
 });
