@@ -207,3 +207,21 @@
 .nairbo-voice-panel{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}.nairbo-voice-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.nairbo-voice-head p{margin:3px 0 0;font-size:13px}.nairbo-voice-canvas{display:block;width:100%;height:68px;border-radius:10px;background:var(--surface-2)}.nairbo-voice-panel>span{font-size:12px}
 
 .account-name{display:inline-flex;align-items:center;gap:6px}.verified-mark{display:inline-flex;vertical-align:middle;color:#2388f5}.verified-mark .icon{width:16px;height:16px;stroke-width:2.4}
+
+
+/* Immersive voice experience */
+.nairbo-voice-launch{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:15px 17px;margin:0 0 18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);cursor:pointer}
+.nairbo-voice-launch>.icon:first-child{width:23px;height:23px;color:var(--text-2)}.nairbo-voice-launch span{display:grid;gap:3px;flex:1}.nairbo-voice-launch small{font-size:12px;color:var(--text-3)}.nairbo-voice-launch>.icon:last-child{color:var(--text-3)}
+body.voice-screen-open{overflow:hidden}
+.nairbo-voice-screen{position:fixed;z-index:9999;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 22px);background:#08090b;color:#f5f6f7}
+.nairbo-voice-top{width:100%;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px}
+.nairbo-voice-top>div{display:grid;gap:3px;text-align:center}.nairbo-voice-top small{font-size:12px;color:#9298a1}.nairbo-voice-top b{font-size:15px;font-weight:600}.nairbo-voice-close{width:42px;height:42px;display:grid;place-items:center;border:1px solid #292d33;border-radius:50%;background:#14171b;color:#e9eaec}.nairbo-voice-live{font-size:10px;letter-spacing:.12em;color:#aeb4bd}
+.nairbo-voice-stage{position:absolute;inset:17% 0 20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:0 18px}
+.nairbo-voice-canvas{display:block;width:min(100%,760px);height:min(48vh,360px);overflow:visible}
+.nairbo-voice-caption{font-size:15px;color:#d4d7dc;text-align:center;letter-spacing:.01em}
+.nairbo-voice-stage>span{font-size:12px;color:#858c96;text-align:center;max-width:90%;overflow-wrap:anywhere}
+.nairbo-voice-controls{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 28px);left:0;right:0;display:flex;justify-content:center;align-items:center;gap:22px}
+.nairbo-voice-controls .btn{min-width:160px;min-height:54px;border-radius:30px;background:#f1f2f3;color:#111318;border:0;font-weight:650}
+.nairbo-voice-end{width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:#d94343;color:white}
+.nairbo-voice-end .icon{width:22px;height:22px}
+@media(max-width:600px){.nairbo-voice-screen{padding-left:18px;padding-right:18px}.nairbo-voice-stage{inset:20% 0 22%;gap:18px}.nairbo-voice-canvas{height:38vh}.nairbo-voice-controls{bottom:calc(env(safe-area-inset-bottom) + 24px)}}
