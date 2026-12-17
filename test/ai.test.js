@@ -78,13 +78,13 @@ test('mesclagem não deixa a auditoria passar do limite', () => {
   assert.strictEqual(merge({ audit: list('a') }, { audit: list('b') }).audit.length, 500);
 });
 
-test('IA percorre até sete chaves antes de retornar indisponibilidade', async (t) => {
+test('IA limita a tentativa a uma chave de reserva antes do fallback', async (t) => {
   const seen = [];
   const gemini = http.createServer((req, res) => {
     let b = ''; req.on('data', (x) => { b += x; }); req.on('end', () => {
       seen.push(req.headers['x-goog-api-key']);
-      if (req.headers['x-goog-api-key'] !== 'chave-sete') { res.writeHead(429); return res.end(); }
-      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta pela sétima chave.' }] } }] })}\n\n`);
+      if (req.headers['x-goog-api-key'] !== 'chave-dois') { res.writeHead(429); return res.end(); }
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta pela chave de reserva.' }] } }] })}\n\n`);
     });
   });
   const url = await listen(gemini);
@@ -94,8 +94,8 @@ test('IA percorre até sete chaves antes de retornar indisponibilidade', async (
   t.after(() => { server.close(); gemini.close(); });
   const call = await account('Sete Chaves');
   const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste' })).text()).trim().split('\n').map(JSON.parse);
-  assert.ok(events.some((e) => e.t === 'text' && e.v.includes('sétima chave')));
-  assert.deepStrictEqual(seen, ['chave-um','chave-dois','chave-tres','chave-quatro','chave-cinco','chave-seis','chave-sete']);
+  assert.ok(events.some((e) => e.t === 'text' && e.v.includes('chave de reserva')));
+  assert.deepStrictEqual(seen, ['chave-um','chave-dois']);
 });
 
 test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
@@ -111,8 +111,8 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   t.after(() => { server.close(); gemini.close(); });
   const call = await account('Perfis de modelo');
   const cases = [
-    { model: 'atrium', id: 'gemini-3.8-flash', level: 'LOW', status: 'Raciocínio rápido' },
-    { model: 'moud', id: 'gemini-3.5-flash', level: 'MEDIUM', status: 'Analisando' },
+    { model: 'atrium', id: 'gemini-4-hydrogen', level: 'LOW', status: 'Raciocínio rápido' },
+    { model: 'moud', id: 'gemini-3.8-flash', level: 'MEDIUM', status: 'Analisando' },
     { model: 'fathic', id: 'gemini-4-carbon', level: 'HIGH', status: 'Raciocínio profundo' },
   ];
   for (const item of cases) {
@@ -123,4 +123,20 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   assert.deepStrictEqual(seen.map((x) => x.url.split('/models/')[1].split(':')[0]), cases.map((x) => x.id));
   assert.deepStrictEqual(seen.map((x) => x.body.generationConfig.thinkingConfig.thinkingLevel), cases.map((x) => x.level));
   assert.ok(seen.every((x) => x.body.generationConfig.thinkingConfig.includeThoughts === false));
+});
+
+test('IA não percorre outros modelos quando a requisição está mal configurada', async (t) => {
+  let calls = 0;
+  const gemini = http.createServer((req, res) => {
+    calls++;
+    req.resume();
+    req.on('end', () => { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'invalid generation config' } })); });
+  });
+  const url = await listen(gemini);
+  const { server, account } = await setup({ GEMINI_API_KEY: 'chave-modelos', GEMINI_BASE_URL: url });
+  t.after(() => { server.close(); gemini.close(); });
+  const call = await account('Erro rápido');
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste', model: 'atrium' })).text()).trim().split('\\n').map(JSON.parse);
+  assert.strictEqual(calls, 1);
+  assert.ok(events.some((e) => e.t === 'error'));
 });
