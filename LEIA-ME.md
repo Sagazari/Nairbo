@@ -13,9 +13,9 @@ npm test
 2. No Render, abra o serviço, vá em **Environment** e adicione `GEMINI_API_KEY` e `GEMINI_API_KEY_2`. Localmente, coloque no `.env`.
 3. Publique de novo.
 
-As chaves ficam só no servidor. Não as escreva no código, no navegador nem no GitHub. A segunda chave entra quando a primeira falha ou atinge o limite. Chaves do mesmo projeto do Google dividem o mesmo limite.
+As chaves ficam só no servidor. Não as escreva no código, no navegador nem no GitHub. Uma única chave de reserva é testada quando a principal falha; chaves do mesmo projeto do Google dividem o mesmo limite. Erros de configuração e autenticação encerram a tentativa imediatamente, sem percorrer outros modelos.
 
-Modelos Nairbo: **Atrium 1** usa Gemini 3.8 Flash com raciocínio baixo para priorizar velocidade; **Moud 1** usa Gemini 3.5 Flash com raciocínio médio; **Fathic 0.1** usa Gemini 4 Carbon com raciocínio alto e alternativas automáticas caso o modelo principal não esteja disponível. Deixe `GEMINI_MODEL` vazio para manter os três perfis independentes; se preenchido, ele força o mesmo modelo nos três.
+Modelos Nairbo: **Atrium 1** usa Gemini 4 Hydrogen com raciocínio baixo para priorizar velocidade; **Moud 1** usa Gemini 3.8 Flash com raciocínio médio; **Fathic 0.1** usa Gemini 4 Carbon com raciocínio alto e alternativas automáticas caso o modelo principal não esteja disponível. Deixe `GEMINI_MODEL` vazio para manter os três perfis independentes; se preenchido, ele força o mesmo modelo nos três.
 
 ## O que funciona
 

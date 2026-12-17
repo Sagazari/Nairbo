@@ -7,8 +7,8 @@ const { buildSystemPrompt } = require('./ai-prompt');
 
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
-  atrium: { name: 'Atrium 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Raciocínio rápido' },
-  moud: { name: 'Moud 1', models: ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Analisando' },
+  atrium: { name: 'Atrium 1', models: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Raciocínio rápido' },
+  moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Analisando' },
   fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'HIGH', status: 'Raciocínio profundo' },
 });
 const MAX_STEPS = 8;
@@ -150,23 +150,43 @@ function createAI({ env, dataDir, store, files, social }) {
     const candidates = modelList(profile);
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
     for (let m = startAt; m < candidates.length; m++) {
-      for (let k = 0; k < keys.length; k++) {
+      // No máximo uma chave de reserva por modelo: chaves do mesmo projeto compartilham quota.
+      const attempts = Math.min(keys.length, 2);
+      for (let k = 0; k < attempts; k++) {
         const i = (firstKey + k) % keys.length;
         const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
         if (last.tried) onRetry(providerError(last));
         logs.push({ label: `Connecting to ${candidates[m]}`, detail: `API key slot ${i + 1}: request started` });
         let res;
-        try { res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, generationConfig }), signal }); }
-        catch (e) { if (signal.aborted) throw e; last = { status: 0, tried: true, detail: e.message }; logs.push({ label: 'Network connection failed', detail: e.message }); continue; }
+        try {
+          res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
+            body: JSON.stringify({ ...body, generationConfig }),
+            signal,
+          });
+        } catch (e) {
+          if (signal.aborted) throw e;
+          last = { status: 0, tried: true, detail: e.message };
+          logs.push({ label: 'Network connection failed', detail: e.message });
+          continue;
+        }
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
-        if (res.status === 404) break; // modelo indisponível: próximo modelo
+        // Erro de configuração/autorização não melhora trocando de modelo ou repetindo sete chaves.
+        if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408 && res.status !== 429)) {
+          k = attempts;
+          m = candidates.length;
+          break;
+        }
+        // Modelo inexistente/indisponível: vai diretamente ao próximo perfil de fallback.
+        if (res.status === 404 || res.status === 410) break;
       }
     }
     goodModel[profile.key] = 0;
     if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
-    const why = last.status === 429 ? 'API usage limit reached' : [400, 401, 403].includes(last.status) ? 'Invalid API Key' : last.status === 404 ? 'AI model unavailable' : 'Error connecting to the AI API';
+    const why = last.status === 429 ? 'API usage limit reached' : [400, 401, 403].includes(last.status) ? 'Invalid API Key or request configuration' : last.status === 404 || last.status === 410 ? 'AI model unavailable' : 'Error connecting to the AI API';
     logs.push({ label: 'Request failed', detail: why });
     throw Object.assign(new Error(why), { logs });
   }
