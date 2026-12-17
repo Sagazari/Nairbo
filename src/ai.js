@@ -149,38 +149,42 @@ function createAI({ env, dataDir, store, files, social }) {
     const logs = [];
     const candidates = modelList(profile);
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
-    for (let m = startAt; m < candidates.length; m++) {
-      // No máximo uma chave de reserva por modelo: chaves do mesmo projeto compartilham quota.
+    let totalAttempts = 0;
+    for (let m = startAt; m < candidates.length && totalAttempts < 2; m++) {
+      // No máximo duas tentativas no total. Evita percorrer chaves e modelos em cascata.
       const attempts = Math.min(keys.length, 2);
-      for (let k = 0; k < attempts; k++) {
+      for (let k = 0; k < attempts && totalAttempts < 2; k++) {
         const i = (firstKey + k) % keys.length;
+        totalAttempts++;
         const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
         if (last.tried) onRetry(providerError(last));
-        logs.push({ label: `Connecting to ${candidates[m]}`, detail: `API key slot ${i + 1}: request started` });
+        logs.push({ label: `Connecting to ${candidates[m]}`, detail: `Attempt ${totalAttempts}/2 · API key slot ${i + 1}` });
         let res;
         try {
+          // Limite por tentativa: uma API lenta não prende a conversa por vários minutos.
+          const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(18_000)]);
           res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
             body: JSON.stringify({ ...body, generationConfig }),
-            signal,
+            signal: requestSignal,
           });
         } catch (e) {
           if (signal.aborted) throw e;
           last = { status: 0, tried: true, detail: e.message };
-          logs.push({ label: 'Network connection failed', detail: e.message });
+          logs.push({ label: 'Network connection failed or timed out', detail: e.message });
           continue;
         }
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
-        // Erro de configuração/autorização não melhora trocando de modelo ou repetindo sete chaves.
+        // Erros permanentes não melhoram com outra chave/modelo.
         if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408 && res.status !== 429)) {
           k = attempts;
           m = candidates.length;
           break;
         }
-        // Modelo inexistente/indisponível: vai diretamente ao próximo perfil de fallback.
+        // Em 404/410, tenta o próximo modelo; em 429/5xx, só resta uma tentativa.
         if (res.status === 404 || res.status === 410) break;
       }
     }
