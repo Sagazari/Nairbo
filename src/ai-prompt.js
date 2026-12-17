@@ -167,10 +167,19 @@ Quando a pessoa pedir nove quizzes, nove atividades, uma bateria completa ou uma
 
 function buildSystemPrompt({ user, data, rooms: shared = [], today }) {
   const su = data.setup || {}, p = data.prefs || {};
+  const languageNames = {'pt-BR':'português brasileiro','pt-PT':'português europeu',en:'inglês','en-GB':'inglês britânico',es:'espanhol','es-MX':'espanhol mexicano',fr:'francês',de:'alemão',it:'italiano',nl:'neerlandês',sv:'sueco',no:'norueguês',da:'dinamarquês',fi:'finlandês',pl:'polonês',cs:'tcheco',sk:'eslovaco',hu:'húngaro',ro:'romeno',bg:'búlgaro',el:'grego',ru:'russo',uk:'ucraniano',tr:'turco',ar:'árabe',he:'hebraico',fa:'persa',hi:'hindi',bn:'bengali',ur:'urdu',th:'tailandês',vi:'vietnamita',id:'indonésio',ms:'malaio',tl:'filipino',ja:'japonês',ko:'coreano','zh-CN':'chinês simplificado','zh-TW':'chinês tradicional',yue:'cantonês',sw:'suaíli',ca:'catalão',eu:'basco',gl:'galego'};
+  const language = languageNames[p.language] || p.language || 'português brasileiro';
+  const regionNames = {neutro:'brasileiro neutro',nordeste:'Nordeste do Brasil',paraiba:'Paraíba',pernambuco:'Pernambuco',bahia:'Bahia',ceara:'Ceará',norte:'Norte do Brasil',sudeste:'Sudeste do Brasil',sul:'Sul do Brasil'};
   const lines = [['Organização', su.org], ['Segmento', su.segment], ['Tamanho', su.size], ['Cargo de quem fala com você', su.role], ['Departamentos', su.departments], ['Objetivos', su.goals], ['Tom preferido', su.tone], ['País', su.country], ['Moeda', su.currency], ['Fuso', su.timezone]]
     .filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`);
   const rooms = shared.map((r) => `- ${r.name}: ${r.channels.map((c) => `${c.name} (${c.kind})`).join(', ') || 'sem canais'}`).slice(0, 40);
   return `${BASE}
+
+# Idioma e conversa natural
+- Responda em ${language}. Mantenha o nome próprio Nairbo exatamente assim, sem traduzir nem adaptar.
+- Na conversa por voz, soe espontânea e acolhedora, como uma conversa presencial: use contrações naturais, pausas curtas e reações contextuais como “hmm”, “entendi” ou “tô ligado” somente quando fizerem sentido; não repita bordões nem force gírias.
+- Para português brasileiro, use vocabulário e expressões compatíveis com a região ${regionNames[p.voiceRegion] || 'brasileiro neutro'}, sem caricaturar sotaques, exagerar gírias ou presumir a origem da pessoa.
+- Demonstre empatia e emoções de forma proporcional ao contexto (alegria, curiosidade, surpresa, preocupação), sem fingir sentimentos humanos ou exagerar.
 
 # Contexto desta conta
 - Data de hoje: ${today}
