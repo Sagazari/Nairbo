@@ -150,10 +150,11 @@ function createAI({ env, dataDir, store, files, social }) {
     const candidates = modelList(profile);
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
     let totalAttempts = 0;
-    for (let m = startAt; m < candidates.length && totalAttempts < 2; m++) {
-      // No máximo duas tentativas no total. Evita percorrer chaves e modelos em cascata.
-      const attempts = Math.min(keys.length, 2);
-      for (let k = 0; k < attempts && totalAttempts < 2; k++) {
+    for (let m = startAt; m < candidates.length && totalAttempts < Math.max(2, keys.length); m++) {
+      // Em 429, tenta as chaves restantes: cada uma pode pertencer a um projeto Google diferente.
+      // Em falhas de rede/servidor, limita as tentativas para não alongar a resposta.
+      const attempts = Math.min(keys.length, 7);
+      for (let k = 0; k < attempts && totalAttempts < Math.max(2, keys.length); k++) {
         const i = (firstKey + k) % keys.length;
         totalAttempts++;
         const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
@@ -184,14 +185,10 @@ function createAI({ env, dataDir, store, files, social }) {
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
-        // Quota esgotada é aplicada ao projeto/conta, não à chave individual.
-        // Repetir com outra chave do mesmo projeto só desperdiça tempo.
-        if (res.status === 429) {
-          k = attempts;
-          m = candidates.length;
-          break;
-        }
-        // Erros permanentes não melhoram com outra chave/modelo.
+        // A cota pertence ao projeto associado à chave. Outra chave pode pertencer
+        // a outro projeto e ainda ter cota: tenta a próxima sem repetir esta chave.
+        if (res.status === 429) continue;
+        // Credenciais inválidas não melhoram ao repetir chaves do mesmo provedor.
         if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408)) {
           k = attempts;
           m = candidates.length;
