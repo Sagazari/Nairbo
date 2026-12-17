@@ -184,6 +184,40 @@
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
+    let voiceMode = false, recognition = null, currentAudio = null, audioCtx = null, analyser = null, visualFrame = 0;
+    const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 640, height: 120, 'aria-label': 'Visualizador de áudio' });
+    const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
+    const voiceButton = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => {
+      if (currentAudio && !currentAudio.paused) { currentAudio.pause(); currentAudio.currentTime = 0; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!voiceMode) {
+        if (!SR) { toast('Seu navegador não oferece reconhecimento de voz. Use o Chrome atualizado.', {error:true}); return; }
+        recognition = new SR(); recognition.lang = 'pt-BR'; recognition.continuous = false; recognition.interimResults = true;
+        recognition.onstart = () => { voiceMode = true; voiceButton.replaceChildren(icon('mic-off'),' Parar'); voiceStatus.textContent = 'Estou ouvindo…'; };
+        recognition.onresult = (event) => { let finalText = '', interim = ''; for (let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=t;else interim+=t;} voiceStatus.textContent = finalText || interim || 'Estou ouvindo…'; if(finalText.trim()){voiceStatus.textContent='Enviando sua mensagem…';recognition.stop();send(finalText.trim(),[]);} };
+        recognition.onerror = (e) => { voiceStatus.textContent = e.error==='not-allowed'?'Permita o acesso ao microfone.':'Não consegui ouvir. Tente novamente.'; };
+        recognition.onend = () => { voiceMode=false; voiceButton.replaceChildren(icon('mic'),' Conversar por voz'); };
+        try { recognition.start(); } catch { toast('Não consegui iniciar o microfone.',{error:true}); }
+      } else { recognition && recognition.stop(); voiceMode=false; voiceStatus.textContent='Microfone pausado.'; }
+    } }, icon('mic'),' Conversar por voz');
+    const voicePanel = h('section',{class:'nairbo-voice-panel'},h('div',{class:'nairbo-voice-head'},h('div',{},h('b',{text:'Conversa por voz'}),h('p',{class:'muted',text:'Fale naturalmente. Você pode interromper a resposta a qualquer momento.'})),voiceButton),voiceCanvas,voiceStatus);
+    const drawVoice = () => {
+      if (!analyser) return; const c=voiceCanvas.getContext('2d'); const w=voiceCanvas.width,hg=voiceCanvas.height; const bins=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins); c.clearRect(0,0,w,hg);
+      for(let strand=0;strand<5;strand++){c.beginPath();const mid=hg/2+(strand-2)*3;for(let x=0;x<=w;x+=4){const idx=Math.min(bins.length-1,Math.floor(x/w*bins.length));const amp=(bins[idx]/255)*(14+strand*2);const y=mid+Math.sin(x*.018+strand*.9)*amp+Math.cos(x*.009+strand)*amp*.35;if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.lineWidth=strand===2?2.4:1.2;c.strokeStyle=['rgba(210,215,220,.35)','rgba(235,238,242,.55)','rgba(255,255,255,.9)','rgba(190,198,208,.48)','rgba(225,230,236,.32)'][strand];c.stroke();}
+      visualFrame=requestAnimationFrame(drawVoice);
+    };
+    const speakAnswer = async (text) => {
+      if (!voiceMode || !text || !text.trim()) return;
+      try {
+        const response=await fetch('/api/voice/speech',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,5000)})});
+        if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Falha ao gerar voz.');
+        const audioBlob=await response.blob(); const audioUrl=URL.createObjectURL(audioBlob); const audio=new Audio(audioUrl); currentAudio=audio;
+        audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);if(visualFrame)cancelAnimationFrame(visualFrame);voiceStatus.textContent='Toque no microfone para continuar.';});
+        audioCtx ||= new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')await audioCtx.resume();
+        analyser=audioCtx.createAnalyser(); analyser.fftSize=256; const source=audioCtx.createMediaElementSource(audio); source.connect(analyser); analyser.connect(audioCtx.destination);
+        voiceStatus.textContent='A Nairbo está falando…'; drawVoice(); await audio.play();
+      } catch(e){voiceStatus.textContent=e.message||'Não consegui reproduzir a resposta.';}
+    };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
@@ -239,7 +273,7 @@
           item.detail ? h('pre', { text: String(item.detail).slice(0, 5000) }) : null))));
       b.body.append(h('div', { class: 'error-box' }, head, details));
     }
-    const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); };
+    const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) { b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); speakAnswer(text); } };
     // Preenche um bloco da IA com uma resposta já salva.
     function fill(b, m) {
       b.steps.replaceChildren(); b.fl.replaceChildren(); b.research.replaceChildren(); b._webResearch = null;
@@ -361,6 +395,7 @@
     const fresh = () => { remember(''); if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
       h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
+      voicePanel,
       h('div', { class: 'ai-hero' }, spark('ai-hero-mark'), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
