@@ -194,7 +194,7 @@
         const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
         recorder=mime?new MediaRecorder(micStream,{mimeType:mime}):new MediaRecorder(micStream);
         const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-        recorder.onstart=()=>{listening=true;voiceButton.replaceChildren(icon('mic-off'),' Parar microfone');voiceStatus.textContent='Estou ouvindo… fale sua mensagem.';};
+        recorder.onstart=async()=>{listening=true;voiceButton.replaceChildren(icon('mic-off'),' Parar microfone');voiceStatus.textContent='Estou ouvindo… fale sua mensagem.';try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')await audioCtx.resume();analyser=audioCtx.createAnalyser();analyser.fftSize=256;audioCtx.createMediaStreamSource(micStream).connect(analyser);drawVoice();}catch{}};
         recorder.onerror=()=>{voiceStatus.textContent='Erro ao gravar o áudio.';};
         recorder.onstop=async()=>{
           listening=false;voiceButton.replaceChildren(icon('loader-circle'),' Processando…');micStream&&micStream.getTracks().forEach(t=>t.stop());micStream=null;
