@@ -79,6 +79,6 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), audit };
+  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), audit };
 }
 module.exports={createAdminStore,PERMISSIONS,SUPER_ADMIN_EMAIL};
