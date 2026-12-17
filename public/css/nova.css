@@ -1,11 +1,17 @@
-/* Nairbo 2.0: menu em categorias, IA, salas, setup e fundo em blocos quentes. */
-.bg-fx { position: fixed; left: 0; right: 0; bottom: 0; height: 46vh; z-index: -1; pointer-events: none; opacity: .16; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); }
-.bg-fx i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 46px, var(--bg) 46px 48px), repeating-linear-gradient(0deg, transparent 0 22px, var(--bg) 22px 24px), linear-gradient(0deg, #e8380d 0 18%, #ff6a1a 18% 36%, #ff9416 36% 58%, #ffc233 58% 80%, #ffe08a 80%); }
-.bg-fx i:nth-child(1) { clip-path: polygon(0 100%,0 70%,10% 70%,10% 52%,22% 52%,22% 76%,34% 76%,34% 100%); animation: rise 9s ease-in-out infinite alternate; }
-.bg-fx i:nth-child(2) { clip-path: polygon(30% 100%,30% 82%,45% 82%,45% 66%,58% 66%,58% 84%,70% 84%,70% 100%); animation: rise 12s -4s ease-in-out infinite alternate; }
-.bg-fx i:nth-child(3) { clip-path: polygon(66% 100%,66% 74%,76% 74%,76% 56%,86% 56%,86% 36%,100% 36%,100% 100%); animation: rise 10s -2s ease-in-out infinite alternate; }
-body[data-page="ia"] .bg-fx { opacity: .34; }
-@keyframes rise { from { transform: translateY(14%); } to { transform: translateY(0); } }
+/* Nairbo 2.1: ondas orgânicas, discretas e sem invadir a interface. */
+.bg-fx { position: fixed; left: 0; right: 0; bottom: 0; height: min(42vh, 420px); z-index: 0; overflow: hidden; pointer-events: none; opacity: .78; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.18) 22%, #000 78%); mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.18) 22%, #000 78%); }
+.bg-fx i { position: absolute; display: block; width: 150%; height: 72%; left: -25%; bottom: -48%; border-radius: 48% 52% 0 0 / 24% 22% 0 0; transform-origin: 50% 50%; will-change: transform; }
+.bg-fx i:nth-child(1) { bottom: -53%; background: linear-gradient(180deg, rgba(255,145,28,.08), rgba(255,112,18,.2) 45%, rgba(188,55,15,.34)); animation: nairbo-wave-a 17s ease-in-out infinite alternate; }
+.bg-fx i:nth-child(2) { bottom: -59%; left: -30%; width: 160%; height: 76%; border-radius: 52% 48% 0 0 / 20% 26% 0 0; background: linear-gradient(180deg, rgba(255,174,65,.07), rgba(255,132,25,.18) 48%, rgba(226,83,17,.3)); animation: nairbo-wave-b 22s ease-in-out infinite alternate; }
+.bg-fx i:nth-child(3) { bottom: -65%; left: -20%; width: 145%; height: 78%; border-radius: 45% 55% 0 0 / 25% 18% 0 0; background: linear-gradient(180deg, rgba(255,196,105,.05), rgba(255,151,42,.14) 52%, rgba(255,103,24,.24)); animation: nairbo-wave-c 19s ease-in-out infinite alternate; }
+@keyframes nairbo-wave-a { from { transform: translate3d(-3%, 0, 0) rotate(-2deg) scaleY(.94); } to { transform: translate3d(3%, -9%, 0) rotate(2deg) scaleY(1.04); } }
+@keyframes nairbo-wave-b { from { transform: translate3d(3%, -3%, 0) rotate(2deg) scaleY(1.02); } to { transform: translate3d(-4%, -12%, 0) rotate(-2deg) scaleY(.94); } }
+@keyframes nairbo-wave-c { from { transform: translate3d(-2%, -7%, 0) rotate(1deg) scaleY(.96); } to { transform: translate3d(4%, -1%, 0) rotate(-1deg) scaleY(1.05); } }
+.shell { position: relative; z-index: 1; }
+.tabbar { z-index: 50; }
+body[data-page="ia"] .bg-fx { opacity: .9; }
+@media (max-width: 900px) { .bg-fx { height: 34vh; bottom: calc(58px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .bg-fx i { animation: none; } }
 
 .nav-group { margin-bottom: 8px; }
 .nav-group summary { list-style: none; cursor: pointer; } .nav-group summary::-webkit-details-marker { display: none; }
