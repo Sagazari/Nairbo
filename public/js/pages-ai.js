@@ -213,7 +213,7 @@
         const result=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(result.error||'Não consegui entender. Pode repetir?');
         const transcript=String(result.text||'').trim();
-        if(transcript){voiceStatus.textContent='';stopAudio();await send(transcript,[]);}
+        if(transcript){voiceStatus.textContent='';voiceBusy=false;if(voiceMode&&!muted)startRecorder();stopAudio();await send(transcript,[]);}
       }catch(e){voiceStatus.textContent=e.message||'Não consegui entender. Pode repetir.';}
       finally{voiceBusy=false;if(voiceMode&&!muted&&micStream)startRecorder();}
     };
@@ -267,7 +267,7 @@
       let rms=0;for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;rms+=v*v;}rms=Math.sqrt(rms/wave.length);
       const now=performance.now();
       if(rms>.045){if(!speechStartedAt)speechStartedAt=now;lastVoiceAt=now;if(currentAudio&&!currentAudio.paused&&now-speechStartedAt>130)stopAudio();}
-      else if(speechStartedAt&&now-lastVoiceAt>850){
+      else if(speechStartedAt&&now-lastVoiceAt>850&&(!document.body.dataset.streaming||currentAudio&&!currentAudio.paused)){
         speechStartedAt=0;
         if(speechRecorder&&speechRecorder.state==='recording'&&!voiceBusy)speechRecorder.stop();
       }
