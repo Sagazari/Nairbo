@@ -7,7 +7,7 @@
   const plan = () => S.data.prefs.plan || 'personal';
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
   const MAIN = () => F_('', 'ia', 'salas', 'ferramentas');
-  const END = () => F_('suporte', 'planos', 'setup', 'config');
+  const END = () => [...F_('suporte', 'planos', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : []), ...F_('config')];
   function groups() {
     const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
     return [
