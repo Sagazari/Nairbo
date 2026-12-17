@@ -1,65 +1,70 @@
-/* Nairbo — esferas de vidro: efeito leve, sem filtros pesados. */
+/* Nairbo — poeira luminosa em todo o background. Leve: apenas gradientes CSS. */
 .bg-fx {
   position: fixed;
-  inset: auto 0 58px;
-  height: 220px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  opacity: .72;
 }
 .bg-fx i {
   position: absolute;
+  inset: -12%;
   display: block;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.28);
-  background:
-    radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.78) 0%, rgba(255,255,255,.22) 9%, transparent 28%),
-    radial-gradient(ellipse at 68% 78%, rgba(255,143,38,.28) 0%, transparent 48%),
-    radial-gradient(circle at 38% 32%, rgba(255,255,255,.2), rgba(255,255,255,.035) 42%, rgba(255,255,255,.11) 68%, rgba(255,255,255,.02) 100%);
-  box-shadow: inset 8px 8px 18px rgba(255,255,255,.13), inset -9px -12px 22px rgba(255,145,45,.12), 0 12px 30px rgba(0,0,0,.22);
-  opacity: .62;
-  animation: nairbo-glass-drift 12s ease-in-out infinite alternate;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  opacity: .55;
+  pointer-events: none;
+  will-change: transform;
 }
-.bg-fx i::before {
-  content: "";
-  position: absolute;
-  top: 13%;
-  left: 21%;
-  width: 34%;
-  height: 12%;
-  border-radius: 50%;
-  background: rgba(255,255,255,.62);
-  transform: rotate(-32deg);
+.bg-fx i::before,
+.bg-fx i::after { content: none !important; }
+.bg-fx i:nth-child(1) {
+  background-image:
+    radial-gradient(circle, rgba(255,151,55,.58) 0 1px, transparent 1.7px),
+    radial-gradient(circle, rgba(255,183,105,.38) 0 1px, transparent 1.8px);
+  background-size: 137px 151px, 211px 193px;
+  background-position: 12px 27px, 83px 104px;
+  animation: nairbo-dust-a 42s linear infinite;
 }
-.bg-fx i::after {
-  content: "";
-  position: absolute;
-  right: 17%;
-  bottom: 18%;
-  width: 20%;
-  height: 20%;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.16);
-  background: rgba(255,255,255,.035);
+.bg-fx i:nth-child(2) {
+  opacity: .32;
+  background-image:
+    radial-gradient(circle, rgba(255,128,30,.62) 0 1.3px, transparent 2px),
+    radial-gradient(circle, rgba(255,210,155,.34) 0 .8px, transparent 1.6px);
+  background-size: 239px 227px, 173px 181px;
+  background-position: 57px 73px, 121px 19px;
+  animation: nairbo-dust-b 58s linear infinite;
 }
-.bg-fx i:nth-child(1) { width: 126px; height: 126px; left: 8%; bottom: -68px; }
-.bg-fx i:nth-child(2) { width: 78px; height: 78px; left: 47%; bottom: -35px; opacity: .48; animation-delay: -4s; }
-.bg-fx i:nth-child(3) { width: 156px; height: 156px; right: -32px; bottom: -72px; opacity: .55; animation-delay: -8s; }
-@keyframes nairbo-glass-drift {
+.bg-fx i:nth-child(3) {
+  opacity: .2;
+  background-image:
+    radial-gradient(circle, rgba(255,164,79,.7) 0 1.5px, transparent 2.2px);
+  background-size: 317px 293px;
+  background-position: 163px 91px;
+  animation: nairbo-dust-c 70s linear infinite;
+}
+@keyframes nairbo-dust-a {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -10px, 0); }
+  to { transform: translate3d(-18px, -30px, 0); }
+}
+@keyframes nairbo-dust-b {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(24px, -38px, 0); }
+}
+@keyframes nairbo-dust-c {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-12px, 22px, 0); }
 }
 .shell { position: relative; z-index: 10; isolation: isolate; }
 .tabbar { position: relative; z-index: 50; }
 .bg-fx, .bg-fx * { pointer-events: none !important; }
-@media (max-width: 900px) {
-  .bg-fx { inset: auto 0 calc(58px + env(safe-area-inset-bottom)); height: 170px; }
-  .bg-fx i:nth-child(1) { width: 98px; height: 98px; left: 5%; bottom: -55px; }
-  .bg-fx i:nth-child(2) { width: 64px; height: 64px; left: 46%; bottom: -28px; }
-  .bg-fx i:nth-child(3) { width: 118px; height: 118px; right: -28px; bottom: -55px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .bg-fx i { animation: none !important; }
 }
