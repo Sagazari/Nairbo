@@ -28,7 +28,7 @@ function createAdminStore(dataDir, users) {
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
       banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),
-      admin:Boolean(state.admins[x.id]),createdAt:x.createdAt
+      admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
       allowed:true, superAdmin, permissions:permissionsFor(u),
