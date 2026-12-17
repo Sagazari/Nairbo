@@ -185,7 +185,7 @@
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, visualFrame = 0;
-    const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 640, height: 120, 'aria-label': 'Visualizador de áudio' });
+    const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1000, height: 360, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
     const startListening = async () => {
       if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Seu navegador não permite gravar áudio. Atualize o Chrome.',{error:true});return;}
@@ -197,7 +197,7 @@
         recorder.onstart=()=>{listening=true;voiceButton.replaceChildren(icon('mic-off'),' Parar microfone');voiceStatus.textContent='Estou ouvindo… fale sua mensagem.';};
         recorder.onerror=()=>{voiceStatus.textContent='Erro ao gravar o áudio.';};
         recorder.onstop=async()=>{
-          listening=false;micStream&&micStream.getTracks().forEach(t=>t.stop());micStream=null;
+          listening=false;voiceButton.replaceChildren(icon('loader-circle'),' Processando…');micStream&&micStream.getTracks().forEach(t=>t.stop());micStream=null;
           if(!chunks.length){voiceStatus.textContent='Nenhum áudio capturado.';voiceButton.replaceChildren(icon('mic'),' Falar novamente');return;}
           voiceStatus.textContent='Transcrevendo com ElevenLabs…';
           try{
@@ -240,7 +240,7 @@
     const voicePanel = h('button',{type:'button',class:'nairbo-voice-launch',onclick:openVoice},icon('audio-lines'),h('span',{},h('b',{text:'Conversar por voz'}),h('small',{text:'Abra a experiência de voz'})),icon('chevron-right'));
     const drawVoice = () => {
       if (!analyser) return; const c=voiceCanvas.getContext('2d'); const w=voiceCanvas.width,hg=voiceCanvas.height; const bins=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins); c.clearRect(0,0,w,hg);
-      for(let strand=0;strand<5;strand++){c.beginPath();const mid=hg/2+(strand-2)*3;for(let x=0;x<=w;x+=4){const idx=Math.min(bins.length-1,Math.floor(x/w*bins.length));const amp=(bins[idx]/255)*(14+strand*2);const y=mid+Math.sin(x*.018+strand*.9)*amp+Math.cos(x*.009+strand)*amp*.35;if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.lineWidth=strand===2?2.4:1.2;c.strokeStyle=['rgba(210,215,220,.35)','rgba(235,238,242,.55)','rgba(255,255,255,.9)','rgba(190,198,208,.48)','rgba(225,230,236,.32)'][strand];c.stroke();}
+      for(let strand=0;strand<5;strand++){c.beginPath();const mid=hg/2+(strand-2)*3;for(let x=0;x<=w;x+=4){const idx=Math.min(bins.length-1,Math.floor(x/w*bins.length));const amp=(bins[idx]/255)*(48+strand*10);const y=mid+Math.sin(x*.018+strand*.9)*amp+Math.cos(x*.009+strand)*amp*.35;if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.lineWidth=strand===2?2.4:1.2;c.strokeStyle=['rgba(210,215,220,.35)','rgba(235,238,242,.55)','rgba(255,255,255,.9)','rgba(190,198,208,.48)','rgba(225,230,236,.32)'][strand];c.stroke();}
       visualFrame=requestAnimationFrame(drawVoice);
     };
     const speakAnswer = async (text) => {
@@ -249,7 +249,7 @@
         const response=await fetch('/api/voice/speech',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,5000)})});
         if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Falha ao gerar voz.');
         const audioBlob=await response.blob(); const audioUrl=URL.createObjectURL(audioBlob); const audio=new Audio(audioUrl); currentAudio=audio;
-        audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);if(visualFrame)cancelAnimationFrame(visualFrame);voiceStatus.textContent='Toque no microfone para continuar.';});
+        audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);if(visualFrame)cancelAnimationFrame(visualFrame);voiceStatus.textContent='Toque no microfone para continuar.';voiceButton.replaceChildren(icon('mic'),' Falar novamente');});
         audioCtx ||= new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')await audioCtx.resume();
         analyser=audioCtx.createAnalyser(); analyser.fftSize=256; const source=audioCtx.createMediaElementSource(audio); source.connect(analyser); analyser.connect(audioCtx.destination);
         voiceStatus.textContent='A Nairbo está falando…'; drawVoice(); await audio.play();
