@@ -7,7 +7,7 @@ const { buildSystemPrompt } = require('./ai-prompt');
 
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
-  atrium: { name: 'Atrium 1', models: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Raciocínio rápido' },
+  atrium: { name: 'Atrium 1', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], thinkingLevel: 'MINIMAL', status: 'Raciocínio rápido' },
   moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Analisando' },
   fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'HIGH', status: 'Raciocínio profundo' },
 });
@@ -164,7 +164,7 @@ function createAI({ env, dataDir, store, files, social }) {
           // Limite só para obter os cabeçalhos. Depois disso, o streaming pode continuar
           // pelo tempo necessário sem cortar respostas longas do Fathic.
           const requestAbort = new AbortController();
-          const timeout = setTimeout(() => requestAbort.abort(), 18_000);
+          const timeout = setTimeout(() => requestAbort.abort(), 12_000);
           try {
             res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
               method: 'POST',
@@ -177,7 +177,9 @@ function createAI({ env, dataDir, store, files, social }) {
           if (signal.aborted) throw e;
           last = { status: 0, tried: true, detail: e.message };
           logs.push({ label: 'Network connection failed or timed out', detail: e.message });
-          continue;
+          // Falha de rede/timeout não é corrigida trocando a chave do mesmo projeto.
+          // Avança diretamente para o próximo modelo de fallback.
+          break;
         }
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
