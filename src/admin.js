@@ -1,0 +1,84 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { writeJsonAtomic, readJsonFile, ensureDir, newId } = require('./util');
+
+const SUPER_ADMIN_EMAIL = 'guein1488@gmail.com';
+const PERMISSIONS = ['users.read','users.ban','users.verify','admins.manage','servers.manage','settings.manage','audit.read'];
+const DEFAULTS = () => ({ admins: {}, users: {}, servers: [], settings: {}, audit: [] });
+
+function createAdminStore(dataDir, users) {
+  const dir = path.join(dataDir, 'admin'); ensureDir(dir);
+  const file = path.join(dir, 'state.json');
+  let state = readJsonFile(file, null) || DEFAULTS();
+  for (const k of Object.keys(DEFAULTS())) if (!state[k]) state[k] = DEFAULTS()[k];
+  const save = () => writeJsonAtomic(file, state);
+  const isSuper = (u) => Boolean(u && String(u.email || '').toLowerCase() === SUPER_ADMIN_EMAIL);
+  const adminRecord = (u) => state.admins[u.id] || null;
+  const permissionsFor = (u) => isSuper(u) ? [...PERMISSIONS] : (adminRecord(u)?.permissions || []);
+  const isAdmin = (u) => isSuper(u) || Boolean(adminRecord(u));
+  const can = (u, permission) => isSuper(u) || permissionsFor(u).includes(permission);
+  function audit(actor, action, target, detail = '') {
+    state.audit.unshift({ id: newId(8), actor: actor.email || actor.name || actor.id, action, target: String(target || ''), detail: String(detail).slice(0, 240), ts: Date.now() });
+    state.audit = state.audit.slice(0, 1000); save();
+  }
+  function snapshot(u) {
+    const superAdmin = isSuper(u);
+    if (!isAdmin(u)) return { allowed: false };
+    const people = can(u,'users.read') ? users.all().map(x => ({
+      id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
+      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),
+      admin:Boolean(state.admins[x.id]),createdAt:x.createdAt
+    })) : [];
+    return {
+      allowed:true, superAdmin, permissions:permissionsFor(u),
+      stats:{ users:users.count(), banned:people.filter(x=>x.banned).length, verified:people.filter(x=>x.verified).length, admins:Object.keys(state.admins).length },
+      users:people,
+      admins:Object.entries(state.admins).map(([id,a])=>({id,user:users.get(id)?.name||'Conta indisponível',email:users.get(id)?.email||'',permissions:a.permissions||[]})),
+      servers:can(u,'servers.manage') ? state.servers : [],
+      settings:can(u,'settings.manage') ? state.settings : {},
+      audit:can(u,'audit.read') ? state.audit.slice(0,200) : []
+    };
+  }
+  function act(actor, body) {
+    const action=String(body.action||''), target=String(body.userId||'');
+    if (action==='ban'||action==='unban') {
+      if (!can(actor,'users.ban')) return {status:403,error:'Sem permissão para gerenciar banimentos.'};
+      const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
+      if(isSuper(targetUser)) return {status:403,error:'O Super Admin não pode ser banido.'};
+      state.users[target] ||= {}; state.users[target].banned=action==='ban'; state.users[target].bannedAt=action==='ban'?Date.now():0;
+      if(action==='ban'){targetUser.sessionVersion=(targetUser.sessionVersion||0)+1;users.save(targetUser);}
+      audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
+    }
+    if(action==='verify'||action==='unverify'){
+      if(!can(actor,'users.verify')) return {status:403,error:'Sem permissão para verificações.'};
+      const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
+      state.users[target] ||= {}; state.users[target].verified=action==='verify'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
+    }
+    if(action==='grant_admin'||action==='revoke_admin'){
+      if(!can(actor,'admins.manage')) return {status:403,error:'Sem permissão para gerenciar administradores.'};
+      const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
+      if(isSuper(targetUser)) return {status:403,error:'Os privilégios do Super Admin são permanentes.'};
+      if(action==='grant_admin'){
+        const permissions=Array.isArray(body.permissions)?body.permissions.filter(p=>PERMISSIONS.includes(p)):[];
+        state.admins[target]={permissions:[...new Set(permissions)],createdAt:Date.now(),createdBy:actor.id};
+      } else delete state.admins[target];
+      audit(actor,action,target,(state.admins[target]?.permissions||[]).join(', ')); return {status:200,ok:true};
+    }
+    if(action==='server_save'){
+      if(!can(actor,'servers.manage')) return {status:403,error:'Sem permissão para gerenciar servidores.'};
+      const name=String(body.name||'').trim().slice(0,80), id=String(body.serverId||'');
+      if(!name) return {status:400,error:'Informe o nome do servidor.'};
+      if(id){const item=state.servers.find(x=>x.id===id);if(!item)return {status:404,error:'Servidor não encontrado.'};item.name=name;item.status=body.status==='paused'?'paused':'active';}
+      else state.servers.push({id:newId(8),name,status:'active',createdAt:Date.now()});
+      audit(actor,'server_save',id||name,name); return {status:200,ok:true};
+    }
+    if(action==='server_delete'){
+      if(!can(actor,'servers.manage')) return {status:403,error:'Sem permissão para gerenciar servidores.'};
+      state.servers=state.servers.filter(x=>x.id!==target); audit(actor,'server_delete',target); return {status:200,ok:true};
+    }
+    return {status:400,error:'Ação administrativa inválida.'};
+  }
+  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), audit };
+}
+module.exports={createAdminStore,PERMISSIONS,SUPER_ADMIN_EMAIL};
