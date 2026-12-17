@@ -197,7 +197,7 @@
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
-    let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, visualFrame = 0;
+    let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
     let muted = false, voiceBusy = false, speechStartedAt = 0, lastVoiceAt = 0, speechChunks = [], speechRecorder = null, micSource = null;
@@ -262,7 +262,8 @@
     const drawVoice = () => {
       if(!analyser||!voiceMode)return;
       const c=voiceCanvas.getContext('2d'),w=voiceCanvas.width,hg=voiceCanvas.height,mid=hg/2;
-      const bins=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(bins);
+      const visualAnalyser=currentAudio&&!currentAudio.paused&&outputAnalyser?outputAnalyser:analyser;
+      const bins=new Uint8Array(visualAnalyser.frequencyBinCount);visualAnalyser.getByteFrequencyData(bins);
       const wave=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(wave);
       let rms=0;for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;rms+=v*v;}rms=Math.sqrt(rms/wave.length);
       const now=performance.now();
@@ -298,7 +299,7 @@
         const audioBlob=await response.blob(),audioUrl=URL.createObjectURL(audioBlob),audio=new Audio(audioUrl);currentAudio=audio;
         audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);voiceStatus.textContent='Pode continuar. Estou ouvindo.';});
         audio.addEventListener('error',()=>URL.revokeObjectURL(audioUrl));
-        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);out.connect(analyser);out.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
+        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);outputAnalyser=audioCtx.createAnalyser();outputAnalyser.fftSize=512;out.connect(outputAnalyser);out.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
       }catch(e){voiceStatus.textContent=e.message||'Não consegui reproduzir a resposta.';}
     };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
