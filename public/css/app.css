@@ -198,3 +198,8 @@
 .workspace-page .feature-line p{margin-top:3px;font-size:12px;line-height:1.45}
 .workspace-page .panel{min-width:0}
 @media(max-width:900px){.topbar{gap:8px;padding-inline:12px}.page-title{font-size:16px;max-width:none}.top-actions{gap:6px}.side-logo{padding:4px 10px 18px}.nav-link{font-size:15px;padding:10px}.workspace-page .page-head h1{overflow-wrap:anywhere}}
+
+
+/* Setup Admin */
+.admin-page .page-head{align-items:center}.admin-page .page-head h1{margin:4px 0}.admin-page .eyebrow{font-size:11px;letter-spacing:.14em;color:var(--text-3);font-weight:800}.admin-page .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.admin-page .metric-card{min-width:0}.admin-users{display:grid;gap:10px}.admin-user{padding:14px;gap:10px}.admin-user-main{display:flex;align-items:center;gap:12px}.admin-avatar{display:grid;place-items:center;flex:none;font-weight:800}.admin-user .row-line{padding:2px 0}.admin-page .check{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--text-2)}.admin-page .check input{accent-color:var(--orange);width:18px;height:18px}.admin-page .panel .form-grid{gap:12px}
+@media(max-width:650px){.admin-page .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-user .row-line{justify-content:flex-start}.admin-user .btn{flex:1}}
