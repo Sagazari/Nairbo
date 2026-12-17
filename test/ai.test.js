@@ -97,3 +97,30 @@ test('IA percorre até sete chaves antes de retornar indisponibilidade', async (
   assert.ok(events.some((e) => e.t === 'text' && e.v.includes('sétima chave')));
   assert.deepStrictEqual(seen, ['chave-um','chave-dois','chave-tres','chave-quatro','chave-cinco','chave-seis','chave-sete']);
 });
+
+test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
+  const seen = [];
+  const gemini = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+      seen.push({ url: req.url, body: JSON.parse(b) });
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta de teste.' }] } }] })}\\n\\n`);
+    });
+  });
+  const url = await listen(gemini);
+  const { server, account } = await setup({ GEMINI_API_KEY: 'chave-modelos', GEMINI_BASE_URL: url });
+  t.after(() => { server.close(); gemini.close(); });
+  const call = await account('Perfis de modelo');
+  const cases = [
+    { model: 'atrium', id: 'gemini-3.8-flash', level: 'LOW', status: 'Raciocínio rápido' },
+    { model: 'moud', id: 'gemini-3.5-flash', level: 'MEDIUM', status: 'Analisando' },
+    { model: 'fathic', id: 'gemini-4-carbon', level: 'HIGH', status: 'Raciocínio profundo' },
+  ];
+  for (const item of cases) {
+    const response = await call('/api/ai/chat', 'POST', { text: 'teste de modelo', model: item.model });
+    const events = (await response.text()).trim().split('\\n').map(JSON.parse);
+    assert.ok(events.some((e) => e.t === 'status' && e.text === item.status));
+  }
+  assert.deepStrictEqual(seen.map((x) => x.url.split('/models/')[1].split(':')[0]), cases.map((x) => x.id));
+  assert.deepStrictEqual(seen.map((x) => x.body.generationConfig.thinkingConfig.thinkingLevel), cases.map((x) => x.level));
+  assert.ok(seen.every((x) => x.body.generationConfig.thinkingConfig.includeThoughts === false));
+});
