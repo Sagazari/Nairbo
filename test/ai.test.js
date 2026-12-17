@@ -103,7 +103,7 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   const gemini = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
       seen.push({ url: req.url, body: JSON.parse(b) });
-      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta de teste.' }] } }] })}\\n\\n`);
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta de teste.' }] } }] })}\n\n`);
     });
   });
   const url = await listen(gemini);
@@ -117,7 +117,7 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   ];
   for (const item of cases) {
     const response = await call('/api/ai/chat', 'POST', { text: 'teste de modelo', model: item.model });
-    const events = (await response.text()).trim().split('\\n').map(JSON.parse);
+    const events = (await response.text()).trim().split('\n').map(JSON.parse);
     assert.ok(events.some((e) => e.t === 'status' && e.text === item.status));
   }
   assert.deepStrictEqual(seen.map((x) => x.url.split('/models/')[1].split(':')[0]), cases.map((x) => x.id));
