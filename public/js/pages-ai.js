@@ -215,7 +215,7 @@
       }catch(e){voiceMode=false;listening=false;voiceStatus.textContent=e.name==='NotAllowedError'?'Permita o acesso ao microfone para conversar.':'Não consegui acessar o microfone.';voiceButton.replaceChildren(icon('mic'),' Conversar por voz');}
     };
     const voiceButton = h('button', { type:'button',class:'btn btn-secondary',onclick:()=>{
-      if(currentAudio&&!currentAudio.paused){currentAudio.pause();currentAudio.currentTime=0;voiceStatus.textContent='Áudio interrompido.';return;}
+      if(currentAudio&&!currentAudio.paused){currentAudio.pause();currentAudio.currentTime=0;voiceStatus.textContent='Áudio interrompido. Pode falar.';voiceMode=true;startListening();return;}
       if(listening){voiceStatus.textContent='Enviando áudio para transcrição…';recorder&&recorder.stop();return;}
       voiceMode=true;startListening();
     }},icon('mic'),' Conversar por voz');
