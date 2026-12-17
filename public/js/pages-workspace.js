@@ -148,5 +148,41 @@
     base.dataset.title = 'Início';
     return base;
   };
+
+  // ---------- Painel administrativo (seções filtradas pelas permissões do servidor) ----------
+  P.admin = async (ctx) => {
+    const allowed = ['overview', 'users', 'servers', 'verifications', 'admins', 'settings', 'audit'];
+    const sections = [['overview', 'Visão geral'], ['users', 'Usuários'], ['servers', 'Servidores'], ['verifications', 'Verificações'], ['admins', 'Administradores'], ['settings', 'Configurações'], ['audit', 'Auditoria']];
+    let active = 'overview';
+    const root = page('Painel administrativo', 'Gestão protegida da plataforma Nairbo.', []);
+    const body = h('div', { class: 'stack' });
+    const load = async (section) => {
+      active = section; body.replaceChildren(h('p', { class: 'muted', text: 'Carregando…' }));
+      try {
+        const data = await api('GET', '/api/admin?section=' + encodeURIComponent(section));
+        const permitted = new Set(data.permissions || []);
+        nav.replaceChildren(...sections.filter(([id]) => permitted.has(id)).map(([id, title]) => h('button', { class: 'btn ' + (id === active ? 'btn-primary' : 'btn-secondary'), type: 'button', text: title, onclick: () => load(id) })));
+        if (section === 'overview') {
+          body.replaceChildren(h('div', { class: 'stats-grid' }, ...Object.entries(data.summary || {}).map(([k, v]) => h('section', { class: 'panel stat' }, h('span', { class: 'muted', text: ({ users: 'Contas', usersBanned: 'Bloqueadas', delegatedAdmins: 'Administradores', servers: 'Servidores' })[k] || k }), h('strong', { text: String(v) })))));
+        } else if (section === 'users' || section === 'verifications') {
+          body.replaceChildren(...(data.users || []).map((u) => h('section', { class: 'panel row-line' },
+            h('div', { class: 'grow' }, h('b', { text: u.name || 'Conta sem nome' }), h('p', { class: 'muted', text: u.email || 'Sem e-mail vinculado' }), h('small', { class: 'muted', text: u.id })),
+            section === 'users' ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', text: u.banned ? 'Desbloquear' : 'Bloquear', onclick: async () => { await api('POST', u.banned ? '/api/admin/unban' : '/api/admin/ban', { email: u.email, reason: 'Ação administrativa' }); load(section); } }) :
+            h('button', { class: 'btn btn-secondary btn-sm', type: 'button', text: u.verifiedBadge ? 'Remover selo' : 'Verificar', onclick: async () => { await api('POST', '/api/admin/verified', { userId: u.id, verified: !u.verifiedBadge }); load(section); } }))));
+        } else if (section === 'admins') {
+          body.replaceChildren(...(data.admins || []).map((a) => h('section', { class: 'panel row-line' }, h('div', { class: 'grow' }, h('b', { text: a.user?.name || 'Administrador' }), h('p', { class: 'muted', text: (a.permissions || []).join(', ') })), data.superAdmin ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', text: 'Remover', onclick: async () => { await api('POST', '/api/admin/revoke', { userId: a.id }); load(section); } }) : null)));
+        } else if (section === 'audit') {
+          body.replaceChildren(...(data.audit || []).map((a) => h('section', { class: 'panel' }, h('b', { text: a.action }), h('p', { class: 'muted', text: a.target + ' · ' + new Date(a.at).toLocaleString('pt-BR') }))));
+        } else if (section === 'settings') {
+          body.replaceChildren(h('section', { class: 'panel' }, h('h3', { text: 'Voz da Nairbo' }), h('p', { class: 'muted', text: data.voiceConfigured ? 'ElevenLabs configurado no servidor.' : 'Adicione ELEVENLABS_API_KEY nas variáveis de ambiente do Render.' })));
+        } else {
+          body.replaceChildren(h('section', { class: 'panel' }, h('p', { class: 'muted', text: 'A gestão desta seção será ativada na próxima etapa.' })));
+        }
+      } catch (e) { body.replaceChildren(h('section', { class: 'panel' }, h('p', { text: e.message || 'Você não tem permissão para esta seção.' }))); }
+    };
+    const nav = h('div', { class: 'row-line wrap' });
+    root.append(nav, body); await load('overview'); return root;
+  };
+
   window.WS = { MODULES };
 })();
