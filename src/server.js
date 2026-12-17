@@ -312,7 +312,7 @@ function createServer(cfg) {
       const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
       if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
       try {
-        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
+        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?optimize_streaming_latency=3', {
           method: 'POST',
           headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
           body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.42, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true } }),
