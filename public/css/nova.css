@@ -223,3 +223,15 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .msg.bot:not(.working) .ni-shine { display: none; }
 @keyframes ni-star-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .msg.bot.working .ni-mark.is-processing .ni-star { animation: none !important; } }
+
+
+/* Voz imersiva: sem painel, ondas atravessam a tela a partir do centro. */
+.nairbo-voice-screen{background:#08090b!important;overflow:hidden}
+.nairbo-voice-stage{left:0!important;right:0!important;width:100vw!important;padding:0!important;gap:20px!important}
+.nairbo-voice-canvas{width:100vw!important;max-width:none!important;height:min(42vh,390px)!important;background:transparent!important;border:0!important;border-radius:0!important;display:block}
+.nairbo-voice-controls{gap:18px!important}
+.nairbo-voice-controls .nairbo-voice-mute{width:58px;height:58px;min-width:58px;border-radius:50%;display:grid;place-items:center;border:1px solid #30343b;background:#202329;color:#f5f6f7}
+.nairbo-voice-controls .nairbo-voice-mute .icon{width:23px;height:23px}
+.nairbo-voice-controls .nairbo-voice-mute.is-muted{background:#3a2022;border-color:#754044;color:#ffb8b8}
+.nairbo-voice-controls .nairbo-voice-end{width:58px;height:58px;min-width:58px}
+.nairbo-voice-controls .nairbo-voice-mute:focus-visible,.nairbo-voice-end:focus-visible,.nairbo-voice-close:focus-visible{outline:2px solid #dce2eb;outline-offset:3px}
