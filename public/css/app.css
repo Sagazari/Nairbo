@@ -205,3 +205,5 @@
 @media(max-width:650px){.admin-page .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-user .row-line{justify-content:flex-start}.admin-user .btn{flex:1}}
 
 .nairbo-voice-panel{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}.nairbo-voice-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.nairbo-voice-head p{margin:3px 0 0;font-size:13px}.nairbo-voice-canvas{display:block;width:100%;height:68px;border-radius:10px;background:var(--surface-2)}.nairbo-voice-panel>span{font-size:12px}
+
+.account-name{display:inline-flex;align-items:center;gap:6px}.verified-mark{display:inline-flex;vertical-align:middle;color:#2388f5}.verified-mark .icon{width:16px;height:16px;stroke-width:2.4}
