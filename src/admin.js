@@ -13,7 +13,7 @@ function createAdminStore(dataDir, users) {
   let state = readJsonFile(file, null) || DEFAULTS();
   for (const k of Object.keys(DEFAULTS())) if (!state[k]) state[k] = DEFAULTS()[k];
   const save = () => writeJsonAtomic(file, state);
-  const isSuper = (u) => { if (!u) return false; if (state.superAdminId && state.superAdminId === u.id) return true; if (String(u.email || '').toLowerCase() !== SUPER_ADMIN_EMAIL) return false; state.superAdminId = u.id; save(); return true; };
+  const isSuper = (u) => { if (!u) return false; if (state.superAdminId && state.superAdminId === u.id) return true; if (String(u.email || '').toLowerCase() !== SUPER_ADMIN_EMAIL || !u.emailVerified) return false; state.superAdminId = u.id; save(); return true; };
   const adminRecord = (u) => state.admins[u.id] || null;
   const permissionsFor = (u) => isSuper(u) ? [...PERMISSIONS] : (adminRecord(u)?.permissions || []);
   const isAdmin = (u) => isSuper(u) || Boolean(adminRecord(u));
@@ -34,7 +34,7 @@ function createAdminStore(dataDir, users) {
       allowed:true, superAdmin, permissions:permissionsFor(u),
       stats:{ users:users.count(), banned:people.filter(x=>x.banned).length, verified:people.filter(x=>x.verified).length, admins:Object.keys(state.admins).length },
       users:people,
-      admins:Object.entries(state.admins).map(([id,a])=>({id,user:users.get(id)?.name||'Conta indisponível',email:users.get(id)?.email||'',permissions:a.permissions||[]})),
+      admins:superAdmin ? Object.entries(state.admins).map(([id,a])=>({id,user:users.get(id)?.name||'Conta indisponível',email:users.get(id)?.email||'',permissions:a.permissions||[]})) : [],
       servers:can(u,'servers.manage') ? state.servers : [],
       settings:can(u,'settings.manage') ? state.settings : {},
       audit:can(u,'audit.read') ? state.audit.slice(0,200) : []
@@ -56,7 +56,7 @@ function createAdminStore(dataDir, users) {
       state.users[target] ||= {}; state.users[target].verified=action==='verify'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
     }
     if(action==='grant_admin'||action==='revoke_admin'){
-      if(!can(actor,'admins.manage')) return {status:403,error:'Sem permissão para gerenciar administradores.'};
+      if(!isSuper(actor)) return {status:403,error:'Somente o Super Admin pode autorizar ou remover administradores.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       if(isSuper(targetUser)) return {status:403,error:'Os privilégios do Super Admin são permanentes.'};
       if(action==='grant_admin'){
