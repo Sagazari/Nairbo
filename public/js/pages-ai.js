@@ -122,9 +122,35 @@
       h('a', { class: 'icon-btn', href: `/api/files/${f.id}?baixar`, download: f.name, 'aria-label': 'Baixar ' + f.name }, icon('download')));
   }
 
-  // ---------- Caixa de texto ----------
-  function composer({ onSend, onStop, onVoice, placeholder = 'Pergunte à Nairbo', attach = true }) {
-    let pending = [], running = false;
+  // ---------- Caixa de texto e seletor de modelos ----------
+  const MODEL_OPTIONS = [
+    { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
+    { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
+    { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
+  ];
+  function composer({ onSend, onStop, onVoice, onModelChange, model = 'atrium', placeholder = 'Pergunte à Nairbo', attach = true }) {
+    let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
+    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo da Nairbo' });
+    const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
+    const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
+    const paintModelPicker = () => {
+      const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
+      modelButton.replaceChildren(spark(), h('span', { text: active.name }), icon('chevron-down'));
+      modelMenu.replaceChildren(...MODEL_OPTIONS.map((option) => h('button', {
+        type: 'button', class: 'model-option' + (option.id === selectedModel ? ' selected' : ''),
+        role: 'menuitemradio', 'aria-checked': String(option.id === selectedModel),
+        onclick: () => {
+          selectedModel = option.id; modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false');
+          paintModelPicker(); if (onModelChange) onModelChange(selectedModel);
+        },
+      }, h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
+    };
+    modelButton.addEventListener('click', () => {
+      modelMenu.hidden = !modelMenu.hidden;
+      modelButton.setAttribute('aria-expanded', String(!modelMenu.hidden));
+    });
+    modelButton.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false'); } });
+    paintModelPicker();
     const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
     const tray = h('div', { class: 'tray' });
     const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
@@ -143,7 +169,7 @@
       if (running) return onStop && onStop();
       const text = input.value.trim();
       if (!text && !pending.length) { if(onVoice) onVoice(); else input.focus(); return; }
-      const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files);
+      const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
     sendBtn.addEventListener('click', submit);
     input.addEventListener('input', () => { grow(); syncAction(); });
@@ -151,11 +177,11 @@
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Nairbo AI' })), sendBtn, picker));
+      modelWrap, sendBtn, picker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     syncAction();
-    return { el, input, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
+    return { el, input, getModel: () => selectedModel, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
   const SUGGESTIONS = [
@@ -194,6 +220,7 @@
       if (want) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(want))).chat;
     } catch (e) { toast(e.message, { error: true }); }
     let chatId = conv ? conv.id : '';
+    let selectedModel = conv && conv.model ? conv.model : 'atrium';
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
@@ -305,8 +332,8 @@
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
-    function botBlock() {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: 'Pensando…' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+    function botBlock(model = selectedModel) {
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Raciocínio profundo…' : model === 'moud' ? 'Analisando…' : 'Raciocínio rápido…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');
@@ -456,14 +483,14 @@
       if (changed) { try { await S.refresh(); document.dispatchEvent(new CustomEvent('nb:data')); } catch { /* atualiza no próximo carregamento */ } }
     }
 
-    async function send(text, files) {
+    async function send(text, files, model = selectedModel) {
       if (!info.ready) { toast('Configure uma chave de API no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
-      node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(); feed.append(b.el); toEnd();
+      node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(model); feed.append(b.el); toEnd();
       stopAsked = false; box.running(true);
       let res;
       try {
         await S.flush();
-        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
         showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;
@@ -471,7 +498,7 @@
       await follow(b, res);
     }
 
-    const box = composer({ onSend: send, onStop: askStop, onVoice: openVoice });
+    const box = composer({ onSend: send, onStop: askStop, onVoice: openVoice, model: selectedModel, onModelChange: (model) => { selectedModel = model; } });
     const history = async () => {
       const list = (await api('GET', '/api/ai/chats')).chats; let close;
       modal({ title: 'Conversas', body: list.length ? h('ul', { class: 'rows' }, list.map((c) => h('li', { class: 'row-line' }, h('button', { type: 'button', class: 'row-click', onclick: () => { close(null); ctx.go('ia/' + c.id); } }, h('b', { text: c.title }), h('span', { class: 'muted', text: new Date(c.updated).toLocaleString('pt-BR') })), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Excluir conversa', onclick: async (e) => { const li = e.currentTarget.closest('li'); await api('DELETE', '/api/ai/chats/' + c.id); li.remove(); if (c.id === chatId) { close(null); location.hash = '#/ia'; ctx.rerender(); } } }, icon('trash'))))) : h('p', { class: 'muted', text: 'Nenhuma conversa ainda.' }), onOpen: (d, c) => { close = c; } });
