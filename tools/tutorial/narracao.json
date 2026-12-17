@@ -1,0 +1,15 @@
+[
+ ["abertura", "Boas-vindas", "Olá! Este é o guia rápido da Nairbo. Em poucos minutos você vai aprender a usar tudo."],
+ ["inicio", "Início e menu", "No início você conversa com a inteligência artificial, abre os atalhos e vê suas salas. No menu ficam todas as áreas, e a busca no topo encontra qualquer tela."],
+ ["criar", "Criar uma sala", "Para criar uma sala, toque em Criar e depois em Nova sala. Dê um nome, escolha um modelo de canais, e confirme."],
+ ["canais", "Canais e mensagens", "Cada sala tem canais separados por categoria: anúncios, conversa, imagens, arquivos e tarefas. Escreva a mensagem e aperte enviar."],
+ ["convidar", "Convidar pessoas", "Para chamar alguém, toque no botão de convidar, procure a pessoa pelo nome, e toque em Convidar. Ela precisa ter uma conta no site."],
+ ["permissoes", "Funções e permissões", "Nas configurações da sala você muda a função de cada membro. E na aba Permissões, o dono escolhe o que administradores, moderadores e membros podem fazer."],
+ ["convites", "Aceitar convites", "Quem recebe um convite abre Configurações, vai até Convites, e toca em Entrar."],
+ ["foto", "Foto de perfil", "Ainda nas configurações, você pode enviar uma foto de perfil. Ela aparece nas salas e nos convites."],
+ ["ia", "Nairbo IA", "Na Nairbo I A, você pede o que precisar: resumos, textos, planos de estudo, tarefas, e até uma sala nova."],
+ ["financas", "Finanças e rotina", "Na área de finanças você registra receitas e despesas. Em rotina ficam as tarefas, as notas e os hábitos."],
+ ["planos", "Planos e Entrar como Membro", "Na tela de planos, o botão Entrar como Membro mostra os convites, sem precisar escolher um plano."],
+ ["suporte", "Suporte", "Ficou com dúvida? Abra o Suporte. Lá estão este vídeo, as perguntas frequentes, e o formulário para abrir um chamado."],
+ ["fim", "Feito pela Empathic", "A Nairbo I A foi feita pela Empátic. Obrigado por assistir, e bom trabalho!"]
+]

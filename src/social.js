@@ -46,7 +46,8 @@ function createSocial({ dataDir, users, files, store, mailer, env = {} }) {
   const L = { search: createLimiter({ max: 60, windowMs: 60_000 }), post: createLimiter({ max: 60, windowMs: 60_000 }), invite: createLimiter({ max: 40, windowMs: 3_600_000 }), ticket: createLimiter({ max: 8, windowMs: 3_600_000 }) };
 
   // ----- pessoas -----
-  const avatarUrl = (u) => (u && u.avatar ? `/api/avatar/${u.id}?v=${u.avatar.v}` : '');
+  // Fotos salvas pela versão anterior ficaram como data URL na própria conta: continuam valendo.
+  const avatarUrl = (u) => (!u || !u.avatar ? '' : typeof u.avatar === 'string' ? u.avatar : `/api/avatar/${u.id}?v=${u.avatar.v}`);
   const person = (u) => ({ id: u.id, name: u.name, avatar: avatarUrl(u) });
   function search(uid, q) {
     const key = loginKey(q);

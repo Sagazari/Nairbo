@@ -1,11 +1,20 @@
-/* Nairbo 2.0: menu em categorias, IA, salas, setup e fundo em blocos quentes. */
-.bg-fx { position: fixed; left: 0; right: 0; bottom: 0; height: 46vh; z-index: -1; pointer-events: none; opacity: .16; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); }
-.bg-fx i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 46px, var(--bg) 46px 48px), repeating-linear-gradient(0deg, transparent 0 22px, var(--bg) 22px 24px), linear-gradient(0deg, #e8380d 0 18%, #ff6a1a 18% 36%, #ff9416 36% 58%, #ffc233 58% 80%, #ffe08a 80%); }
-.bg-fx i:nth-child(1) { clip-path: polygon(0 100%,0 70%,10% 70%,10% 52%,22% 52%,22% 76%,34% 76%,34% 100%); animation: rise 9s ease-in-out infinite alternate; }
-.bg-fx i:nth-child(2) { clip-path: polygon(30% 100%,30% 82%,45% 82%,45% 66%,58% 66%,58% 84%,70% 84%,70% 100%); animation: rise 12s -4s ease-in-out infinite alternate; }
-.bg-fx i:nth-child(3) { clip-path: polygon(66% 100%,66% 74%,76% 74%,76% 56%,86% 56%,86% 36%,100% 36%,100% 100%); animation: rise 10s -2s ease-in-out infinite alternate; }
-body[data-page="ia"] .bg-fx { opacity: .34; }
-@keyframes rise { from { transform: translateY(14%); } to { transform: translateY(0); } }
+/* Nairbo — background escuro simples, sem efeitos visuais. */
+.bg-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg);
+}
+.bg-fx::before,
+.bg-fx::after,
+.bg-fx i {
+  content: none !important;
+  display: none !important;
+}
+.shell { position: relative; z-index: 10; isolation: isolate; }
+.bg-fx, .bg-fx * { pointer-events: none !important; }
 
 .nav-group { margin-bottom: 8px; }
 .nav-group summary { list-style: none; cursor: pointer; } .nav-group summary::-webkit-details-marker { display: none; }

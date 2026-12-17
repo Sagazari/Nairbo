@@ -2,26 +2,24 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Nairbo IA', 'spark'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Todas as salas', 'layers'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
+  const FIXED = [['ia', 'Nairbo IA', 'spark'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.data.prefs.plan || 'personal';
-  // Categorias do menu. `open` = começa aberta.
+  // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
+  const MAIN = () => F_('', 'ia', 'salas', 'ferramentas');
+  const END = () => F_('suporte', 'planos', 'setup', 'config');
   function groups() {
     const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
     return [
-      { id: 'ia', title: 'IA', open: true, items: F_('ia') },
-      { id: 'inicio', title: 'Início', open: true, items: F_('') },
-      { id: 'salas', title: 'Salas', open: true, rooms: true },
-      { id: 'fin', title: 'Finanças', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
-      { id: 'rot', title: 'Rotina', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
-      biz && { id: 'equipe', title: 'Equipe', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
-      biz && { id: 'com', title: 'Comercial', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
-      biz && { id: 'auto', title: 'Automação', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug')] },
-      ent && { id: 'adm', title: 'Administração', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
-      { id: 'mais', title: 'Mais', open: true, items: F_('ferramentas', 'planos', 'setup', 'config') },
+      { id: 'fin', title: 'Finanças', ico: 'wallet', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
+      { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
+      biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
+      biz && { id: 'com', title: 'Comercial', ico: 'briefcase', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
+      biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug')] },
+      ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
     ].filter(Boolean);
   }
-  const allItems = () => [...groups().flatMap((g) => g.items || []), ...F_('salas')];
+  const allItems = () => [...MAIN(), ...groups().flatMap((g) => g.items), ...END()];
   const openState = (() => { try { return JSON.parse(localStorage.getItem('nb.menu')) || {}; } catch { return {}; } })();
   const saveOpen = () => { try { localStorage.setItem('nb.menu', JSON.stringify(openState)); } catch { /* sem armazenamento */ } };
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
@@ -36,7 +34,7 @@
     if (my !== seq) return;
     const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
     const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = title + ' | Nairbo';
-    const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
+    const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; document.body.classList.remove('pop-open'); buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
 
   const activeRoute = () => location.hash.replace(/^#\/?/, '') || 'home';
@@ -49,22 +47,32 @@
     head.addEventListener('click', () => setTimeout(() => { openState[id] = d.open; saveOpen(); }));
     return d;
   }
-  function roomLinks() {
-    const cur = activeRoute();
-    return [...S.data.rooms.map((r) => {
-      const chans = window.WS.channelsOf(r.id); const here = cur.startsWith('sala/' + r.id);
-      const dot = h('i', { class: 'dot' }); dot.style.background = S.COLORS[r.color] || S.COLORS.orange;
-      return folder('room-' + r.id, here, h('summary', { class: 'nav-link room-head' }, dot, h('span', { text: r.name })), h('div', { class: 'nav-sub' }, chans.map((c) => link([`sala/${r.id}/${c.id}`, c.name, window.WS.KINDS[c.kind][1]])), link(['sala/' + r.id, 'Abrir sala', 'chevron'], 'subtle')));
-    }), link(['salas', 'Todas as salas', 'layers']), h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); window.WS.newRoom(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))];
+  const R = window.Rooms; const { avatar, roomIcon } = window.People;
+  const badge = (n) => (n ? h('span', { class: 'badge', text: String(n) }) : null);
+  // "Criar": o botão de ação principal, no menu e nas telas pequenas.
+  function createMenu() {
+    const done = (r) => r && render();
+    const items = [['users', 'Nova sala', () => R.create(go)], ['spark', 'Conversa com a IA', () => go('ia')], ['list', 'Lançamento', () => window.Actions.newTransaction().then(done)], ['calendar', 'Conta a pagar', () => window.Actions.newBill().then(done)], ['target', 'Meta', () => window.Actions.newGoal().then(done)], ['help', 'Chamado de suporte', () => go('suporte')]];
+    let close;
+    UI.modal({ title: 'Criar', onOpen: (d, c) => { close = c; }, body: h('div', { class: 'create-grid' }, items.map(([ic, t, run]) => h('button', { type: 'button', class: 'create-item rip-host', onclick: () => { close(null); closeDrawer(); run(); } }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), h('span', { text: t })))) });
   }
   function buildNav() {
     const cur = activeRoute();
-    nav.replaceChildren(...groups().map((g) => {
-      const has = (g.items || []).some(([r]) => (r || 'home') === cur);
-      return folder(g.id, g.open || has, h('summary', { class: 'nav-title' }, h('span', { text: g.title }), icon('chevron')), h('div', {}, g.rooms ? roomLinks() : g.items.map((i) => link(i))));
-    }));
+    const counts = { salas: R.invites.length, suporte: R.support };
+    const main = (i) => { const a = link(i, 'main'); const b = badge(counts[i[0]]); if (b) a.append(b); return a; };
+    const rooms = R.list.slice(0, 8).map((r) => h('a', { class: 'nav-link nav-room rip-host' + (cur.startsWith('sala/' + r.id) ? ' active' : ''), href: '#/sala/' + r.id, onclick: closeDrawer }, roomIcon(r, 'xs'), h('span', { text: r.name })));
+    nav.replaceChildren(
+      h('button', { type: 'button', class: 'create-btn rip-host', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
+      h('div', { class: 'nav-block' }, MAIN().map(main)),
+      h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Suas salas' }), rooms, h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))),
+      h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Áreas' }), groups().map((g) => {
+        const has = g.items.some(([r]) => r === cur);
+        return folder(g.id, has, h('summary', { class: 'nav-link' }, icon(g.ico), h('span', { class: 'grow', text: g.title }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, g.items.map((i) => link(i))));
+      })),
+      h('div', { class: 'nav-block nav-end' }, END().map(main)),
+      S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
     const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['lancamentos', 'Finanças', 'wallet']];
-    tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host' + (on ? ' active' : ''), href: '#/' + r }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), h('span', { text: t })); }), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, icon('menu'), h('span', { text: 'Menu' })));
+    tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host' + (on ? ' active' : ''), href: '#/' + r }, h('span', { class: 'tab-ico' }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), r === 'salas' ? badge(R.invites.length) : null), h('span', { text: t })); }), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, h('span', { class: 'tab-ico' }, icon('menu')), h('span', { text: 'Menu' })));
   }
   function openDrawer() { document.body.classList.add('drawer-open'); }
   function closeDrawer() { document.body.classList.remove('drawer-open'); }
@@ -74,20 +82,41 @@
   const saveEl = document.getElementById('save-state');
   S.onStatus((s) => { const m = { saved: ['Salvo', 'cloud'], saving: ['Salvando', 'cloud'], offline: ['Sem conexão. Vai salvar quando voltar.', 'alert'], error: ['Erro ao salvar', 'alert'] }[s]; saveEl.dataset.state = s; saveEl.replaceChildren(s === 'saving' ? loader('sm') : icon(m[1]), h('span', { text: m[0] })); saveEl.title = m[0]; });
 
-  // Cabeçalho
+  // Cabeçalho: busca, todos os apps, avisos, tema e conta.
+  function popButton(label, ico, fill) {
+    const btn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': label, title: label, 'aria-haspopup': 'true' }, icon(ico));
+    const pop = h('div', { class: 'popover', hidden: true });
+    const wrap = h('div', { class: 'user-menu' }, btn, pop);
+    btn.addEventListener('click', (e) => { e.stopPropagation(); const open = pop.hidden; closePops(); if (open) { pop.hidden = false; fill(pop); } });
+    pop.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('a')) closePops(); });
+    return { wrap, btn, pop };
+  }
+  const closePops = () => document.querySelectorAll('.top-actions .popover').forEach((p) => { p.hidden = true; });
+  document.addEventListener('click', closePops);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
+  let bell;
+  function paintBell() {
+    if (!bell) return;
+    bell.btn.querySelector('.badge')?.remove();
+    const n = R.invites.length + R.support; if (n) bell.btn.append(badge(n));
+  }
   function buildTop() {
-    const u = S.user; const initials = u.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-    const hide = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Ocultar ou mostrar valores', onclick: () => { S.setPref('hide', !S.data.prefs.hide); paintHide(); render(); } }); const paintHide = () => hide.replaceChildren(icon(S.data.prefs.hide ? 'eyeoff' : 'eye')); paintHide();
-    const menu = h('div', { class: 'user-menu' }, h('button', { class: 'avatar', type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Menu da conta' }, initials));
-    const pop = h('div', { class: 'popover', role: 'menu', hidden: true }, h('div', { class: 'pop-head' }, h('b', { text: u.name }), h('span', { class: 'muted', text: u.email || 'Sem e-mail' })), h('a', { role: 'menuitem', href: '#/config', onclick: () => { pop.hidden = true; } }, icon('settings'), 'Configurações'), h('button', { role: 'menuitem', type: 'button', onclick: async () => { await S.flush(); await UI.api('POST', '/api/auth/logout', {}); location.href = '/'; } }, icon('logout'), 'Sair'));
-    menu.append(pop); const btn = menu.querySelector('.avatar'); btn.addEventListener('click', (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); }); document.addEventListener('click', () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); });
-    document.addEventListener('nb:user', () => { menu.querySelector('.avatar').textContent = S.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase(); pop.querySelector('b').textContent = S.user.name; });
-    document.getElementById('top-actions').replaceChildren(h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Busca rápida (Ctrl+K)', title: 'Busca rápida (Ctrl+K)', onclick: () => palette() }, icon('search')), hide, UI.themeButton(), menu);
+    const apps = popButton('Todos os apps', 'grid', (pop) => { pop.className = 'popover apps-pop'; pop.replaceChildren(...[['', 'Início', 'home'], ['ia', 'Nairbo IA', 'spark'], ['salas', 'Salas', 'users'], ['lancamentos', 'Lançamentos', 'list'], ['carteiras', 'Carteiras', 'wallet'], ['metas', 'Metas', 'target'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['ferramentas', 'Ferramentas', 'tools'], ['relatorios', 'Relatórios', 'chart'], ['planos', 'Planos', 'layers'], ['suporte', 'Suporte', 'help']].map(([r, t, ic]) => h('a', { class: 'app-tile', href: '#/' + r }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), h('span', { text: t })))); });
+    bell = popButton('Avisos', 'bell', (pop) => { pop.className = 'popover notify-pop'; const draw = () => pop.replaceChildren(h('b', { class: 'pop-title', text: 'Avisos' }), R.support ? h('a', { class: 'setup-banner', href: '#/suporte' }, icon('help'), h('span', { text: 'O suporte respondeu seu chamado.' })) : '', window.People.inviteList(go, () => { draw(); paintBell(); })); draw(); R.notifications().then(draw).catch(() => {}); });
+    const account = popButton('Menu da conta', 'user', (pop) => pop.replaceChildren(h('div', { class: 'pop-head' }, avatar(S.user, 'lg'), h('b', { text: S.user.name }), h('span', { class: 'muted', text: S.user.email || 'Sem e-mail' })),
+      h('a', { href: '#/config/perfil' }, icon('camera'), 'Foto e perfil'), h('a', { href: '#/config' }, icon('settings'), 'Configurações'),
+      h('button', { type: 'button', onclick: () => { closePops(); S.setPref('hide', !S.data.prefs.hide); render(); } }, icon(S.data.prefs.hide ? 'eyeoff' : 'eye'), S.data.prefs.hide ? 'Mostrar valores' : 'Ocultar valores'),
+      h('button', { type: 'button', onclick: async () => { await S.flush(); await UI.api('POST', '/api/auth/logout', {}); location.href = '/'; } }, icon('logout'), 'Sair')));
+    const face = () => { account.btn.className = 'ava-btn'; account.btn.replaceChildren(avatar(S.user, 'md')); }; face();
+    document.addEventListener('nb:user', () => { face(); buildNav(); });
+    document.getElementById('search-pill').addEventListener('click', () => palette());
+    document.getElementById('top-actions').replaceChildren(apps.wrap, bell.wrap, UI.themeButton(), account.wrap);
+    paintBell();
   }
 
   // Busca rápida
   function palette() {
-    const items = [...allItems().map(([r, t, ic]) => ({ t, ic: ic === 'spark' ? 'message-circle' : ic, go: r })), ...S.data.rooms.map((r) => ({ t: r.name, ic: 'users', go: 'sala/' + r.id, sub: 'Sala' })), ...window.TOOLS.map((x) => ({ t: x.title, ic: x.ic, go: 'ferramentas/' + x.id, sub: 'Ferramenta' })),
+    const items = [...allItems().map(([r, t, ic]) => ({ t, ic: ic === 'spark' ? 'message-circle' : ic, go: r })), ...R.list.map((r) => ({ t: r.name, ic: 'users', go: 'sala/' + r.id, sub: 'Sala' })), ...window.TOOLS.map((x) => ({ t: x.title, ic: x.ic, go: 'ferramentas/' + x.id, sub: 'Ferramenta' })),
       { t: 'Novo lançamento', ic: 'plus', run: () => window.Actions.newTransaction().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova carteira', ic: 'wallet', run: () => window.Actions.newWallet().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova conta a pagar', ic: 'calendar', run: () => window.Actions.newBill().then((r) => r && render()), sub: 'Ação' }, { t: 'Nova meta', ic: 'target', run: () => window.Actions.newGoal().then((r) => r && render()), sub: 'Ação' }];
     const input = h('input', { class: 'input', type: 'search', placeholder: 'Ir para uma tela, ferramenta ou ação', 'aria-label': 'Busca rápida' }); const list = h('ul', { class: 'rows palette-list', role: 'listbox' }); let sel = 0; let shown = [];
     let closeFn;
@@ -101,7 +130,7 @@
 
   // Ao sincronizar mudanças de outro aparelho, redesenha se não houver janela aberta
   S.on((k) => { if (k === 'merged' && !document.querySelector('.modal-back') && !document.body.dataset.streaming) render(); });
-  document.addEventListener('nb:data', () => buildNav());
+  document.addEventListener('nb:data', () => { buildNav(); paintBell(); });
   window.addEventListener('hashchange', render);
 
   (async function start() {
@@ -109,6 +138,7 @@
     try { await S.load(); } catch (e) { if (e.status === 401) return; document.getElementById('splash-loader').replaceWith(h('div', { class: 'center-text' }, h('p', { text: 'Não consegui carregar seus dados.' }), UI.h('button', { class: 'btn btn-primary', type: 'button', text: 'Tentar de novo', onclick: () => location.reload() }))); return; }
     const th = S.data.prefs.theme; if (th === 'light' || th === 'dark') UI.setTheme(th);
     try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }
+    await R.load().catch(() => {});
     buildNav(); buildTop(); await render(); hideSplash();
     if ('serviceWorker' in navigator) { /* sem modo offline completo nesta versão */ }
   })();

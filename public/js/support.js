@@ -3,7 +3,7 @@
   const { h, icon, toast, api, busy, field } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages;
 
   // Capítulos do vídeo (segundos). Gerados junto com o vídeo por tools/tutorial.
-  const CHAPTERS = /*chapters*/[]/*end*/;
+  const CHAPTERS = /*chapters*/[[0,"Boas-vindas"],[6,"Início e menu"],[16,"Criar uma sala"],[24,"Canais e mensagens"],[33,"Convidar pessoas"],[41,"Funções e permissões"],[54,"Aceitar convites"],[59,"Foto de perfil"],[66,"Nairbo IA"],[74,"Finanças e rotina"],[81,"Planos e Entrar como Membro"],[88,"Suporte"],[97,"Feito pela Empathic"]]/*end*/;
 
   const FAQ = [
     ['Como convido alguém para uma sala?', 'Abra a sala, toque no ícone de convidar no topo, procure a pessoa pelo nome e toque em Convidar. Ela precisa ter uma conta neste site.'],
