@@ -373,7 +373,7 @@
         if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
       };
       try {
-        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.replace(/\\p{Extended_Pictographic}/gu, '').replace(/[\\uFE0E\\uFE0F]/g, '').slice(0, 5000) }) });
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.replace(/\p{Extended_Pictographic}/gu, '').replace(/[\uFE0E\uFE0F]/g, '').slice(0, 5000) }) });
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Falha ao gerar voz.');
         if (token !== voiceOutputToken || !voiceMode) return;
         const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
