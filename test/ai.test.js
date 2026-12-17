@@ -111,7 +111,7 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   t.after(() => { server.close(); gemini.close(); });
   const call = await account('Perfis de modelo');
   const cases = [
-    { model: 'atrium', id: 'gemini-4-hydrogen', level: 'LOW', status: 'Raciocínio rápido' },
+    { model: 'atrium', id: 'gemini-3.5-flash-lite', level: 'MINIMAL', status: 'Raciocínio rápido' },
     { model: 'moud', id: 'gemini-3.8-flash', level: 'MEDIUM', status: 'Analisando' },
     { model: 'fathic', id: 'gemini-4-carbon', level: 'HIGH', status: 'Raciocínio profundo' },
   ];
