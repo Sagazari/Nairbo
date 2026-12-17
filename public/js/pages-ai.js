@@ -298,7 +298,7 @@
         const audioBlob=await response.blob(),audioUrl=URL.createObjectURL(audioBlob),audio=new Audio(audioUrl);currentAudio=audio;
         audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);voiceStatus.textContent='Pode continuar. Estou ouvindo.';});
         audio.addEventListener('error',()=>URL.revokeObjectURL(audioUrl));
-        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);out.connect(analyser);analyser.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
+        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);out.connect(analyser);out.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
       }catch(e){voiceStatus.textContent=e.message||'Não consegui reproduzir a resposta.';}
     };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
