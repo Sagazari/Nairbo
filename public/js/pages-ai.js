@@ -358,7 +358,7 @@
           if(x===0)c.moveTo(x,y);else c.lineTo(x,y);
         }
         c.lineWidth=strand===4?2.1:strand%3===0?1.1:.75;
-        c.strokeStyle=['rgba(220,226,234,.22)','rgba(235,239,245,.34)','rgba(255,255,255,.72)','rgba(185,196,210,.35)','rgba(255,255,255,.96)','rgba(210,220,232,.42)','rgba(245,248,252,.3)','rgba(190,202,216,.26)','rgba(255,255,255,.2)'][strand];c.stroke();
+        c.strokeStyle=['rgba(255,112,28,.20)','rgba(255,132,48,.34)','rgba(255,151,69,.72)','rgba(226,91,18,.35)','rgba(255,174,91,.96)','rgba(255,126,35,.42)','rgba(255,151,69,.30)','rgba(226,91,18,.26)','rgba(255,174,91,.20)'][strand];c.stroke();
       }
       visualFrame=requestAnimationFrame(drawVoice);
     };
