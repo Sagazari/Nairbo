@@ -184,22 +184,24 @@
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
-    let voiceMode = false, recognition = null, currentAudio = null, audioCtx = null, analyser = null, visualFrame = 0;
+    let voiceMode = false, listening = false, recognition = null, currentAudio = null, audioCtx = null, analyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 640, height: 120, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
-    const voiceButton = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => {
-      if (currentAudio && !currentAudio.paused) { currentAudio.pause(); currentAudio.currentTime = 0; }
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!voiceMode) {
-        if (!SR) { toast('Seu navegador não oferece reconhecimento de voz. Use o Chrome atualizado.', {error:true}); return; }
-        recognition = new SR(); recognition.lang = 'pt-BR'; recognition.continuous = false; recognition.interimResults = true;
-        recognition.onstart = () => { voiceMode = true; voiceButton.replaceChildren(icon('mic-off'),' Parar'); voiceStatus.textContent = 'Estou ouvindo…'; };
-        recognition.onresult = (event) => { let finalText = '', interim = ''; for (let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=t;else interim+=t;} voiceStatus.textContent = finalText || interim || 'Estou ouvindo…'; if(finalText.trim()){voiceStatus.textContent='Enviando sua mensagem…';recognition.stop();send(finalText.trim(),[]);} };
-        recognition.onerror = (e) => { voiceStatus.textContent = e.error==='not-allowed'?'Permita o acesso ao microfone.':'Não consegui ouvir. Tente novamente.'; };
-        recognition.onend = () => { voiceMode=false; voiceButton.replaceChildren(icon('mic'),' Conversar por voz'); };
-        try { recognition.start(); } catch { toast('Não consegui iniciar o microfone.',{error:true}); }
-      } else { recognition && recognition.stop(); voiceMode=false; voiceStatus.textContent='Microfone pausado.'; }
-    } }, icon('mic'),' Conversar por voz');
+    const startListening = () => {
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){toast('Seu navegador não oferece reconhecimento de voz. Use o Chrome atualizado.',{error:true});return;}
+      recognition=new SR();recognition.lang='pt-BR';recognition.continuous=false;recognition.interimResults=true;
+      recognition.onstart=()=>{listening=true;voiceButton.replaceChildren(icon('mic-off'),' Parar microfone');voiceStatus.textContent='Estou ouvindo…';};
+      recognition.onresult=(event)=>{let finalText='',interim='';for(let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=t;else interim+=t;}voiceStatus.textContent=finalText||interim||'Estou ouvindo…';if(finalText.trim()){voiceStatus.textContent='Enviando sua mensagem…';recognition.stop();send(finalText.trim(),[]);}};
+      recognition.onerror=(e)=>{listening=false;voiceStatus.textContent=e.error==='not-allowed'?'Permita o acesso ao microfone.':'Não consegui ouvir. Tente novamente.';};
+      recognition.onend=()=>{listening=false;if(voiceMode)voiceButton.replaceChildren(icon('mic'),' Falar novamente');};
+      try{recognition.start();}catch{toast('Não consegui iniciar o microfone.',{error:true});}
+    };
+    const voiceButton = h('button', { type:'button',class:'btn btn-secondary',onclick:()=>{
+      if(currentAudio&&!currentAudio.paused){currentAudio.pause();currentAudio.currentTime=0;voiceStatus.textContent='Áudio interrompido.';return;}
+      if(listening){voiceMode=false;recognition&&recognition.stop();voiceButton.replaceChildren(icon('mic'),' Conversar por voz');voiceStatus.textContent='Conversa por voz pausada.';return;}
+      voiceMode=true;startListening();
+    }},icon('mic'),' Conversar por voz');
     const voicePanel = h('section',{class:'nairbo-voice-panel'},h('div',{class:'nairbo-voice-head'},h('div',{},h('b',{text:'Conversa por voz'}),h('p',{class:'muted',text:'Fale naturalmente. Você pode interromper a resposta a qualquer momento.'})),voiceButton),voiceCanvas,voiceStatus);
     const drawVoice = () => {
       if (!analyser) return; const c=voiceCanvas.getContext('2d'); const w=voiceCanvas.width,hg=voiceCanvas.height; const bins=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins); c.clearRect(0,0,w,hg);
