@@ -5,7 +5,7 @@ const { writeJsonAtomic, readJsonFile, ensureDir, newId } = require('./util');
 
 const SUPER_ADMIN_EMAIL = 'guein1488@gmail.com';
 const PERMISSIONS = ['users.read','users.ban','users.verify','admins.manage','servers.manage','settings.manage','audit.read'];
-const DEFAULTS = () => ({ admins: {}, users: {}, servers: [], settings: {}, audit: [] });
+const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [] });
 
 function createAdminStore(dataDir, users) {
   const dir = path.join(dataDir, 'admin'); ensureDir(dir);
@@ -13,7 +13,7 @@ function createAdminStore(dataDir, users) {
   let state = readJsonFile(file, null) || DEFAULTS();
   for (const k of Object.keys(DEFAULTS())) if (!state[k]) state[k] = DEFAULTS()[k];
   const save = () => writeJsonAtomic(file, state);
-  const isSuper = (u) => Boolean(u && String(u.email || '').toLowerCase() === SUPER_ADMIN_EMAIL);
+  const isSuper = (u) => { if (!u) return false; if (state.superAdminId && state.superAdminId === u.id) return true; if (String(u.email || '').toLowerCase() !== SUPER_ADMIN_EMAIL) return false; state.superAdminId = u.id; save(); return true; };
   const adminRecord = (u) => state.admins[u.id] || null;
   const permissionsFor = (u) => isSuper(u) ? [...PERMISSIONS] : (adminRecord(u)?.permissions || []);
   const isAdmin = (u) => isSuper(u) || Boolean(adminRecord(u));
