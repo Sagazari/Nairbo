@@ -123,18 +123,30 @@
   }
 
   // ---------- Caixa de texto ----------
-  function composer({ onSend, onStop, placeholder = 'Pergunte à Nairbo', attach = true }) {
+  function composer({ onSend, onStop, onVoice, placeholder = 'Pergunte à Nairbo', attach = true }) {
     let pending = [], running = false;
     const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
     const tray = h('div', { class: 'tray' });
     const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
-    const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); } }, icon('x')))));
-    const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); } };
+    const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
+    const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); syncAction(); } };
     const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
-    const sendBtn = h('button', { type: 'button', class: 'send', 'aria-label': 'Enviar' }, icon('up'));
-    const submit = () => { if (running) return onStop && onStop(); const text = input.value.trim(); if (!text && !pending.length) return input.focus(); const files = pending; pending = []; input.value = ''; paintTray(); grow(); onSend(text, files); };
+    const sendBtn = h('button', { type: 'button', class: 'send voice-or-send', 'aria-label': 'Conversar por voz', title: 'Conversar por voz' }, icon('audio-lines'));
+    const syncAction = () => {
+      const hasContent = Boolean(input.value.trim() || pending.length);
+      sendBtn.classList.toggle('voice-action', !running && !hasContent);
+      sendBtn.replaceChildren(icon(running ? 'stop' : hasContent ? 'up' : 'audio-lines'));
+      sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : hasContent ? 'Enviar' : 'Conversar por voz');
+      sendBtn.title = running ? 'Parar resposta' : hasContent ? 'Enviar mensagem' : 'Conversar por voz';
+    };
+    const submit = () => {
+      if (running) return onStop && onStop();
+      const text = input.value.trim();
+      if (!text && !pending.length) { if(onVoice) onVoice(); else input.focus(); return; }
+      const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files);
+    };
     sendBtn.addEventListener('click', submit);
-    input.addEventListener('input', grow);
+    input.addEventListener('input', () => { grow(); syncAction(); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); if (!running) submit(); } });
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
@@ -142,7 +154,8 @@
       h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Nairbo AI' })), sendBtn, picker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
-    return { el, input, fill: (t) => { input.value = t; grow(); input.focus(); }, running: (v) => { running = v; sendBtn.replaceChildren(icon(v ? 'stop' : 'up')); sendBtn.setAttribute('aria-label', v ? 'Parar resposta' : 'Enviar'); } };
+    syncAction();
+    return { el, input, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
   const SUGGESTIONS = [
@@ -237,7 +250,6 @@
       document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');
       voiceButton.replaceChildren(icon('mic'),' Começar a falar');voiceMode=true;startListening();
     };
-    const voicePanel = h('button',{type:'button',class:'nairbo-voice-launch',onclick:openVoice},icon('audio-lines'),h('span',{},h('b',{text:'Conversar por voz'}),h('small',{text:'Abra a experiência de voz'})),icon('chevron-right'));
     const drawVoice = () => {
       if (!analyser) return; const c=voiceCanvas.getContext('2d'); const w=voiceCanvas.width,hg=voiceCanvas.height; const bins=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins); c.clearRect(0,0,w,hg);
       for(let strand=0;strand<5;strand++){c.beginPath();const mid=hg/2+(strand-2)*3;for(let x=0;x<=w;x+=4){const idx=Math.min(bins.length-1,Math.floor(x/w*bins.length));const amp=(bins[idx]/255)*(48+strand*10);const y=mid+Math.sin(x*.018+strand*.9)*amp+Math.cos(x*.009+strand)*amp*.35;if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.lineWidth=strand===2?2.4:1.2;c.strokeStyle=['rgba(210,215,220,.35)','rgba(235,238,242,.55)','rgba(255,255,255,.9)','rgba(190,198,208,.48)','rgba(225,230,236,.32)'][strand];c.stroke();}
@@ -424,7 +436,7 @@
       await follow(b, res);
     }
 
-    const box = composer({ onSend: send, onStop: askStop });
+    const box = composer({ onSend: send, onStop: askStop, onVoice: openVoice });
     const history = async () => {
       const list = (await api('GET', '/api/ai/chats')).chats; let close;
       modal({ title: 'Conversas', body: list.length ? h('ul', { class: 'rows' }, list.map((c) => h('li', { class: 'row-line' }, h('button', { type: 'button', class: 'row-click', onclick: () => { close(null); ctx.go('ia/' + c.id); } }, h('b', { text: c.title }), h('span', { class: 'muted', text: new Date(c.updated).toLocaleString('pt-BR') })), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Excluir conversa', onclick: async (e) => { const li = e.currentTarget.closest('li'); await api('DELETE', '/api/ai/chats/' + c.id); li.remove(); if (c.id === chatId) { close(null); location.hash = '#/ia'; ctx.rerender(); } } }, icon('trash'))))) : h('p', { class: 'muted', text: 'Nenhuma conversa ainda.' }), onOpen: (d, c) => { close = c; } });
