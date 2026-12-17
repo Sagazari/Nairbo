@@ -222,7 +222,7 @@
       const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
       speechRecorder=mime?new MediaRecorder(micStream,{mimeType:mime}):new MediaRecorder(micStream);
       speechChunks=[];speechRecorder.ondataavailable=e=>{if(e.data&&e.data.size)speechChunks.push(e.data);};
-      speechRecorder.onstop=()=>{const parts=speechChunks.slice();speechChunks=[];if(parts.length)transcribeChunks(parts,speechRecorder.mimeType);};
+      speechRecorder.onstop=()=>{const parts=speechChunks.slice();speechChunks=[];if(parts.length&&voiceMode&&!muted)transcribeChunks(parts,speechRecorder.mimeType);};
       speechRecorder.start(250);
     };
     const startListening = async () => {
@@ -298,7 +298,7 @@
         const audioBlob=await response.blob(),audioUrl=URL.createObjectURL(audioBlob),audio=new Audio(audioUrl);currentAudio=audio;
         audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);voiceStatus.textContent='Pode continuar. Estou ouvindo.';});
         audio.addEventListener('error',()=>URL.revokeObjectURL(audioUrl));
-        await audio.play();voiceStatus.textContent=''; 
+        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);out.connect(analyser);analyser.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
       }catch(e){voiceStatus.textContent=e.message||'Não consegui reproduzir a resposta.';}
     };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
