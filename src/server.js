@@ -11,6 +11,7 @@ const { createFileStore } = require('./files');
 const { createAI } = require('./ai');
 const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
+const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
@@ -28,6 +29,7 @@ function loadConfig(env = process.env) {
 
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
+  const admin = createAdminStore(cfg.dataDir, users);
   const store = createDataStore(cfg.dataDir);
   const secret = loadSecret(cfg.dataDir, cfg.env);
   const sessions = createSessions(secret);
@@ -51,7 +53,7 @@ function createServer(cfg) {
   function currentUser(req, res) {
     const p = sessions.verify(parseCookies(req.headers.cookie).nb_session);
     const u = p && users.get(p.u);
-    if (!u || (u.sessionVersion || 0) !== (p.sv || 0)) return null;
+    if (!u || (u.sessionVersion || 0) !== (p.sv || 0) || admin.isBanned(u)) return null;
     if (res && sessions.needsRefresh(p)) setSession(req, res, u);
     return u;
   }
@@ -255,7 +257,19 @@ function createServer(cfg) {
     const user = currentUser(req, res);
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
-    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.snapshot(user).allowed ? false : undefined, badge: admin.snapshot(user).allowed ? false : undefined }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
+
+    if (pathname === '/api/admin' && m === 'GET') {
+      const data = admin.snapshot(user);
+      if (!data.allowed) return sendJson(res, 403, { error: 'Acesso restrito ao Setup Admin.' });
+      return sendJson(res, 200, data);
+    }
+    if (pathname === '/api/admin/action' && m === 'POST') {
+      const b = await readJson(req, res, 16 * 1024); if (!b) return;
+      const result = admin.act(user, b);
+      if (result.status !== 200) return sendJson(res, result.status, { error: result.error });
+      return sendJson(res, 200, { ok: true, admin: admin.snapshot(user) });
+    }
 
     if (pathname === '/api/files' && m === 'POST') {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
