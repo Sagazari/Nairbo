@@ -51,6 +51,6 @@ function createUsers(dataDir) {
 }
 
 // Dados que o navegador pode ver sobre a própria conta (nunca hashes nem códigos).
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || '', emailVerified: Boolean(u.emailVerified), hasPassword: Boolean(u.password), google: Boolean(u.googleSub), createdAt: u.createdAt, avatar: !u.avatar ? '' : typeof u.avatar === 'string' ? u.avatar : `/api/avatar/${u.id}?v=${u.avatar.v}`, discoverable: !u.hidden });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || '', emailVerified: Boolean(u.emailVerified), hasPassword: Boolean(u.password), google: Boolean(u.googleSub), createdAt: u.createdAt, avatar: !u.avatar ? '' : typeof u.avatar === 'string' ? u.avatar : `/api/avatar/${u.id}?v=${u.avatar.v}`, discoverable: !u.hidden, verifiedBadge: Boolean(u.verifiedBadge) });
 
 module.exports = { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser };
