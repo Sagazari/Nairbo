@@ -60,7 +60,7 @@ function createServer(cfg) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -264,6 +264,34 @@ function createServer(cfg) {
     }
     if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'), url.searchParams.has('preview'));
     if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
+    if (pathname === '/api/voice/speech' && m === 'POST') {
+      const b = await readJson(req, res, 32 * 1024); if (!b) return;
+      const text = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : '';
+      if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
+      const key = cfg.env.ELEVENLABS_API_KEY || '';
+      const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
+      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
+      try {
+        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
+          method: 'POST',
+          headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+          body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.42, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true } }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!r.ok) {
+          const detail = await r.text().catch(() => '');
+          log({ level: 'warn', event: 'voice_provider_error', status: r.status });
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de voz atingido. Tente novamente mais tarde.' : 'A ElevenLabs não conseguiu gerar o áudio. Confira a configuração da voz.' });
+        }
+        const audio = Buffer.from(await r.arrayBuffer());
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(audio);
+      } catch (err) {
+        log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
+        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.' });
+      }
+    }
+
     if (pathname.startsWith('/api/ai/')) return ai.handle(req, res, pathname, m, user);
 
     if (social.matches(pathname)) return social.handle(req, res, pathname, m, user, url);
