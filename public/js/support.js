@@ -43,6 +43,30 @@
       return d;
     };
 
+    const voiceText = h('textarea', { class: 'textarea', maxlength: 5000, placeholder: 'Digite uma frase para ouvir a voz da Nairbo…', rows: 3 });
+    const voiceStatus = h('p', { class: 'muted', text: 'Voz natural em português, gerada pela ElevenLabs.' });
+    const voiceAudio = h('audio', { controls: true, hidden: true, class: 'voice-audio' });
+    let voiceUrl = '';
+    const voiceButton = h('button', { type: 'button', class: 'btn btn-primary', onclick: async (e) => {
+      const value = voiceText.value.trim();
+      if (!value) { voiceText.focus(); return; }
+      e.currentTarget.disabled = true; voiceStatus.textContent = 'Preparando o áudio…';
+      try {
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: value }) });
+        if (!response.ok) { const err = await response.json().catch(() => ({})); throw new Error(err.error || 'Não foi possível gerar a voz.'); }
+        const blob = await response.blob();
+        if (voiceUrl) URL.revokeObjectURL(voiceUrl);
+        voiceUrl = URL.createObjectURL(blob); voiceAudio.src = voiceUrl; voiceAudio.hidden = false;
+        await voiceAudio.play().catch(() => {});
+        voiceStatus.textContent = 'Áudio pronto.';
+      } catch (err) { voiceStatus.textContent = err.message || 'Erro ao gerar áudio.'; }
+      finally { e.currentTarget.disabled = false; }
+    } }, icon('volume-2'), 'Ouvir em voz alta');
+    const voiceCard = L.card('Converse por voz com a Nairbo', h('div', { class: 'form-grid' },
+      h('div', { class: 'span-2' }, h('p', { class: 'muted', text: 'Experimente a voz da Nairbo. A conversa por microfone e as respostas automáticas serão conectadas na próxima etapa.' })),
+      h('div', { class: 'span-2' }, voiceText),
+      h('div', { class: 'span-2 row-line gap wrap center' }, voiceButton, voiceStatus),
+      h('div', { class: 'span-2' }, voiceAudio)));
     const node = h('div', { class: 'page' },
       h('section', { class: 'support-hero' }, h('h1', { text: 'Como podemos ajudar?' }), h('p', { class: 'muted', text: 'Assista ao guia, veja as respostas rápidas ou fale com a gente.' }),
         h('div', { class: 'row-line gap wrap center' }, h('a', { class: 'btn btn-primary', href: '#/ia' }, icon('spark'), 'Perguntar à Nairbo IA'), h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => subject.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, icon('mail'), 'Abrir um chamado'))),
@@ -51,6 +75,7 @@
         L.card('Perguntas frequentes', h('div', {}, FAQ.map(([q, a]) => h('details', { class: 'faq' }, h('summary', { text: q }), h('p', { class: 'muted', text: a }))))),
         L.card('Novo chamado', h('div', {}, data.staffed ? null : h('p', { class: 'callout', text: 'A equipe de atendimento ainda não foi configurada neste site. Seu chamado fica registrado.' }), form))),
       L.card(data.team ? 'Chamados recebidos' : 'Meus chamados', data.tickets.length ? h('div', { class: 'tickets' }, data.tickets.map(ticket)) : h('p', { class: 'muted', text: 'Nenhum chamado ainda.' })),
+      voiceCard,
       h('section', { class: 'made-by' }, h('img', { src: '/assets/empathic.jpg', alt: 'Empathic', width: 96, height: 96 }), h('div', {}, h('b', { text: 'Feito pela Empathic' }), h('p', { class: 'muted', text: 'Gabryel Nascimento (CEO) · Igor Marques (COO) · Davi Novais (CMO) · Rafael Washington (CCO)' }))));
     node.dataset.title = 'Suporte';
     return node;
