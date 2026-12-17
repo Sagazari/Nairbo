@@ -30,6 +30,8 @@ jobs:
         run: |
           node --check src/ai-prompt.js
           node --check src/ai.js
+          node --check src/server.js
+          node --check public/js/pages-ai.js
           node --check public/js/interactive.js
 
       - name: Executar toda a suíte de testes
