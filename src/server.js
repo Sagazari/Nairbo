@@ -11,6 +11,7 @@ const { createFileStore } = require('./files');
 const { createAI } = require('./ai');
 const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
+const { createAdminStore } = require('./admin');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
@@ -28,6 +29,7 @@ function loadConfig(env = process.env) {
 
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
+  const admins = createAdminStore(cfg.dataDir, cfg.env);
   const store = createDataStore(cfg.dataDir);
   const secret = loadSecret(cfg.dataDir, cfg.env);
   const sessions = createSessions(secret);
@@ -51,7 +53,7 @@ function createServer(cfg) {
   function currentUser(req, res) {
     const p = sessions.verify(parseCookies(req.headers.cookie).nb_session);
     const u = p && users.get(p.u);
-    if (!u || (u.sessionVersion || 0) !== (p.sv || 0)) return null;
+    if (!u || (u.sessionVersion || 0) !== (p.sv || 0) || admins.isBanned(u.email)) { if (u && admins.isBanned(u.email) && res) clearSession(req, res); return null; }
     if (res && sessions.needsRefresh(p)) setSession(req, res, u);
     return u;
   }
@@ -60,7 +62,7 @@ function createServer(cfg) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -255,6 +257,59 @@ function createServer(cfg) {
     const user = currentUser(req, res);
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
+    if (pathname.startsWith('/api/admin')) {
+      if (!admins.isAdmin(user)) return sendJson(res, 403, { error: 'Acesso administrativo não autorizado.' });
+      const section = url.searchParams.get('section') || 'overview';
+      if (pathname === '/api/admin' && m === 'GET') {
+        if (!admins.has(user, section)) return sendJson(res, 403, { error: 'Permissão insuficiente.' });
+        const base = { permissions: admins.permissionsFor(user), superAdmin: admins.isSuper(user) };
+        if (section === 'overview') return sendJson(res, 200, { ...base, summary: { users: users.count(), ...admins.summary() } });
+        if (section === 'users' || section === 'verifications') return sendJson(res, 200, { ...base, users: users.all().map((u) => ({ ...publicUser(u), banned: admins.isBanned(u.email), verifiedBadge: Boolean(u.verifiedBadge) })) });
+        if (section === 'admins') return sendJson(res, 200, { ...base, admins: admins.listAdmins().map((a) => ({ ...a, user: users.get(a.id) ? publicUser(users.get(a.id)) : null })) });
+        if (section === 'audit') return sendJson(res, 200, { ...base, audit: admins.listAudit(Number(url.searchParams.get('limit')) || 100) });
+        if (section === 'servers') return sendJson(res, 200, { ...base, servers: [] });
+        if (section === 'settings') return sendJson(res, 200, { ...base, voiceConfigured: Boolean(cfg.env.ELEVENLABS_API_KEY), voiceProvider: 'elevenlabs' });
+        return sendJson(res, 400, { error: 'Seção administrativa inválida.' });
+      }
+      if (pathname === '/api/admin/ban' && m === 'POST') {
+        if (!admins.has(user, 'users')) return sendJson(res, 403, { error: 'Permissão insuficiente.' });
+        const b = await readJson(req, res, 2048); if (!b) return;
+        const email = cleanEmail(b.email);
+        if (!EMAIL_RE.test(email) || !admins.ban(email, b.reason, user)) return sendJson(res, 400, { error: 'Não foi possível bloquear esta conta.' });
+        const target = users.byEmail(email); if (target) { target.sessionVersion = (target.sessionVersion || 0) + 1; users.save(target); }
+        return sendJson(res, 200, { ok: true });
+      }
+      if (pathname === '/api/admin/unban' && m === 'POST') {
+        if (!admins.has(user, 'users')) return sendJson(res, 403, { error: 'Permissão insuficiente.' });
+        const b = await readJson(req, res, 2048); if (!b) return;
+        return admins.unban(cleanEmail(b.email), user) ? sendJson(res, 200, { ok: true }) : sendJson(res, 404, { error: 'Bloqueio não encontrado.' });
+      }
+      if (pathname === '/api/admin/verified' && m === 'POST') {
+        if (!admins.has(user, 'verifications')) return sendJson(res, 403, { error: 'Permissão insuficiente.' });
+        const b = await readJson(req, res, 2048); if (!b) return;
+        const target = users.get(String(b.userId || ''));
+        if (!target) return sendJson(res, 404, { error: 'Conta não encontrada.' });
+        admins.setVerified(target, b.verified === true, user); users.save(target);
+        return sendJson(res, 200, { ok: true, verifiedBadge: target.verifiedBadge });
+      }
+      if (pathname === '/api/admin/grant' && m === 'POST') {
+        if (!admins.isSuper(user)) return sendJson(res, 403, { error: 'Somente o Super Admin pode conceder acessos administrativos.' });
+        const b = await readJson(req, res, 4096); if (!b) return;
+        const target = users.get(String(b.userId || ''));
+        if (!target || admins.isSuper(target) || !Array.isArray(b.permissions) || !admins.grant(target.id, b.permissions, user)) return sendJson(res, 400, { error: 'Não foi possível conceder as permissões.' });
+        return sendJson(res, 200, { ok: true });
+      }
+      if (pathname === '/api/admin/revoke' && m === 'POST') {
+        if (!admins.isSuper(user)) return sendJson(res, 403, { error: 'Somente o Super Admin pode remover administradores.' });
+        const b = await readJson(req, res, 2048); if (!b) return;
+        const target = users.get(String(b.userId || ''));
+        if (!target || admins.isSuper(target) || !admins.revoke(target.id, user)) return sendJson(res, 400, { error: 'Não foi possível remover este administrador.' });
+        return sendJson(res, 200, { ok: true });
+      }
+      return sendJson(res, 404, { error: 'Ação administrativa não encontrada.' });
+    }
+    if (pathname === '/api/voice/config' && m === 'GET') return sendJson(res, 200, { enabled: Boolean(cfg.env.ELEVENLABS_API_KEY), provider: 'elevenlabs' });
+
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: publicUser(user), mail: mailer.enabled, google: googleOn });
 
     if (pathname === '/api/files' && m === 'POST') {
@@ -350,7 +405,7 @@ function createServer(cfg) {
     return sendJson(res, 404, { error: 'Não encontrado.' });
   }
 
-  server.users = users; server.mailer = mailer;
+  server.users = users; server.mailer = mailer; server.admins = admins;
   return server;
 }
 
