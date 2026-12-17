@@ -122,9 +122,35 @@
       h('a', { class: 'icon-btn', href: `/api/files/${f.id}?baixar`, download: f.name, 'aria-label': 'Baixar ' + f.name }, icon('download')));
   }
 
-  // ---------- Caixa de texto ----------
-  function composer({ onSend, onStop, onVoice, placeholder = 'Pergunte à Nairbo', attach = true }) {
-    let pending = [], running = false;
+  // ---------- Caixa de texto e seletor de modelos ----------
+  const MODEL_OPTIONS = [
+    { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
+    { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
+    { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
+  ];
+  function composer({ onSend, onStop, onVoice, onModelChange, model = 'atrium', placeholder = 'Pergunte à Nairbo', attach = true }) {
+    let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
+    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo da Nairbo' });
+    const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
+    const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
+    const paintModelPicker = () => {
+      const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
+      modelButton.replaceChildren(spark(), h('span', { text: active.name }), icon('chevron-down'));
+      modelMenu.replaceChildren(...MODEL_OPTIONS.map((option) => h('button', {
+        type: 'button', class: 'model-option' + (option.id === selectedModel ? ' selected' : ''),
+        role: 'menuitemradio', 'aria-checked': String(option.id === selectedModel),
+        onclick: () => {
+          selectedModel = option.id; modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false');
+          paintModelPicker(); if (onModelChange) onModelChange(selectedModel);
+        },
+      }, h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
+    };
+    modelButton.addEventListener('click', () => {
+      modelMenu.hidden = !modelMenu.hidden;
+      modelButton.setAttribute('aria-expanded', String(!modelMenu.hidden));
+    });
+    modelButton.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false'); } });
+    paintModelPicker();
     const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
     const tray = h('div', { class: 'tray' });
     const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
@@ -143,7 +169,7 @@
       if (running) return onStop && onStop();
       const text = input.value.trim();
       if (!text && !pending.length) { if(onVoice) onVoice(); else input.focus(); return; }
-      const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files);
+      const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
     sendBtn.addEventListener('click', submit);
     input.addEventListener('input', () => { grow(); syncAction(); });
@@ -151,11 +177,11 @@
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('span', { class: 'model-chip' }, spark(), h('span', { text: 'Nairbo AI' })), sendBtn, picker));
+      modelWrap, sendBtn, picker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     syncAction();
-    return { el, input, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
+    return { el, input, getModel: () => selectedModel, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
   const SUGGESTIONS = [
@@ -194,58 +220,90 @@
       if (want) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(want))).chat;
     } catch (e) { toast(e.message, { error: true }); }
     let chatId = conv ? conv.id : '';
+    let selectedModel = conv && conv.model ? conv.model : 'atrium';
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
-    let muted = false, voiceBusy = false, speechStartedAt = 0, lastVoiceAt = 0, speechChunks = [], speechRecorder = null, micSource = null;
-    const stopAudio = () => { if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;} };
+    let muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
+    let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
+    const stopAudio = () => {
+      voiceOutputToken++;
+      if (currentAudio) { const audio = currentAudio; currentAudio = null; audio.pause(); audio.currentTime = 0; if (audio.__nairboUrl) URL.revokeObjectURL(audio.__nairboUrl); }
+      voiceOutputPending = false; voiceBusy = false;
+    };
     const releaseMic = () => { if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null; };
     const transcribeChunks = async (chunks, mime) => {
-      if(!chunks.length)return;
-      voiceBusy=true; voiceStatus.textContent=''; 
+      if (!chunks.length || voiceBusy) return;
+      voiceBusy = true; voiceStatus.textContent = 'Processando sua fala…';
       try {
-        const blob=new Blob(chunks,{type:mime||'audio/webm'});
-        const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob);});
-        const response=await fetch('/api/voice/transcribe',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioBase64:dataUrl,mime:blob.type.split(';')[0]||'audio/webm'})});
-        const result=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error(result.error||'Não consegui entender. Pode repetir?');
-        const transcript=String(result.text||'').trim();
-        if(transcript){voiceStatus.textContent='';voiceBusy=false;if(voiceMode&&!muted)startRecorder();stopAudio();await send(transcript,[]);}
-      }catch(e){voiceStatus.textContent=e.message||'Não consegui entender. Pode repetir.';}
-      finally{voiceBusy=false;if(voiceMode&&!muted&&micStream)startRecorder();}
+        const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+        const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] || ''); reader.onerror = reject; reader.readAsDataURL(blob); });
+        const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: dataUrl, mime: blob.type.split(';')[0] || 'audio/webm' }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
+        const transcript = String(result.text || '').trim();
+        if (transcript.length >= 2) {
+          voiceStatus.textContent = 'Preparando resposta…';
+          await send(transcript, [], selectedModel);
+        } else voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.';
+      } catch (e) {
+        voiceStatus.textContent = e.message || 'Não consegui entender. Pode repetir.';
+      } finally {
+        if (!voiceOutputPending) {
+          voiceBusy = false;
+          if (voiceMode && !muted && micStream) startRecorder();
+        }
+      }
     };
     const startRecorder = () => {
-      if(!micStream||muted||!voiceMode||voiceBusy||speechRecorder&&speechRecorder.state!=='inactive')return;
-      const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
-      speechRecorder=mime?new MediaRecorder(micStream,{mimeType:mime}):new MediaRecorder(micStream);
-      speechChunks=[];speechRecorder.ondataavailable=e=>{if(e.data&&e.data.size)speechChunks.push(e.data);};
-      speechRecorder.onstop=()=>{const parts=speechChunks.slice();speechChunks=[];if(parts.length&&voiceMode&&!muted)transcribeChunks(parts,speechRecorder.mimeType);};
+      if (!micStream || muted || !voiceMode || voiceBusy || (speechRecorder && speechRecorder.state !== 'inactive')) return;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) => MediaRecorder.isTypeSupported(x));
+      speechRecorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+      speechChunks = [];
+      speechRecorder.ondataavailable = (e) => { if (e.data && e.data.size) speechChunks.push(e.data); };
+      speechRecorder.onstop = () => {
+        const parts = speechChunks.slice(); speechChunks = [];
+        if (discardRecorderStop) { discardRecorderStop = false; return; }
+        if (parts.length && voiceMode && !muted && !voiceBusy) transcribeChunks(parts, speechRecorder.mimeType);
+      };
       speechRecorder.start(250);
     };
     const startListening = async () => {
-      if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){voiceStatus.textContent='Seu navegador não permite usar o microfone.';return;}
-      try{
-        if(!micStream)micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-        audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')await audioCtx.resume();
-        analyser=audioCtx.createAnalyser();analyser.fftSize=512;analyser.smoothingTimeConstant=.72;
-        micSource=audioCtx.createMediaStreamSource(micStream);micSource.connect(analyser);
-        listening=true;voiceStatus.textContent='Pode falar. Estou ouvindo.';
-        startRecorder();drawVoice();
-      }catch(e){voiceStatus.textContent=e.name==='NotAllowedError'?'Permita o acesso ao microfone.':'Não consegui acessar o microfone.';}
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { voiceStatus.textContent = 'Seu navegador não permite usar o microfone.'; return; }
+      try {
+        if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        if (!voiceMode) { releaseMic(); return; }
+        audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        analyser = audioCtx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = .78;
+        micSource = audioCtx.createMediaStreamSource(micStream);
+        micFilter = audioCtx.createBiquadFilter(); micFilter.type = 'highpass'; micFilter.frequency.value = 110; micFilter.Q.value = .7;
+        micSource.connect(micFilter); micFilter.connect(analyser);
+        listening = true; noiseFloor = 0; speechStartedAt = 0; lastVoiceAt = 0; voiceCandidateAt = 0;
+        noiseCalibrationUntil = performance.now() + 450;
+        voiceStatus.textContent = 'Ajustando o microfone…';
+        drawVoice();
+        clearTimeout(noiseCalibrationTimer);
+        noiseCalibrationTimer = setTimeout(() => {
+          noiseCalibrationTimer = 0;
+          if (voiceMode && !muted && micStream) { noiseFloor = Math.max(noiseFloor, .008); voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
+        }, 500);
+      } catch (e) { voiceStatus.textContent = e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone.' : 'Não consegui acessar o microfone.'; }
     };
     const voiceButton = h('button',{type:'button',class:'nairbo-voice-mute', 'aria-label':'Mutar microfone',onclick:()=>{
       muted=!muted;
-      if(muted){if(speechRecorder&&speechRecorder.state!=='inactive')speechRecorder.stop();voiceStatus.textContent='Microfone mutado.';}
-      else{voiceStatus.textContent='Pode falar. Estou ouvindo.';startRecorder();}
+      if (muted) { if (speechRecorder && speechRecorder.state !== 'inactive') { discardRecorderStop = true; speechRecorder.stop(); } voiceStatus.textContent = 'Microfone mutado.'; }
+      else { voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
       voiceButton.replaceChildren(icon(muted?'mic-off':'mic'));voiceButton.setAttribute('aria-label',muted?'Ativar microfone':'Mutar microfone');voiceButton.classList.toggle('is-muted',muted);
     }},icon('mic'));
     let voiceScreen;
     const closeVoice = () => {
-      if(speechRecorder&&speechRecorder.state!=='inactive')speechRecorder.stop();
-      stopAudio();voiceMode=false;listening=false;releaseMic();
+      if (speechRecorder && speechRecorder.state !== 'inactive') { discardRecorderStop = true; speechRecorder.stop(); }
+      clearTimeout(noiseCalibrationTimer); noiseCalibrationTimer = 0;
+      stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
       voiceScreen?.remove();document.body.classList.remove('voice-screen-open');
@@ -265,12 +323,25 @@
       const visualAnalyser=currentAudio&&!currentAudio.paused&&outputAnalyser?outputAnalyser:analyser;
       const bins=new Uint8Array(visualAnalyser.frequencyBinCount);visualAnalyser.getByteFrequencyData(bins);
       const wave=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(wave);
-      let rms=0;for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;rms+=v*v;}rms=Math.sqrt(rms/wave.length);
-      const now=performance.now();
-      if(rms>.045){if(!speechStartedAt)speechStartedAt=now;lastVoiceAt=now;if(currentAudio&&!currentAudio.paused&&now-speechStartedAt>130)stopAudio();}
-      else if(speechStartedAt&&now-lastVoiceAt>850&&(!document.body.dataset.streaming||currentAudio&&!currentAudio.paused)){
-        speechStartedAt=0;
-        if(speechRecorder&&speechRecorder.state==='recording'&&!voiceBusy)speechRecorder.stop();
+      let rms = 0; for (let i = 0; i < wave.length; i++) { const v = (wave[i] - 128) / 128; rms += v * v; } rms = Math.sqrt(rms / wave.length);
+      const now = performance.now();
+      if (now < noiseCalibrationUntil) {
+        noiseFloor = noiseFloor * 0.8 + rms * 0.2;
+      } else {
+        const threshold = Math.max(0.06, noiseFloor * 1.6 + 0.025);
+        if (rms > threshold) {
+          if (!voiceCandidateAt) voiceCandidateAt = now;
+          if (!speechStartedAt && now - voiceCandidateAt >= 220) speechStartedAt = voiceCandidateAt;
+          if (speechStartedAt) lastVoiceAt = now;
+          if (voiceOutputPending && speechStartedAt && now - speechStartedAt > 320) {
+            stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
+          }
+        } else if (!speechStartedAt) voiceCandidateAt = 0;
+        else if (now - lastVoiceAt > 1000) {
+          const duration = lastVoiceAt - speechStartedAt;
+          speechStartedAt = 0; voiceCandidateAt = 0;
+          if (duration >= 380 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
+        }
       }
       c.clearRect(0,0,w,hg);
       const energy=Math.min(1,rms*7), center=w/2;
@@ -292,21 +363,34 @@
       visualFrame=requestAnimationFrame(drawVoice);
     };
     const speakAnswer = async (text) => {
-      if(!voiceMode||!text||!text.trim())return;
-      try{
-        const response=await fetch('/api/voice/speech',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,5000)})});
-        if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Falha ao gerar voz.');
-        const audioBlob=await response.blob(),audioUrl=URL.createObjectURL(audioBlob),audio=new Audio(audioUrl);currentAudio=audio;
-        audio.addEventListener('ended',()=>{URL.revokeObjectURL(audioUrl);voiceStatus.textContent='Pode continuar. Estou ouvindo.';});
-        audio.addEventListener('error',()=>URL.revokeObjectURL(audioUrl));
-        if(analyser){try{const out=audioCtx.createMediaElementSource(audio);outputAnalyser=audioCtx.createAnalyser();outputAnalyser.fftSize=512;out.connect(outputAnalyser);out.connect(audioCtx.destination);}catch{}}await audio.play();voiceStatus.textContent=''; 
-      }catch(e){voiceStatus.textContent=e.message||'Não consegui reproduzir a resposta.';}
+      if (!voiceMode || !text || !text.trim()) return;
+      const token = ++voiceOutputToken;
+      voiceOutputPending = true; voiceBusy = true;
+      if (speechRecorder && speechRecorder.state === 'recording') { discardRecorderStop = true; speechRecorder.stop(); }
+      const resumeInput = () => {
+        if (token !== voiceOutputToken) return;
+        currentAudio = null; voiceOutputPending = false; voiceBusy = false;
+        if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
+      };
+      try {
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(0, 5000) }) });
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Falha ao gerar voz.');
+        if (token !== voiceOutputToken || !voiceMode) return;
+        const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
+        audio.__nairboUrl = audioUrl; currentAudio = audio;
+        audio.addEventListener('ended', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
+        audio.addEventListener('error', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
+        if (analyser) { try { const out = audioCtx.createMediaElementSource(audio); outputAnalyser = audioCtx.createAnalyser(); outputAnalyser.fftSize = 512; out.connect(outputAnalyser); out.connect(audioCtx.destination); } catch { /* o áudio continua mesmo sem visualização */ } }
+        await audio.play(); voiceStatus.textContent = '';
+      } catch (e) {
+        if (token === voiceOutputToken) { voiceOutputPending = false; voiceBusy = false; voiceStatus.textContent = e.message || 'Não consegui reproduzir a resposta.'; if (voiceMode && !muted && micStream) startRecorder(); }
+      }
     };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
-    function botBlock() {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: 'Pensando…' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+    function botBlock(model = selectedModel) {
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Raciocínio profundo…' : model === 'moud' ? 'Analisando…' : 'Raciocínio rápido…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');
@@ -456,14 +540,14 @@
       if (changed) { try { await S.refresh(); document.dispatchEvent(new CustomEvent('nb:data')); } catch { /* atualiza no próximo carregamento */ } }
     }
 
-    async function send(text, files) {
+    async function send(text, files, model = selectedModel) {
       if (!info.ready) { toast('Configure uma chave de API no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
-      node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(); feed.append(b.el); toEnd();
+      node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(model); feed.append(b.el); toEnd();
       stopAsked = false; box.running(true);
       let res;
       try {
         await S.flush();
-        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id) }) });
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
         showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;
@@ -471,7 +555,7 @@
       await follow(b, res);
     }
 
-    const box = composer({ onSend: send, onStop: askStop, onVoice: openVoice });
+    const box = composer({ onSend: send, onStop: askStop, onVoice: openVoice, model: selectedModel, onModelChange: (model) => { selectedModel = model; } });
     const history = async () => {
       const list = (await api('GET', '/api/ai/chats')).chats; let close;
       modal({ title: 'Conversas', body: list.length ? h('ul', { class: 'rows' }, list.map((c) => h('li', { class: 'row-line' }, h('button', { type: 'button', class: 'row-click', onclick: () => { close(null); ctx.go('ia/' + c.id); } }, h('b', { text: c.title }), h('span', { class: 'muted', text: new Date(c.updated).toLocaleString('pt-BR') })), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Excluir conversa', onclick: async (e) => { const li = e.currentTarget.closest('li'); await api('DELETE', '/api/ai/chats/' + c.id); li.remove(); if (c.id === chatId) { close(null); location.hash = '#/ia'; ctx.rerender(); } } }, icon('trash'))))) : h('p', { class: 'muted', text: 'Nenhuma conversa ainda.' }), onOpen: (d, c) => { close = c; } });

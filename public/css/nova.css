@@ -235,3 +235,26 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .nairbo-voice-controls .nairbo-voice-mute.is-muted{background:#3a2022;border-color:#754044;color:#ffb8b8}
 .nairbo-voice-controls .nairbo-voice-end{width:58px;height:58px;min-width:58px}
 .nairbo-voice-controls .nairbo-voice-mute:focus-visible,.nairbo-voice-end:focus-visible,.nairbo-voice-close:focus-visible{outline:2px solid #dce2eb;outline-offset:3px}
+
+
+/* Seletor de modelos — menu compacto no estilo do Claude */
+.model-picker { position: relative; flex: none; }
+.model-picker-trigger { border: 0; cursor: pointer; background: transparent; color: var(--text-2); padding: 7px 9px; gap: 7px; max-width: 180px; }
+.model-picker-trigger:hover { background: var(--surface-2); color: var(--text); }
+.model-picker-trigger > span:not(.spark) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-trigger > .spark { width: 16px; height: 16px; }
+.model-picker-trigger > .icon { width: 14px; height: 14px; color: var(--text-3); }
+.model-picker-menu { position: absolute; z-index: 90; left: 0; bottom: calc(100% + 12px); width: min(340px, calc(100vw - 40px)); display: grid; gap: 3px; padding: 7px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 14px 42px rgba(0,0,0,.22); }
+.model-picker-menu[hidden] { display: none !important; }
+.model-option { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 10px 11px; border: 0; border-radius: 11px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.model-option:hover, .model-option.selected { background: var(--surface-2); }
+.model-option-copy { display: grid; gap: 3px; min-width: 0; }
+.model-option-copy b { font-size: 13px; font-weight: 700; }
+.model-option-copy small { color: var(--text-3); font-size: 11px; line-height: 1.4; }
+.model-option-meta { display: flex; align-items: flex-end; flex-direction: column; gap: 5px; flex: none; }
+.model-option-meta small { color: var(--text-3); font-size: 10px; }
+.model-option-meta .icon { width: 15px; height: 15px; color: var(--text); }
+@media (max-width: 420px) {
+  .model-picker-trigger { max-width: 148px; padding-left: 5px; padding-right: 5px; }
+  .model-picker-menu { width: min(320px, calc(100vw - 28px)); }
+}

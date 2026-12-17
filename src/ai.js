@@ -5,7 +5,12 @@ const { sendJson, readJson, newId, writeJsonAtomic, readJsonFile, ensureDir, cre
 const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
 const { buildSystemPrompt } = require('./ai-prompt');
 
-const DEFAULT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+const DEFAULT_MODEL = 'atrium';
+const MODEL_PROFILES = Object.freeze({
+  atrium: { name: 'Atrium 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Raciocínio rápido' },
+  moud: { name: 'Moud 1', models: ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Analisando' },
+  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'HIGH', status: 'Raciocínio profundo' },
+});
 const MAX_STEPS = 8;
 
 const str = (description) => ({ type: 'STRING', description });
@@ -39,7 +44,7 @@ const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZo
 function createAI({ env, dataDir, store, files, social }) {
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
-  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : DEFAULT_MODELS;
+  const modelList = (profile) => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : profile.models;
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
   const chatFile = (uid) => path.join(dir, `${uid}.json`);
   const readChats = (uid) => readJsonFile(chatFile(uid), []);
@@ -47,7 +52,8 @@ function createAI({ env, dataDir, store, files, social }) {
   const limiter = createLimiter({ max: 30, windowMs: 10 * 60_000 });
   // Respostas em andamento, uma por conta. Continuam mesmo se a pessoa fechar o app; só o botão "parar" cancela.
   const jobs = new Map();
-  let firstKey = 0, goodModel = 0;
+  let firstKey = 0;
+  const goodModel = { atrium: 0, moud: 0, fathic: 0 };
 
   // ----- ferramentas -----
   function mutate(uid, change) {
@@ -138,25 +144,27 @@ function createAI({ env, dataDir, store, files, social }) {
     return [last.status ? `HTTP ${last.status}` : 'Falha de rede', detail].filter(Boolean).join(': ');
   }
 
-  async function openStream(body, signal, onRetry = () => {}) {
+  async function openStream(body, signal, onRetry = () => {}, profile) {
     let last = { status: 0 };
     const logs = [];
-    for (let m = goodModel; m < models.length; m++) {
+    const candidates = modelList(profile);
+    const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
+    for (let m = startAt; m < candidates.length; m++) {
       for (let k = 0; k < keys.length; k++) {
         const i = (firstKey + k) % keys.length;
-        const thinking = /gemini-(2\.5|[3-9])/.test(models[m]) ? { generationConfig: { thinkingConfig: { includeThoughts: true } } } : {};
+        const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
         if (last.tried) onRetry(providerError(last));
-        logs.push({ label: `Connecting to ${models[m]}`, detail: `API key slot ${i + 1}: request started` });
+        logs.push({ label: `Connecting to ${candidates[m]}`, detail: `API key slot ${i + 1}: request started` });
         let res;
-        try { res = await fetch(`${base}/models/${models[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, ...thinking }), signal }); }
+        try { res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] }, body: JSON.stringify({ ...body, generationConfig }), signal }); }
         catch (e) { if (signal.aborted) throw e; last = { status: 0, tried: true, detail: e.message }; logs.push({ label: 'Network connection failed', detail: e.message }); continue; }
-        if (res.ok) { firstKey = i; goodModel = m; return res; }
+        if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
         if (res.status === 404) break; // modelo indisponível: próximo modelo
       }
     }
-    goodModel = 0;
+    goodModel[profile.key] = 0;
     if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
     const why = last.status === 429 ? 'API usage limit reached' : [400, 401, 403].includes(last.status) ? 'Invalid API Key' : last.status === 404 ? 'AI model unavailable' : 'Error connecting to the AI API';
     logs.push({ label: 'Request failed', detail: why });
@@ -204,6 +212,8 @@ function createAI({ env, dataDir, store, files, social }) {
   async function chat(req, res, user) {
     const b = await readJson(req, res, 64 * 1024); if (!b) return;
     const text = String(b.text || '').trim().slice(0, 12000);
+    const modelKey = Object.prototype.hasOwnProperty.call(MODEL_PROFILES, b.model) ? b.model : DEFAULT_MODEL;
+    const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey] };
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
     if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure pelo menos uma chave de API no servidor.' });
@@ -212,6 +222,7 @@ function createAI({ env, dataDir, store, files, social }) {
 
     const chats = readChats(user.id);
     const conv = chats.find((c) => c.id === b.chat) || { id: newId(8), title: (text || attached[0].name).replace(/\s+/g, ' ').slice(0, 60), msgs: [] };
+    conv.model = modelKey;
     const meta = attached.map(({ id, name, mime, size }) => ({ id, name, mime, size }));
     const history = conv.msgs.slice(-16);
     conv.msgs = [...conv.msgs, { role: 'user', text, files: meta }].slice(-60); conv.updated = Date.now();
@@ -221,10 +232,11 @@ function createAI({ env, dataDir, store, files, social }) {
     const job = { chatId: conv.id, events: [], subs: new Set(), abort, stopped: false, discard: false };
     jobs.set(user.id, job);
     const send = (o) => { job.events.push(o); for (const sub of job.subs) write(sub, o); };
-    send({ t: 'chat', id: conv.id, title: conv.title });
+    send({ t: 'chat', id: conv.id, title: conv.title, model: modelKey });
+    send({ t: 'status', text: modelProfile.status });
     follow(res, job);
     // Sem await: a geração não depende desta conexão.
-    generate({ user, job, conv, history, text, attached, send }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
+    generate({ user, job, conv, history, text, attached, send, modelProfile }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
   }
 
   const write = (res, o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
@@ -236,10 +248,10 @@ function createAI({ env, dataDir, store, files, social }) {
     res.on('close', () => job.subs.delete(res));
   }
 
-  async function generate({ user, job, conv, history, text, attached, send }) {
+  async function generate({ user, job, conv, history, text, attached, send, modelProfile }) {
     const { abort } = job;
     const timer = setTimeout(() => abort.abort(), 300_000);
-    const reply = { role: 'model', text: '', steps: [], files: [], webSources: [] };
+    const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], webSources: [] };
     let changed = false;
     try {
       const { data } = store.read(user.id);
@@ -250,16 +262,12 @@ function createAI({ env, dataDir, store, files, social }) {
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
-        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }));
-        const got = []; let thought = '';
+        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
+        const got = [];
         for await (const chunk of sse(stream)) {
           for (const part of chunk.candidates?.[0]?.content?.parts || []) {
-            got.push(part); // devolvido sem alterações (preserva thoughtSignature)
-            if (part.thought && part.text) {
-              thought += part.text;
-              const titles = [...thought.matchAll(/\*\*([^*\n]{3,90})\*\*/g)];
-              if (titles.length) send({ t: 'status', text: titles.at(-1)[1] });
-            } else if (part.text) { reply.text += part.text; send({ t: 'text', v: part.text }); }
+            got.push(part); // preserva thoughtSignature para chamadas de ferramentas
+            if (part.text && !part.thought) { reply.text += part.text; send({ t: 'text', v: part.text }); }
           }
         }
         const calls = got.filter((p) => p.functionCall);

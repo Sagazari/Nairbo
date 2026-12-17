@@ -15,10 +15,12 @@ npm test
 
 As chaves ficam só no servidor. Não as escreva no código, no navegador nem no GitHub. A segunda chave entra quando a primeira falha ou atinge o limite. Chaves do mesmo projeto do Google dividem o mesmo limite.
 
-Modelo: o servidor tenta `gemini-3.8-flash`, `gemini-3.5-flash` e `gemini-2.5-flash`, nessa ordem. Para fixar um, use `GEMINI_MODEL`.
+Modelos Nairbo: **Atrium 1** usa Gemini 3.8 Flash com raciocínio baixo para priorizar velocidade; **Moud 1** usa Gemini 3.5 Flash com raciocínio médio; **Fathic 0.1** usa Gemini 4 Carbon com raciocínio alto e alternativas automáticas caso o modelo principal não esteja disponível. Deixe `GEMINI_MODEL` vazio para manter os três perfis independentes; se preenchido, ele força o mesmo modelo nos três.
 
 ## O que funciona
 
+- **Modelos Nairbo**: seletor Atrium 1, Moud 1 e Fathic 0.1, com níveis de raciocínio distintos.
+- **Voz**: transcrição ElevenLabs com filtro adaptativo de ruído, turnos sem sobreposição e síntese ElevenLabs Flash otimizada para latência.
 - **IA**: conversa em fluxo, anexos (imagem, PDF, texto), criação de arquivos, e criação de salas, canais, publicações, tarefas, notas, lançamentos, metas, contas e registros. Não apaga nada.
 - **Salas**: canais de chat, anúncios, imagens, arquivos e tarefas.
 - **Módulos**: equipe, departamentos, projetos, calendário, aprovações, CRM, fornecedores, estoque, filiais, políticas, auditoria, análises, backup.
