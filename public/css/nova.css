@@ -258,3 +258,37 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
   .model-picker-trigger { max-width: 148px; padding-left: 5px; padding-right: 5px; }
   .model-picker-menu { width: min(320px, calc(100vw - 28px)); }
 }
+
+
+/* Nairbo voice — interface limpa, centralizada e com identidade laranja. */
+.nairbo-voice-screen{background:#090909!important;color:#f5f5f5!important}
+.nairbo-voice-top{display:flex!important;justify-content:center!important;align-items:center!important;min-height:52px}
+.nairbo-voice-top>.nairbo-voice-spacer{display:none!important}
+.nairbo-voice-top>div{text-align:center!important}
+.nairbo-voice-top b{font-size:16px!important;letter-spacing:.01em}
+.nairbo-voice-top small{color:#a3a3a3!important}
+.nairbo-voice-live{display:none!important}
+.nairbo-voice-stage{inset:16% 0 20%!important;gap:26px!important}
+.nairbo-voice-canvas{filter:none!important}
+.nairbo-voice-caption{color:#f0f0f0!important;font-size:16px!important;font-weight:500}
+.nairbo-voice-stage>span{color:#a3a3a3!important}
+.nairbo-voice-controls{gap:24px!important;bottom:calc(env(safe-area-inset-bottom) + 30px)!important}
+.nairbo-voice-controls button{display:grid!important;place-items:center!important;box-shadow:none!important;transition:background .16s ease,transform .16s ease}
+.nairbo-voice-controls button:active{transform:scale(.96)}
+.nairbo-voice-controls .nairbo-voice-mute{background:#202020!important;border:1px solid #383838!important;color:#f5f5f5!important}
+.nairbo-voice-controls .nairbo-voice-mute.is-muted{background:#3a2022!important;border-color:#754044!important;color:#ffb8b8!important}
+.nairbo-voice-controls .nairbo-voice-end{background:#f06418!important;color:#fff!important;border:0!important}
+.nairbo-voice-controls .icon{width:23px!important;height:23px!important;stroke-width:1.8!important}
+.ai-page .feed{scrollbar-width:thin;scrollbar-color:#414141 transparent}
+.ai-page .composer{border-color:#343434}
+.ai-page .composer:focus-within{border-color:#a94b1b;box-shadow:0 0 0 1px rgba(255,112,28,.12)}
+.ai-page .send:not(.voice-action){background:#f07822!important;color:#111!important}
+.ai-page .model-picker-menu{border-color:#343434;box-shadow:0 16px 44px rgba(0,0,0,.42)}
+.ai-page .model-option.selected{background:rgba(255,112,28,.10)}
+.ai-page .model-option.selected .icon{color:#ff8a3d}
+@media(max-width:600px){
+ .nairbo-voice-screen{padding-left:18px!important;padding-right:18px!important}
+ .nairbo-voice-stage{inset:19% 0 22%!important;gap:20px!important}
+ .nairbo-voice-canvas{height:40vh!important}
+ .nairbo-voice-controls{bottom:calc(env(safe-area-inset-bottom) + 26px)!important}
+}
