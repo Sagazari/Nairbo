@@ -315,7 +315,7 @@ function createServer(cfg) {
         const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?optimize_streaming_latency=3', {
           method: 'POST',
           headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-          body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.42, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true } }),
+          body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.38, similarity_boost: 0.82, style: 0.45, use_speaker_boost: true } }),
           signal: AbortSignal.timeout(45000),
         });
         if (!r.ok) {
