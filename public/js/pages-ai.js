@@ -321,7 +321,7 @@
         if (!voiceCandidateAt) voiceCandidateAt = now;
         if (!speechStartedAt && now - voiceCandidateAt >= 180) speechStartedAt = voiceCandidateAt;
         if (speechStartedAt) lastVoiceAt = now;
-        if (currentAudio && speechStartedAt && now - speechStartedAt > 320) {
+        if (voiceOutputPending && speechStartedAt && now - speechStartedAt > 320) {
           stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
         }
       } else if (!speechStartedAt) voiceCandidateAt = 0;
