@@ -219,7 +219,25 @@
       if(listening){voiceStatus.textContent='Enviando áudio para transcrição…';recorder&&recorder.stop();return;}
       voiceMode=true;startListening();
     }},icon('mic'),' Conversar por voz');
-    const voicePanel = h('section',{class:'nairbo-voice-panel'},h('div',{class:'nairbo-voice-head'},h('div',{},h('b',{text:'Conversa por voz'}),h('p',{class:'muted',text:'Fale naturalmente. Você pode interromper a resposta a qualquer momento.'})),voiceButton),voiceCanvas,voiceStatus);
+    let voiceScreen;
+    const closeVoice = () => {
+      if(listening&&recorder&&recorder.state!=='inactive')recorder.stop();
+      if(currentAudio&&!currentAudio.paused){currentAudio.pause();currentAudio.currentTime=0;}
+      voiceMode=false;listening=false;
+      if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null;
+      if(visualFrame)cancelAnimationFrame(visualFrame);
+      voiceScreen?.remove();document.body.classList.remove('voice-screen-open');
+    };
+    const openVoice = () => {
+      if(voiceScreen){return;}
+      voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
+        h('header',{class:'nairbo-voice-top'},h('button',{class:'nairbo-voice-close',type:'button','aria-label':'Fechar conversa por voz',onclick:closeVoice},icon('x')),h('div',{},h('b',{text:'Nairbo'}),h('small',{text:'Conversa por voz'})),h('span',{class:'nairbo-voice-live',text:'AO VIVO'})),
+        h('div',{class:'nairbo-voice-stage'},voiceCanvas,h('div',{class:'nairbo-voice-caption',text:'Sua conversa começa aqui'}),voiceStatus),
+        h('footer',{class:'nairbo-voice-controls'},voiceButton,h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('phone-off'))));
+      document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');
+      voiceButton.replaceChildren(icon('mic'),' Começar a falar');voiceMode=true;startListening();
+    };
+    const voicePanel = h('button',{type:'button',class:'nairbo-voice-launch',onclick:openVoice},icon('audio-lines'),h('span',{},h('b',{text:'Conversar por voz'}),h('small',{text:'Abra a experiência de voz'})),icon('chevron-right'));
     const drawVoice = () => {
       if (!analyser) return; const c=voiceCanvas.getContext('2d'); const w=voiceCanvas.width,hg=voiceCanvas.height; const bins=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins); c.clearRect(0,0,w,hg);
       for(let strand=0;strand<5;strand++){c.beginPath();const mid=hg/2+(strand-2)*3;for(let x=0;x<=w;x+=4){const idx=Math.min(bins.length-1,Math.floor(x/w*bins.length));const amp=(bins[idx]/255)*(14+strand*2);const y=mid+Math.sin(x*.018+strand*.9)*amp+Math.cos(x*.009+strand)*amp*.35;if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.lineWidth=strand===2?2.4:1.2;c.strokeStyle=['rgba(210,215,220,.35)','rgba(235,238,242,.55)','rgba(255,255,255,.9)','rgba(190,198,208,.48)','rgba(225,230,236,.32)'][strand];c.stroke();}
