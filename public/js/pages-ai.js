@@ -254,7 +254,7 @@
       if(voiceScreen)return;
       voiceMode=true;muted=false;
       voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
-        h('header',{class:'nairbo-voice-top'},h('button',{class:'nairbo-voice-close',type:'button','aria-label':'Sair da conversa por voz',onclick:closeVoice},icon('x')),h('div',{},h('b',{text:'Nairbo'}),h('small',{text:'Conversa por voz'})),h('span',{class:'nairbo-voice-live',text:'AO VIVO'})),
+        h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-spacer'}),h('div',{},h('b',{text:'Nairbo'}),h('small',{text:'Conversa por voz'})),h('span',{class:'nairbo-voice-live',text:'AO VIVO'})),
         h('div',{class:'nairbo-voice-stage'},voiceCanvas,h('div',{class:'nairbo-voice-caption',text:'Estou aqui. Pode falar comigo.'}),voiceStatus),
         h('footer',{class:'nairbo-voice-controls'},voiceButton,h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('phone-off'))));
       document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');startListening();
