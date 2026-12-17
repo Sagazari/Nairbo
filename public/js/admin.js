@@ -14,7 +14,7 @@
     catch(e) { const n=h('div',{class:'page'},h('div',{class:'panel'},h('div',{class:'empty-state'},icon('shield'),h('h2',{text:'Setup Admin'}),h('p',{class:'muted',text:e.message||'Acesso restrito.'})))); n.dataset.title='Setup Admin'; return n; }
     const root=h('div',{class:'page admin-page'});
     const refresh=async()=>{ctx.rerender();};
-    const act=async(action,userId,permissions)=>{try{await api('POST','/api/admin/action',{action,userId,permissions});toast('Alteração salva.');await refresh();}catch(e){toast(e.message,{error:true});}};
+    const act=async(action,userId,permissions,extra={})=>{try{await api('POST','/api/admin/action',{action,userId,permissions,...extra});toast('Alteração salva.');await refresh();}catch(e){toast(e.message,{error:true});}};
     const header=h('div',{class:'page-head'},h('div',{},h('div',{class:'eyebrow',text:data.superAdmin?'CONTROLE TOTAL':'ADMINISTRAÇÃO'}),h('h1',{text:'Setup Admin'}),h('p',{class:'muted',text:'Central de segurança, usuários, verificações e operação global.'})),data.superAdmin?h('span',{class:'tag pos',text:'Super Admin'}):h('span',{class:'tag',text:'Administrador delegado'}));
     root.append(header);
     root.append(h('div',{class:'metric-grid'},
@@ -44,7 +44,7 @@
     }
     if(data.permissions.includes('admins.manage')) root.append(L.card('Administradores delegados',data.admins.length?h('ul',{class:'rows'},data.admins.map(a=>h('li',{class:'row-line'},h('div',{class:'grow'},h('b',{text:a.user}),h('p',{class:'muted',text:a.email||a.id}),h('small',{class:'muted',text:a.permissions.length+' permissões'})),L.btn('Gerenciar',{small:true,onclick:()=>{const u=data.users.find(x=>x.id===a.id);if(u)adminForm(u);}})))):h('p',{class:'muted',text:'Nenhum administrador delegado ainda. Use “Tornar admin” na lista de usuários.'})));
     if(data.permissions.includes('servers.manage')){
-      const add=L.btn('Adicionar servidor',{kind:'primary',ico:'plus',onclick:async()=>{const v=await L.formModal({title:'Novo servidor',fields:[{name:'name',label:'Nome do servidor',required:true,max:80}]});if(v)await act('server_save','',[],v.name);}});
+      const add=L.btn('Adicionar servidor',{kind:'primary',ico:'plus',onclick:async()=>{const v=await L.formModal({title:'Novo servidor',fields:[{name:'name',label:'Nome do servidor',required:true,max:80}]});if(v)await act('server_save','',[],{name:v.name});}});
       const servers=h('div');
       servers.replaceChildren(data.servers.length?h('ul',{class:'rows'},data.servers.map(x=>h('li',{class:'row-line'},h('div',{class:'grow'},h('b',{text:x.name}),h('small',{class:'muted',text:x.status==='paused'?'Pausado':'Ativo'})),L.btn('Excluir',{small:true,kind:'danger',onclick:async()=>{if(await confirmBox('Excluir servidor','Remover este registro administrativo?','Excluir',true))await act('server_delete',x.id);}})))):h('p',{class:'muted',text:'Nenhum servidor cadastrado nesta central.'}));
       root.append(L.card('Servidores',h('div',{},add,servers)));
