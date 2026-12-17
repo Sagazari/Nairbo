@@ -161,14 +161,18 @@ function createAI({ env, dataDir, store, files, social }) {
         logs.push({ label: `Connecting to ${candidates[m]}`, detail: `Attempt ${totalAttempts}/2 · API key slot ${i + 1}` });
         let res;
         try {
-          // Limite por tentativa: uma API lenta não prende a conversa por vários minutos.
-          const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(18_000)]);
-          res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
-            body: JSON.stringify({ ...body, generationConfig }),
-            signal: requestSignal,
-          });
+          // Limite só para obter os cabeçalhos. Depois disso, o streaming pode continuar
+          // pelo tempo necessário sem cortar respostas longas do Fathic.
+          const requestAbort = new AbortController();
+          const timeout = setTimeout(() => requestAbort.abort(), 18_000);
+          try {
+            res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
+              body: JSON.stringify({ ...body, generationConfig }),
+              signal: AbortSignal.any([signal, requestAbort.signal]),
+            });
+          } finally { clearTimeout(timeout); }
         } catch (e) {
           if (signal.aborted) throw e;
           last = { status: 0, tried: true, detail: e.message };
