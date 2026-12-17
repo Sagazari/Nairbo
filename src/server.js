@@ -257,7 +257,7 @@ function createServer(cfg) {
     const user = currentUser(req, res);
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
-    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.snapshot(user).allowed ? false : undefined, badge: admin.snapshot(user).allowed ? false : undefined }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
 
     if (pathname === '/api/admin' && m === 'GET') {
       const data = admin.snapshot(user);
