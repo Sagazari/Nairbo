@@ -385,43 +385,16 @@ function createServer(cfg) {
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
       const text = cleanSpeechText(b.text);
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      const key = cfg.env.ELEVENLABS_API_KEY || '';
-      const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
-      const sendLocal = async () => {
-        if (!piper) return false;
-        try {
-          const wav = await piper.synthesize(text);
-          res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'piper' });
-          res.end(wav); return true;
-        } catch (err) { if (!err.notReady) log({ level: 'warn', event: 'piper_failed', message: String(err && err.message) }); return false; }
-      };
-      // Piper Razo é a voz principal, local e sem consumo de créditos. ElevenLabs fica como reserva.
-      if (await sendLocal()) return;
-      if (!key || !voiceId || Date.now() < elevenPausedUntil) {
-        return sendJson(res, 503, { error: 'A voz local está sendo preparada; usando a voz do aparelho.', fallback: true });
-      }
+      // Voz única: Razo (Piper), processada no servidor. Sem voz do navegador e sem troca silenciosa.
       try {
-        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
-          method: 'POST',
-          headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-          body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.42, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true } }),
-          signal: AbortSignal.timeout(45000),
-        });
-        if (!r.ok) {
-          const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 500) });
-          const why = explainElevenLabs(r.status, detail);
-          if (['unusual_activity', 'auth', 'quota', 'payment', 'paid_voice', 'voice_not_found'].includes(why.code)) elevenPausedUntil = Date.now() + 10 * 60_000;
-          if (await sendLocal()) return;
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: why.message, code: why.code, fallback: true });
-        }
-        const audio = Buffer.from(await r.arrayBuffer());
-        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-        return res.end(audio);
+        if (!piper) throw new Error('A voz Razo está desativada no servidor.');
+        await piper.waitReady(45000);
+        const wav = await piper.synthesize(text);
+        res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'piper-razo' });
+        return res.end(wav);
       } catch (err) {
-        log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
-        if (await sendLocal()) return;
-        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.', fallback: true });
+        log({ level: 'warn', event: 'razo_voice_failed', message: String(err && err.message) });
+        return sendJson(res, 503, { error: err.message || 'A voz Razo não está disponível no momento.' });
       }
     }
 
