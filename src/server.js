@@ -367,34 +367,42 @@ function createServer(cfg) {
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = typeof b.text === 'string' ? b.text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) : '';
+      const text = typeof b.text === 'string' ? b.text.replace(/[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200D\\uFE0E\\uFE0F\\u20E3]/gu, '').replace(/\\s{2,}/g, ' ').trim().slice(0, 5000) : '';
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      const key = String(cfg.env.AZURE_SPEECH_KEY || '').trim();
-      const region = String(cfg.env.AZURE_SPEECH_REGION || '').trim();
-      if (!key || !region) return sendJson(res, 503, { error: 'Configure AZURE_SPEECH_KEY e AZURE_SPEECH_REGION no Render.' });
-      const escapeXml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-      const ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR"><voice name="pt-BR-NicolauNeural"><prosody rate="0%" pitch="0%">' + escapeXml(text) + '</prosody></voice></speak>';
+      const key = String(cfg.env.FISH_API_KEY || '').trim();
+      if (!key) return sendJson(res, 503, { error: 'Configure FISH_API_KEY no Render para ativar a voz da Nairbo.' });
       try {
-        const endpoint = 'https://' + encodeURIComponent(region) + '.tts.speech.microsoft.com/cognitiveservices/v1';
-        const r = await fetch(endpoint, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'Nairbo' }, body: ssml, signal: AbortSignal.timeout(45000) });
+        const r = await fetch('https://api.fish.audio/v1/tts', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + key,
+            'Content-Type': 'application/json',
+            model: 's3-pro-free'
+          },
+          body: JSON.stringify({
+            text,
+            reference_id: 'add7bcb8d3c8423bbfa152ca232aad6e',
+            format: 'mp3'
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level:'warn',event:'azure_speech_synthesis_error',status:r.status,detail:detail.slice(0,700) });
+          log({ level: 'warn', event: 'fish_audio_synthesis_error', status: r.status, detail: detail.slice(0, 700) });
           const message = r.status === 401 || r.status === 403
-            ? 'O Azure Speech recusou a chave. Confira AZURE_SPEECH_KEY e a região do recurso.'
-            : r.status === 404
-              ? 'A região configurada em AZURE_SPEECH_REGION não foi encontrada.'
-              : r.status === 429
-                ? 'A cota gratuita de voz do Azure foi atingida.'
-                : 'O Azure não conseguiu gerar a voz. Confira os logs do servidor.';
+            ? 'A Fish Audio recusou a FISH_API_KEY. Confira a chave no Render.'
+            : r.status === 429
+              ? 'A Fish Audio limitou temporariamente as solicitações. Aguarde e tente novamente.'
+              : 'A Fish Audio não conseguiu gerar a voz. Confira os logs do servidor.';
           return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const audio = Buffer.from(await r.arrayBuffer());
+        if (!audio.length) return sendJson(res, 502, { error: 'A Fish Audio retornou um áudio vazio.' });
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(audio);
       } catch (err) {
-        log({ level:'warn',event:'azure_speech_synthesis_failed',message:String(err && err.message) });
-        return sendJson(res, 502, { error:'Não consegui conectar ao serviço de voz do Azure.' });
+        log({ level: 'warn', event: 'fish_audio_synthesis_failed', message: String(err && err.message) });
+        return sendJson(res, 502, { error: 'Não consegui conectar à Fish Audio.' });
       }
     }
 
