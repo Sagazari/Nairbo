@@ -343,6 +343,7 @@ function createServer(cfg) {
       try {
         const form = new FormData();
         form.append('audio', new Blob([audio], { type: 'audio/wav' }), 'voice.wav');
+        form.append('language', 'pt-BR');
         form.append('ignore_timestamps', 'true');
         const r = await fetch('https://api.fish.audio/v1/asr', {
           method: 'POST',
