@@ -15,7 +15,7 @@ const URL_BASE = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-mo
 const RAZO_REPO = process.env.NAIRBO_VOICE_REPO || 'Lucasllfs/Razo-piper-voice';
 const HF = process.env.NAIRBO_HF_HOST || 'https://huggingface.co'; // configurável para testes
 const RAZO_REVISION = '41970eedd12125db017f94678a75b56090b0a38c';
-const RAZO_MIRROR = (process.env.NAIRBO_RAZO_MIRROR_BASE || 'https://github.com/Sagazari/Nairbo/releases/download/razo-v1').replace(/\\/$/, '');
+const RAZO_MIRROR = (process.env.NAIRBO_RAZO_MIRROR_BASE || 'https://github.com/Sagazari/Nairbo/releases/download/razo-v1').replace(/\/+$/, '');
 const RAZO_SHA256 = '91c815ae67edd7fbdd37925e3639a6c3dc5f57e58034223caac2a5ec5ecf548f';
 const RAZO_SIZE = 63516050;
 
