@@ -1,4 +1,4 @@
-/* Gerenciamento de API Keys e documentação da API REST. */
+/* Gerenciamento de Chaves API e documentação da API REST. */
 (function () {
   const { h, icon, toast, api } = UI;
   const P = (window.Pages = window.Pages || {});
@@ -11,10 +11,10 @@
 
   P['api-keys'] = async () => {
     const root = h('div', { class: 'page narrow-page api-keys-page' });
-    const header = h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'API Keys' }), h('p', { class: 'muted', text: 'Conecte lojas, aplicativos e sistemas externos à sua conta Nairbo.' })));
+    const header = h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Chaves API' }), h('p', { class: 'muted', text: 'Conecte lojas, aplicativos e sistemas externos à sua conta Nairbo.' })));
     const notice = h('div', { class: 'callout', text: 'Sua chave dá acesso para criar lançamentos financeiros na sua conta. Nunca compartilhe a chave no navegador ou em repositórios públicos.' });
     const name = h('input', { class: 'input', type: 'text', maxlength: 50, minlength: 2, required: true, placeholder: 'Ex.: Minha loja virtual', autocomplete: 'off' });
-    const createButton = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus'), ' Criar API Key');
+    const createButton = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus'), ' Criar chave API');
     const form = h('form', { class: 'panel api-key-form' }, h('div', { class: 'set-head' }, h('h2', { text: 'Criar uma nova chave' }), h('p', { class: 'muted', text: 'Escolha um nome para identificar onde ela será utilizada.' })), h('label', { class: 'field' }, h('span', { text: 'Nome da chave' }), name), createButton);
     const secretBox = h('section', { class: 'panel api-key-secret', hidden: true });
     const listBox = h('section', { class: 'panel api-key-list' });
@@ -31,7 +31,7 @@
     async function refreshList() {
       const result = await api('GET', '/api/keys');
       const items = result.keys || [];
-      listBox.replaceChildren(h('div', { class: 'set-head' }, h('h2', { text: 'Suas chaves' }), h('p', { class: 'muted', text: items.length ? 'As chaves são exibidas parcialmente. O segredo completo só aparece no momento da criação.' : 'Você ainda não criou nenhuma API Key.' })));
+      listBox.replaceChildren(h('div', { class: 'set-head' }, h('h2', { text: 'Suas chaves' }), h('p', { class: 'muted', text: items.length ? 'As chaves são exibidas parcialmente. O segredo completo só aparece no momento da criação.' : 'Você ainda não criou nenhuma chave API.' })));
       if (!items.length) return;
       const rows = h('ul', { class: 'rows' });
       for (const item of items) {
@@ -40,7 +40,7 @@
         const controls = h('div', { class: 'row-end' }, h('span', { class: 'tag ' + (item.active ? 'pos' : ''), text: state }));
         if (item.active) controls.append(h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => {
           if (!window.confirm('Revogar a chave "' + item.name + '"? As integrações que usam essa chave deixarão de funcionar.')) return;
-          try { await api('DELETE', '/api/keys/' + item.id); toast('API Key revogada.'); await refreshList(); }
+          try { await api('DELETE', '/api/keys/' + item.id); toast('Chave API revogada.'); await refreshList(); }
           catch (error) { toast(error.message || 'Não consegui revogar a chave.', { error: true }); }
         } }, icon('trash'), ' Revogar'));
         rows.append(h('li', { class: 'row-line' }, meta, controls));
@@ -55,7 +55,7 @@
         const result = await api('POST', '/api/keys', { name: name.value });
         secretBox.hidden = false;
         secretBox.replaceChildren(
-          h('div', { class: 'set-head' }, h('h2', { text: 'Sua API Key foi criada' }), h('p', { class: 'muted', text: 'Copie e guarde agora. Por segurança, a chave completa não será mostrada novamente.' })),
+          h('div', { class: 'set-head' }, h('h2', { text: 'Sua chave API foi criada' }), h('p', { class: 'muted', text: 'Copie e guarde agora. Por segurança, a chave completa não será mostrada novamente.' })),
           h('code', { class: 'api-key-value', text: result.key }),
           h('div', { class: 'api-key-actions' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => copy(result.key) }, icon('copy'), ' Copiar chave'))
         );
