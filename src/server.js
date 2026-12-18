@@ -379,8 +379,8 @@ function createServer(cfg) {
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
       const text = typeof b.text === 'string' ? b.text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) : '';
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      const key = cfg.env.ELEVENLABS_API_KEY || '';
-      const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
+      const key = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
+      const voiceId = String(cfg.env.ELEVENLABS_VOICE_ID || '').trim();
       if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
       try {
         const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?optimize_streaming_latency=3', {
@@ -391,8 +391,17 @@ function createServer(cfg) {
         });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'voice_provider_error', status: r.status });
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de voz atingido. Tente novamente mais tarde.' : 'A ElevenLabs não conseguiu gerar o áudio. Confira a configuração da voz.' });
+          log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 700) });
+          const message = r.status === 401 || r.status === 403
+            ? 'A ElevenLabs recusou a API Key. A chave está sendo enviada, mas não foi autorizada.'
+            : r.status === 404
+              ? 'O Voice ID não foi encontrado na ElevenLabs. Confira ELEVENLABS_VOICE_ID.'
+              : r.status === 422
+                ? 'A ElevenLabs rejeitou as configurações ou o modelo de voz.'
+                : r.status === 429
+                  ? 'Limite de voz atingido. Tente novamente mais tarde.'
+                  : 'A ElevenLabs não conseguiu gerar o áudio. Confira os logs do servidor.';
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const audio = Buffer.from(await r.arrayBuffer());
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
