@@ -127,6 +127,17 @@ function createServer(cfg) {
   }
 
   const server = http.createServer(async (req, res) => {
+    if (cfg.cloud?.enabled) {
+      const originalEnd = res.end.bind(res);
+      let ending = false;
+      res.end = (...args) => {
+        if (ending) return res;
+        ending = true;
+        cfg.cloud.sync().catch((err) => log({ level: 'error', event: 'cloud_persist_failed', message: String(err?.message || err) }))
+          .finally(() => originalEnd(...args));
+        return res;
+      };
+    }
     const started = Date.now();
     try {
       headers(req, res);
