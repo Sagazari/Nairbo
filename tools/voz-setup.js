@@ -68,7 +68,7 @@ async function main() {
       fs.writeFileSync(path.join(razoDir, 'razo.onnx.tmp'), Buffer.concat([model, metadataBytes(config)]));
       fs.rmSync(path.join(razoDir, 'razo.tmp'), { force: true });
       fs.renameSync(path.join(razoDir, 'razo.onnx.tmp'), path.join(razoDir, 'razo.onnx')); // só existe se tudo deu certo
-    } catch (e) { console.error('Voz Razo indisponível, usando a faber: ' + e.message); fs.rmSync(razoDir, { recursive: true, force: true }); }
+    } catch (e) { fs.rmSync(razoDir, { recursive: true, force: true }); throw new Error('Não foi possível instalar a voz Razo: ' + e.message); }
   }
   console.log('Voz local pronta em ' + dir);
 }
