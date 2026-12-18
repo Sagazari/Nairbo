@@ -33,7 +33,8 @@ function metadataBytes(config) {
 }
 
 async function download(url, dest) {
-  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(300000) });
+  const downloadUrl = url.includes('huggingface.co/') && !url.includes('?') ? `${url}?download=true` : url;
+  const res = await fetch(downloadUrl, { redirect: 'follow', cache: 'no-store', headers: { 'User-Agent': 'Nairbo-Voice-Installer/1.0', Accept: 'application/octet-stream' }, signal: AbortSignal.timeout(300000) });
   if (!res.ok) throw new Error(`download falhou (${res.status}): ${url}`);
   // Grava em disco aos poucos: não segura 70 MB na memória (o Render grátis tem 512 MB no total).
   await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(dest));
