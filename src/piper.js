@@ -3,8 +3,7 @@
 // via sherpa-onnx. O pacote e a voz são baixados uma vez por tools/voz-setup.js (no build ou, se faltar, em segundo plano).
 const fs = require('node:fs');
 const path = require('node:path');
-const { Worker } = require('node:worker_threads');
-const { spawn } = require('node:child_process');
+const { spawn, fork } = require('node:child_process');
 
 const MODEL_DIR_NAME = 'vits-piper-pt_BR-faber-medium';
 const MODEL_FILE = 'pt_BR-faber-medium.onnx';
@@ -57,14 +56,31 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   let worker = null, sampleRate = 22050, seq = 0, startPromise = null, lastError = '';
   const pending = new Map();
 
+  // A síntese roda em um processo próprio; ocioso por IDLE_MS, ele é encerrado para liberar a memória do servidor.
+  const IDLE_MS = Number(process.env.NAIRBO_VOICE_IDLE_MS) || 4 * 60_000;
+  let idleTimer = null;
+  // O ONNX Runtime reserva memória a cada tamanho novo de frase e não devolve. Reiniciamos o processo da voz antes de passar do limite.
+  const RSS_LIMIT_MB = Number(process.env.NAIRBO_VOICE_RSS_MB) || 300;
+  const childRssMb = () => { try { const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync(`/proc/${worker.pid}/status`, 'utf8')); return m ? Number(m[1]) / 1024 : 0; } catch { return 0; } };
+  async function recycleIfHeavy() {
+    if (!worker || pending.size) return;
+    const mb = childRssMb();
+    if (mb > RSS_LIMIT_MB) { log({ level: 'info', event: 'piper_recycle', rssMb: Math.round(mb) }); stopWorker(); await startWorker(); }
+  }
+  const armIdle = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (state === 'ready' && !pending.size) { log({ level: 'info', event: 'piper_idle_unload' }); stopWorker(); } else armIdle(); }, IDLE_MS); idleTimer.unref?.(); };
+  function stopWorker() { clearTimeout(idleTimer); const w = worker; worker = null; startPromise = null; if (state === 'ready' || state === 'starting') state = 'idle'; if (w) { w.removeAllListeners('exit'); w.kill(); } }
   function startWorker() {
     if (startPromise) return startPromise;
     state = 'starting';
     startPromise = new Promise((resolve, reject) => {
-      const w = new Worker(path.join(__dirname, 'piper-worker.js'), { workerData: { voiceDir, modelDir, modelFile: MODEL_FILE } });
-      w.once('message', (m) => { if (m.ready) { worker = w; sampleRate = m.sampleRate; voiceName = m.voice; state = 'ready'; log({ level: 'info', event: 'piper_ready', voice: m.voice }); w.on('message', onResult); resolve(); } });
-      const fail = (e) => { state = 'error'; errorAt = Date.now(); lastError = String(e && e.message || e); startPromise = null; worker = null; for (const [, p] of pending) p.reject(new Error(lastError)); pending.clear(); reject(new Error(lastError)); log({ level: 'warn', event: 'piper_worker_failed', message: lastError }); };
-      w.once('error', fail); w.once('exit', (c) => { if (state === 'ready') fail(new Error('worker saiu ' + c)); });
+      const w = fork(path.join(__dirname, 'piper-worker.js'), [], { serialization: 'advanced', execArgv: ['--max-old-space-size=96'], env: { ...process.env, PIPER_CFG: JSON.stringify({ voiceDir, modelDir }) }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+      let stderr = ''; w.stderr.on('data', (d) => { stderr = (stderr + d).slice(-1500); });
+      const fail = (e) => { if (state === 'error') return; state = 'error'; errorAt = Date.now(); lastError = String(e && e.message || e); startPromise = null; worker = null; clearTimeout(idleTimer); for (const [, p] of pending) p.reject(new Error(lastError)); pending.clear(); reject(new Error(lastError)); log({ level: 'warn', event: 'piper_worker_failed', message: lastError, stderr: stderr.slice(-600) }); };
+      w.on('message', (m) => {
+        if (m.ready) { worker = w; sampleRate = m.sampleRate; voiceName = m.voice; state = 'ready'; log({ level: 'info', event: 'piper_ready', voice: m.voice }); armIdle(); resolve(); }
+        else onResult(m);
+      });
+      w.once('error', fail); w.once('exit', (c) => fail(new Error('A voz encerrou inesperadamente (' + c + ')' + (stderr ? ': ' + stderr.trim().split('\n').pop().slice(0, 160) : ''))));
     });
     startPromise.catch(() => {});
     return startPromise;
@@ -72,11 +88,11 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   function onResult(m) { const p = pending.get(m.id); if (!p) return; pending.delete(m.id); m.error ? p.reject(new Error(m.error)) : p.resolve(m); }
 
   // Instala o pacote + a voz em segundo plano, sem travar o servidor.
-  function ensure() {
+  function ensure(opts = {}) {
     if (state === 'installing' || state === 'starting' || state === 'ready') return;
     // Falha anterior: espera 60 s antes de tentar de novo (rede/instalação podem ter sido instabilidade passageira).
     if (state === 'error' && Date.now() - errorAt < 60_000) return;
-    if (installed() && preferredInstalled()) { startWorker().catch(() => {}); return; }
+    if (installed() && preferredInstalled()) { if (!opts.installOnly) startWorker().catch(() => {}); return; }
     if (!setupScript) { if (installed()) { startWorker().catch(() => {}); return; } state = 'error'; lastError = 'voz não instalada'; return; }
     state = 'installing';
     log({ level: 'info', event: 'piper_install_start' });
@@ -88,7 +104,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     child.stdout.on('data', keep); child.stderr.on('data', keep);
     const fail = (why) => { state = 'error'; errorAt = Date.now(); lastError = why; log({ level: 'warn', event: 'piper_install_failed', message: why, output: output.slice(-1500) }); };
     child.on('exit', (code) => {
-      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done', voice: preferredInstalled() ? 'razo' : 'ausente' }); startWorker().catch(() => {}); }
+      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done', voice: preferredInstalled() ? 'razo' : 'ausente' }); if (!opts.installOnly) startWorker().catch(() => {}); }
       else {
         // Mostra o motivo real (última linha de erro), não só o código de saída.
         const reason = output.trim().split('\n').reverse().find((l) => l.trim() && !/^npm (notice|warn)/i.test(l.trim()));
@@ -98,15 +114,16 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     child.on('error', (e) => fail('Não consegui iniciar a instalação da voz: ' + e.message));
   }
 
-  const gen = (text, speed) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); worker.postMessage({ id, text, speed }); });
+  const gen = (text, speed) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); worker.send({ id, text, speed }); armIdle(); });
 
-  async function synthesize(raw, { speed = 1.0, maxChars = 3000 } = {}) {
+  async function synthesize(raw, { speed = 1.0, maxChars = 900 } = {}) {
     if (state !== 'ready') { ensure(); throw Object.assign(new Error('A voz local ainda está sendo preparada.'), { notReady: true }); }
     const text = prepareText(raw).slice(0, maxChars);
     if (!text) throw new Error('Sem texto para falar.');
     const chunks = [];
     let total = 0;
-    for (const sentence of splitSentences(text)) {
+    for (const sentence of splitSentences(text, 200)) {
+      await recycleIfHeavy();
       const r = await gen(sentence, speed);
       chunks.push(r.samples); total += r.samples.length;
       // pausa curta entre frases
@@ -130,7 +147,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     });
   }
 
-  return { ensure, waitReady, synthesize, status: () => ({ state, error: lastError, voice: voiceName }), isReady: () => state === 'ready', close: () => worker && worker.terminate() };
+  return { ensure, waitReady, synthesize, status: () => ({ state, error: lastError, voice: voiceName }), isReady: () => state === 'ready', close: () => stopWorker() };
 }
 
 module.exports = { createPiper, prepareText, splitSentences, encodeWav, MODEL_DIR_NAME, MODEL_FILE };
