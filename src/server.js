@@ -42,7 +42,7 @@ function createServer(cfg) {
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
-  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
+  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
@@ -429,7 +429,7 @@ function createServer(cfg) {
     }
 
     if (pathname === '/api/voice/speech' && m === 'POST') {
-      if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
+      if (!L.speech.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
       const text = cleanSpeechText(b.text);
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
@@ -437,7 +437,7 @@ function createServer(cfg) {
       try {
         if (!piper) throw new Error('A voz Razo está desativada no servidor.');
         await piper.waitReady(45000);
-        const wav = await piper.synthesize(text);
+        const wav = await piper.synthesize(text, { speed: 1.08 });
         res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'piper-razo' });
         return res.end(wav);
       } catch (err) {

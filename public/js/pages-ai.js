@@ -404,7 +404,7 @@
             stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
           }
         } else if (!speechStartedAt) voiceCandidateAt = 0;
-        else if (now - lastVoiceAt > 1100) {
+        else if (now - lastVoiceAt > 850) {
           const duration = lastVoiceAt - speechStartedAt;
           speechStartedAt = 0; voiceCandidateAt = 0;
           // Fecha o trecho gravado após a fala; o onstop envia o WAV ao Scribe.
@@ -446,33 +446,80 @@
       visualFrame=requestAnimationFrame(drawVoice);
     };
     const cleanSpeech = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000);
-    const speakAnswer = async (text) => {
-      if (!voiceMode || !text || !text.trim()) return;
-      const token = ++voiceOutputToken;
-      voiceOutputPending = true; voiceBusy = true;
-      const resumeInput = () => {
-        if (token !== voiceOutputToken) return;
-        currentAudio = null; voiceOutputPending = false; voiceBusy = false;
-        if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
-      };
-      try {
-        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: cleanSpeech(text) }), signal: AbortSignal.timeout(50000) });
-        if (!response.ok) {
-          const info = await response.json().catch(() => ({}));
-          if (token !== voiceOutputToken || !voiceMode) return;
-          throw new Error(info.error || 'A voz Razo não está disponível no momento.');
-        }
-        if (token !== voiceOutputToken || !voiceMode) return;
-        const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
-        audio.__nairboUrl = audioUrl; currentAudio = audio;
-        audio.addEventListener('ended', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
-        audio.addEventListener('error', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
-        if (analyser) { try { const out = audioCtx.createMediaElementSource(audio); outputAnalyser = audioCtx.createAnalyser(); outputAnalyser.fftSize = 512; out.connect(outputAnalyser); out.connect(audioCtx.destination); } catch { /* o áudio continua mesmo sem visualização */ } }
-        await audio.play(); voiceStatus.textContent = 'Falando…';
-      } catch (e) {
-        if (token === voiceOutputToken) { voiceOutputPending = false; voiceBusy = false; voiceStatus.textContent = e.message || 'Não consegui reproduzir a resposta.'; if (voiceMode && !muted && micStream) startRecorder(); }
-      }
+    // Fala em streaming: cada frase completa vira áudio assim que chega, sem esperar a resposta inteira.
+    const vs = { token: 0, raw: '', pending: '', fence: false, items: [], playing: false, ended: false, spoken: 0 };
+    const vsBegin = () => { vs.token = ++voiceOutputToken; vs.raw = ''; vs.pending = ''; vs.fence = false; vs.items = []; vs.playing = false; vs.ended = false; vs.spoken = 0; };
+    const fetchSpeech = async (text) => {
+      const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(50000) });
+      if (!response.ok) { const info = await response.json().catch(() => ({})); throw new Error(info.error || 'A voz Razo não está disponível no momento.'); }
+      return response.blob();
     };
+    const playBlob = (blob, token) => new Promise((resolve) => {
+      const url = URL.createObjectURL(blob), audio = new Audio(url);
+      audio.__nairboUrl = url; currentAudio = audio;
+      const end = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.addEventListener('ended', end, { once: true }); audio.addEventListener('error', end, { once: true });
+      if (analyser) { try { const out = audioCtx.createMediaElementSource(audio); outputAnalyser = audioCtx.createAnalyser(); outputAnalyser.fftSize = 512; out.connect(outputAnalyser); out.connect(audioCtx.destination); } catch { /* o áudio continua mesmo sem o visualizador */ } }
+      if (token !== voiceOutputToken) return end();
+      audio.play().then(() => { voiceStatus.textContent = 'Falando…'; }).catch(end);
+    });
+    const vsResume = (token, message) => {
+      if (token !== voiceOutputToken) return;
+      currentAudio = null; voiceOutputPending = false; voiceBusy = false;
+      if (message) voiceStatus.textContent = message;
+      if (voiceMode && !muted && micStream) { if (!message) voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
+    };
+    const vsPlay = async () => {
+      if (vs.playing) return; vs.playing = true;
+      const token = vs.token; let failure = '';
+      while (token === voiceOutputToken && voiceMode) {
+        const item = vs.items.shift();
+        if (!item) { if (vs.ended) break; await new Promise((r) => setTimeout(r, 50)); continue; }
+        let blob; try { blob = await item; } catch (e) { failure = e.message || 'Não consegui gerar a voz agora.'; break; }
+        if (token !== voiceOutputToken) return;
+        await playBlob(blob, token);
+      }
+      vs.playing = false;
+      vsResume(token, failure);
+    };
+    const vsSend = (sentence) => {
+      const clean = cleanSpeech(sentence);
+      if (!clean || !/[\p{L}\p{N}]/u.test(clean)) return;
+      const request = fetchSpeech(clean); request.catch(() => {});
+      vs.items.push(request); vs.spoken++; voiceOutputPending = true; voiceBusy = true;
+      vsPlay();
+    };
+    const vsDrain = (final) => {
+      for (;;) {
+        const p = vs.pending;
+        const sent = /^([\s\S]{20,}?[.!?…]+["')\]]*)(?=\s)/.exec(p), line = /^([\s\S]{12,}?)\n+/.exec(p);
+        let cut = 0;
+        if (sent) cut = sent[1].length;
+        if (line && (!cut || line[1].length < cut)) cut = line[0].length;
+        if (!cut && p.length > 240) { const c = p.lastIndexOf(',', 240); cut = c > 80 ? c + 1 : p.lastIndexOf(' ', 240) > 0 ? p.lastIndexOf(' ', 240) : 240; }
+        if (!cut) break;
+        vs.pending = p.slice(cut).replace(/^\s+/, ''); vsSend(p.slice(0, cut));
+      }
+      if (final) { const rest = vs.pending; vs.pending = ''; vsSend(rest); }
+    };
+    const vsFeed = (chunk) => {
+      if (!voiceMode || vs.token !== voiceOutputToken) return;
+      vs.raw += chunk;
+      for (;;) {
+        const i = vs.raw.indexOf('```');
+        if (vs.fence) { if (i < 0) { vs.raw = vs.raw.slice(-2); break; } vs.raw = vs.raw.slice(i + 3); vs.fence = false; continue; }   // código não é falado
+        if (i < 0) { const tail = /`{1,2}$/.exec(vs.raw), cut = tail ? vs.raw.length - tail[0].length : vs.raw.length; vs.pending += vs.raw.slice(0, cut); vs.raw = vs.raw.slice(cut); break; }
+        vs.pending += vs.raw.slice(0, i); vs.raw = vs.raw.slice(i + 3); vs.fence = true;
+      }
+      vsDrain(false);
+    };
+    const vsFlush = () => {
+      if (!voiceMode || vs.token !== voiceOutputToken || vs.ended) return;
+      if (!vs.fence) { vs.pending += vs.raw; } vs.raw = '';
+      vsDrain(true); vs.ended = true;
+      if (!vs.spoken && !vs.playing) vsResume(vs.token);
+    };
+    const speakAnswer = (text) => { if (!voiceMode || !text || !text.trim()) return; vsBegin(); vsFeed(text); vsFlush(); };
     const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
@@ -528,7 +575,7 @@
           item.detail ? h('pre', { text: String(item.detail).slice(0, 5000) }) : null))));
       b.body.append(h('div', { class: 'error-box' }, head, details));
     }
-    const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) { b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); speakAnswer(text); } };
+    const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) { b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); if (!vs.spoken || vs.token !== voiceOutputToken) speakAnswer(text); } };
     // Preenche um bloco da IA com uma resposta já salva.
     function fill(b, m) {
       b.steps.replaceChildren(); b.fl.replaceChildren(); b.research.replaceChildren(); b._webResearch = null;
@@ -561,7 +608,7 @@
     // Acompanha a resposta. Se a conexão cair, reconecta: o servidor continua gerando.
     async function follow(b, res) {
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
-      let statusSeen = 0, answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
+      let streamedVoice = false, statusSeen = 0, answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
       const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; const privateView = answer.replace(/```nairbo[\s\S]*$/i, ''); b.body.replaceChildren(markdown(privateView)); if (near) toEnd(); };
       // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
       let queue = [], timer = 0;
@@ -573,12 +620,12 @@
       };
       const setStatus = (text, kind) => { queue = [...queue.slice(-3), { text, kind: kind || stageOf(text) }]; if (!timer) show(); };
       const hush = () => { clearTimeout(timer); timer = 0; queue = []; b.thinking.remove(); };
-      const reset = () => { answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
+      const reset = () => { if (streamedVoice) { vsBegin(); } answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
       const handle = (ev) => {
         if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
         else if (ev.t === 'status') { setStatus(ev.text, ev.kind); if (++statusSeen > 1) voiceWorkStart(ev.text); }
         else if (ev.t === 'step') { step(b, ev.label, ev.ok); if (voiceWorking) workStep.textContent = ev.label; }
-        else if (ev.t === 'text') { if (ev.v.trim()) hush(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
+        else if (ev.t === 'text') { if (ev.v.trim()) hush(); if (voiceMode) { if (!streamedVoice) { vsBegin(); streamedVoice = true; } vsFeed(ev.v); } answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
@@ -617,7 +664,7 @@
           res = null;
         } catch { res = null; }
       }
-      hush(); voiceWorkEnd();
+      hush(); voiceWorkEnd(); if (streamedVoice) vsFlush();
       if (frame) cancelAnimationFrame(frame);
       const errs = [...b.body.querySelectorAll(':scope > .error-box, :scope > p.error-text, :scope > p.muted')];
       if (answer) b.body.replaceChildren(markdown(answer), ...errs);
