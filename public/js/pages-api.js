@@ -21,7 +21,7 @@
     const docs = h('section', { class: 'panel api-key-docs' },
       h('div', { class: 'set-head' }, h('h2', { text: 'Comece a integrar' }), h('p', { class: 'muted', text: 'Quando uma compra for confirmada no seu sistema, envie um lançamento para a Nairbo.' })),
       h('p', { class: 'muted', text: 'Endpoint para registrar uma entrada ou saída:' }),
-      h('pre', { class: 'api-code', text: 'POST ' + location.origin + '/api/v1/transactions\\nAuthorization: Bearer nb_SUA_API_KEY\\nContent-Type: application/json' }),
+      h('pre', { class: 'api-code', text: 'POST ' + location.origin + '/api/v1/transactions\nAuthorization: Bearer nb_SUA_API_KEY\nContent-Type: application/json' }),
       h('p', { class: 'muted', text: 'Exemplo de corpo JSON:' }),
       h('pre', { class: 'api-code', text: JSON.stringify({ type: 'income', description: 'Venda de produto', amount: 149.90, category: 'Vendas', external_id: 'pedido_1024' }, null, 2) }),
       h('p', { class: 'hint', text: 'amount é informado em reais. external_id evita registrar a mesma venda duas vezes. Se wallet_id não for informado, a primeira carteira ativa será utilizada.' }),
