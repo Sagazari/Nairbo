@@ -25,9 +25,9 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
-      - key: ELEVENLABS_API_KEY
+      - key: AZURE_SPEECH_KEY
         sync: false
-      - key: ELEVENLABS_VOICE_ID
+      - key: AZURE_SPEECH_REGION
         sync: false
       # E-mails (confirmados na conta) de quem responde os chamados de suporte, separados por vírgula.
       - key: SUPPORT_EMAILS
