@@ -53,7 +53,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   const installed = () => fs.existsSync(path.join(modelDir, MODEL_FILE)) && fs.existsSync(path.join(voiceDir, 'node_modules', 'sherpa-onnx-node'));
   const preferredInstalled = () => fs.existsSync(path.join(voiceDir, 'razo', 'razo.onnx'));
   let state = 'idle'; // idle | installing | starting | ready | error
-  let voiceName = '';
+  let voiceName = '', errorAt = 0;
   let worker = null, sampleRate = 22050, seq = 0, startPromise = null, lastError = '';
   const pending = new Map();
 
@@ -63,7 +63,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     startPromise = new Promise((resolve, reject) => {
       const w = new Worker(path.join(__dirname, 'piper-worker.js'), { workerData: { voiceDir, modelDir, modelFile: MODEL_FILE } });
       w.once('message', (m) => { if (m.ready) { worker = w; sampleRate = m.sampleRate; voiceName = m.voice; state = 'ready'; log({ level: 'info', event: 'piper_ready', voice: m.voice }); w.on('message', onResult); resolve(); } });
-      const fail = (e) => { state = 'error'; lastError = String(e && e.message || e); startPromise = null; worker = null; for (const [, p] of pending) p.reject(new Error(lastError)); pending.clear(); reject(new Error(lastError)); log({ level: 'warn', event: 'piper_worker_failed', message: lastError }); };
+      const fail = (e) => { state = 'error'; errorAt = Date.now(); lastError = String(e && e.message || e); startPromise = null; worker = null; for (const [, p] of pending) p.reject(new Error(lastError)); pending.clear(); reject(new Error(lastError)); log({ level: 'warn', event: 'piper_worker_failed', message: lastError }); };
       w.once('error', fail); w.once('exit', (c) => { if (state === 'ready') fail(new Error('worker saiu ' + c)); });
     });
     startPromise.catch(() => {});
@@ -74,16 +74,28 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   // Instala o pacote + a voz em segundo plano, sem travar o servidor.
   function ensure() {
     if (state === 'installing' || state === 'starting' || state === 'ready') return;
+    // Falha anterior: espera 60 s antes de tentar de novo (rede/instalação podem ter sido instabilidade passageira).
+    if (state === 'error' && Date.now() - errorAt < 60_000) return;
     if (installed() && preferredInstalled()) { startWorker().catch(() => {}); return; }
     if (!setupScript) { if (installed()) { startWorker().catch(() => {}); return; } state = 'error'; lastError = 'voz não instalada'; return; }
     state = 'installing';
     log({ level: 'info', event: 'piper_install_start' });
-    const child = spawn(process.execPath, [setupScript, voiceDir], { stdio: 'ignore' });
+    // O npm precisa de uma pasta de cache gravável; no Render o HOME pode não ser.
+    const env = { ...process.env, npm_config_cache: path.join(voiceDir, '.npm-cache'), HOME: process.env.HOME && fs.existsSync(process.env.HOME) ? process.env.HOME : voiceDir };
+    const child = spawn(process.execPath, [setupScript, voiceDir], { stdio: ['ignore', 'pipe', 'pipe'], env });
+    let output = '';
+    const keep = (d) => { output = (output + d).slice(-4000); };
+    child.stdout.on('data', keep); child.stderr.on('data', keep);
+    const fail = (why) => { state = 'error'; errorAt = Date.now(); lastError = why; log({ level: 'warn', event: 'piper_install_failed', message: why, output: output.slice(-1500) }); };
     child.on('exit', (code) => {
-      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done', voice: preferredInstalled() ? 'cadu' : 'fallback' }); startWorker().catch(() => {}); }
-      else { state = 'error'; lastError = 'instalação falhou (' + code + ')'; log({ level: 'warn', event: 'piper_install_failed', code }); }
+      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done', voice: preferredInstalled() ? 'razo' : 'ausente' }); startWorker().catch(() => {}); }
+      else {
+        // Mostra o motivo real (última linha de erro), não só o código de saída.
+        const reason = output.trim().split('\n').reverse().find((l) => l.trim() && !/^npm (notice|warn)/i.test(l.trim()));
+        fail('Instalação da voz falhou' + (reason ? ': ' + reason.trim().slice(0, 220) : ` (${code})`));
+      }
     });
-    child.on('error', (e) => { state = 'error'; lastError = String(e.message); });
+    child.on('error', (e) => fail('Não consegui iniciar a instalação da voz: ' + e.message));
   }
 
   const gen = (text, speed) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); worker.postMessage({ id, text, speed }); });
