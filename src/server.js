@@ -133,8 +133,15 @@ function createServer(cfg) {
       res.end = (...args) => {
         if (ending) return res;
         ending = true;
-        cfg.cloud.sync().catch((err) => log({ level: 'error', event: 'cloud_persist_failed', message: String(err?.message || err) }))
-          .finally(() => originalEnd(...args));
+        cfg.cloud.sync().catch((err) => {
+          log({ level: 'error', event: 'cloud_persist_failed', message: String(err?.message || err) });
+          if (!res.headersSent) {
+            res.statusCode = 503;
+            res.removeHeader('Content-Length');
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            args = [JSON.stringify({ error: 'Não foi possível salvar seus dados no banco. Tente novamente.' })];
+          }
+        }).finally(() => originalEnd(...args));
         return res;
       };
     }
