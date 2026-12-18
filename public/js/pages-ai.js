@@ -245,70 +245,78 @@
     const STOP_WORK = /\b(para|pare|parar|cancela|cancele|cancelar|chega|interrompe|interrompa|esquece|deixa pra l[aá])\b/i;
     const END_VOICE = /\b(encerrar|encerra|encerre|finalizar|finaliza|terminar a conversa|termina a conversa|sair do voice|fechar o voice|fecha o voice|voltar pro chat|volta pro chat|voltar para o chat|volta para o chat|sair da voz|desligar a voz|desliga a voz|pode parar por aqui|vamos encerrar)\b/i;
     let voiceEnergy = 0, muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
-    let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechRecognition = null, recognitionStarting = false, micSource = null, micFilter = null;
+    let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
       voiceOutputToken++;
       if (currentAudio) { const audio = currentAudio; currentAudio = null; audio.pause(); audio.currentTime = 0; if (audio.__nairboUrl) URL.revokeObjectURL(audio.__nairboUrl); }
       voiceOutputPending = false; voiceBusy = false;
     };
     const releaseMic = () => { if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null; };
-    const startRecorder = () => {
-      if (!voiceMode || muted || voiceBusy || recognitionStarting) return;
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        voiceStatus.textContent = 'Reconhecimento de voz não disponível neste navegador. Use o Chrome atualizado.';
-        return;
-      }
+    const transcribeChunks = async (chunks, mime) => {
+      if (!chunks.length || voiceBusy) return;
+      voiceBusy = true; voiceStatus.textContent = 'Pensando…';
+      let audioContext = null;
       try {
-        if (!speechRecognition) {
-          speechRecognition = new SpeechRecognition();
-          speechRecognition.lang = 'pt-BR';
-          speechRecognition.continuous = false;
-          speechRecognition.interimResults = false;
-          speechRecognition.maxAlternatives = 1;
-          speechRecognition.onstart = () => { recognitionStarting = false; if (voiceMode && !muted) voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; };
-          speechRecognition.onresult = async (event) => {
-            const transcript = String(event.results?.[0]?.[0]?.transcript || '').trim();
-            if (transcript.length < 2) { voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.'; return; }
-            if (END_VOICE.test(transcript)) { closeVoice(); return; }
-            if (voiceWorking) {
-              if (STOP_WORK.test(transcript)) voiceStopWork();
-              else { voiceQueued = (voiceQueued + ' ' + transcript).trim(); voiceStatus.textContent = 'Já te respondo, só termino aqui.'; }
-              return;
+        const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+        // ElevenLabs Scribe recebe o WAV convertido para mono 16 kHz.
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
+          const targetRate = 16000, ratio = decoded.sampleRate / targetRate;
+          const frames = Math.max(1, Math.floor(decoded.length / ratio));
+          const mono = new Float32Array(frames);
+          for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+            const input = decoded.getChannelData(channel);
+            for (let i = 0; i < frames; i++) {
+              const pos = i * ratio, left = Math.floor(pos), right = Math.min(left + 1, input.length - 1), fraction = pos - left;
+              mono[i] += (input[left] * (1 - fraction) + input[right] * fraction) / decoded.numberOfChannels;
             }
-            voiceBusy = true;
-            voiceStatus.textContent = 'Pensando…';
-            try {
-              await send(transcript, [], selectedModel);
-              while (voiceQueued && voiceMode) { const next = voiceQueued; voiceQueued = ''; await send(next, [], selectedModel); }
-            } catch (error) {
-              voiceStatus.textContent = error?.message || 'Não consegui enviar sua fala. Tente novamente.';
-            } finally {
-              voiceBusy = false;
-              if (voiceMode && !muted) startRecorder();
-            }
-          };
-          speechRecognition.onerror = (event) => {
-            recognitionStarting = false;
-            if (!voiceMode || muted || event.error === 'aborted' || event.error === 'no-speech') return;
-            voiceStatus.textContent = event.error === 'not-allowed'
-              ? 'Permita o acesso ao microfone e ao reconhecimento de voz.'
-              : 'Não consegui reconhecer sua fala. Tente novamente.';
-          };
-          speechRecognition.onend = () => {
-            recognitionStarting = false;
-            if (voiceMode && !muted && !voiceBusy) setTimeout(() => startRecorder(), 250);
-          };
+          }
+          const wav = new ArrayBuffer(44 + frames * 2), view = new DataView(wav);
+          const write = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+          write(0,'RIFF'); view.setUint32(4,36 + frames * 2,true); write(8,'WAVE'); write(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true); view.setUint32(24,targetRate,true); view.setUint32(28,targetRate * 2,true); view.setUint16(32,2,true); view.setUint16(34,16,true); write(36,'data'); view.setUint32(40,frames * 2,true);
+          for (let i = 0; i < frames; i++) { const sample = Math.max(-1,Math.min(1,mono[i])); view.setInt16(44 + i * 2,sample < 0 ? sample * 32768 : sample * 32767,true); }
+          const wavBlob = new Blob([wav],{type:'audio/wav'});
+          const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(wavBlob);});
+          const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: dataUrl, mime: 'audio/wav' }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
+        const transcript = String(result.text || '').trim();
+        if (transcript.length >= 2) {
+          // Encerramento por voz: volta ao chat sem enviar a frase como uma nova pergunta.
+          if (END_VOICE.test(transcript)) { closeVoice(); return; }
+          if (voiceWorking) {
+            if (STOP_WORK.test(transcript)) voiceStopWork(); else { voiceQueued = (voiceQueued + ' ' + transcript).trim(); voiceStatus.textContent = 'Já te respondo, só termino aqui.'; }
+            return;
+          }
+          voiceStatus.textContent = 'Pensando…';
+          await send(transcript, [], selectedModel);
+          while (voiceQueued && voiceMode) { const next = voiceQueued; voiceQueued = ''; voiceStatus.textContent = 'Pensando…'; await send(next, [], selectedModel); }
+        } else voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.';
+      } catch (e) {
+        voiceStatus.textContent = e.message || 'Não consegui entender. Pode repetir.';
+      } finally {
+        try { if (audioContext && audioContext.state !== 'closed') await audioContext.close(); } catch {}
+        if (!voiceOutputPending) {
+          voiceBusy = false;
+          if (voiceMode && !muted && micStream) startRecorder();
         }
-        recognitionStarting = true;
-        speechRecognition.start();
-      } catch (error) {
-        recognitionStarting = false;
-        if (error?.name !== 'InvalidStateError') voiceStatus.textContent = 'Não consegui iniciar o reconhecimento de voz.';
       }
     };
+    const startRecorder = () => {
+      if (!micStream || muted || !voiceMode || voiceBusy || (speechRecorder && speechRecorder.state !== 'inactive')) return;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) => MediaRecorder.isTypeSupported(x));
+      speechRecorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+      speechChunks = [];
+      speechRecorder.ondataavailable = (e) => { if (e.data && e.data.size) speechChunks.push(e.data); };
+      speechRecorder.onstop = () => {
+        const parts = speechChunks.slice(); speechChunks = [];
+        if (discardRecorderStop) { discardRecorderStop = false; return; }
+        if (parts.length && voiceMode && !muted && !voiceBusy) transcribeChunks(parts, speechRecorder.mimeType);
+      };
+      speechRecorder.start(250);
+    };
     const startListening = async () => {
-      if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { voiceStatus.textContent = 'Use o Chrome atualizado para reconhecimento de voz.'; return; }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { voiceStatus.textContent = 'Seu navegador não permite usar o microfone.'; return; }
       try {
         if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
         if (!voiceMode) { releaseMic(); return; }
@@ -338,7 +346,7 @@
     }},icon('mic'));
     let voiceScreen;
     const closeVoice = () => {
-      try { speechRecognition?.stop(); } catch {}
+      try { if (speechRecorder && speechRecorder.state !== 'inactive') { discardRecorderStop = true; speechRecorder.stop(); } } catch {}
       clearTimeout(noiseCalibrationTimer); noiseCalibrationTimer = 0;
       stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
