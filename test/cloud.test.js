@@ -9,8 +9,10 @@ const { createCloud } = require('../src/cloud');
 test('Supabase restaura, sincroniza e remove arquivos da pasta de dados', async () => {
   const originalFetch = global.fetch;
   const rows = new Map();
+  const seenHeaders = [];
   global.fetch = async (input, options = {}) => {
     const url = new URL(input);
+    seenHeaders.push(options.headers || {});
     if (options.method === 'POST') {
       for (const row of JSON.parse(options.body)) rows.set(row.path, row);
       return new Response(null, { status: 201 });
@@ -37,6 +39,7 @@ test('Supabase restaura, sincroniza e remove arquivos da pasta de dados', async 
     await a.restore();
     await a.sync();
     assert.equal(rows.size, 1);
+    assert.equal(seenHeaders.some(h => h.Authorization === 'Bearer server-secret'), true);
 
     const b = createCloud(cfg(second));
     const restored = await b.restore();
@@ -51,5 +54,34 @@ test('Supabase restaura, sincroniza e remove arquivos da pasta de dados', async 
     global.fetch = originalFetch;
     fs.rmSync(first, { recursive: true, force: true });
     fs.rmSync(second, { recursive: true, force: true });
+  }
+});
+
+
+test('Supabase usa sb_secret_ somente em apikey e prioriza a variável nova', async () => {
+  const originalFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (_input, options = {}) => {
+    seen.push(options.headers || {});
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nairbo-cloud-secret-'));
+  try {
+    const cloud = createCloud({
+      dataDir: dir,
+      env: {
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_SECRET_KEY: 'sb_secret_test_secret',
+        SUPABASE_SERVICE_ROLE_KEY: 'legacy-service-role-jwt',
+      },
+    });
+    assert.equal(cloud.enabled, true);
+    await cloud.restore();
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].apikey, 'sb_secret_test_secret');
+    assert.equal(Object.hasOwn(seen[0], 'Authorization'), false);
+  } finally {
+    global.fetch = originalFetch;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
