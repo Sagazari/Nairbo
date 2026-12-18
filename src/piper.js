@@ -104,7 +104,21 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     return encodeWav(all, sampleRate);
   }
 
-  return { ensure, synthesize, status: () => ({ state, error: lastError, voice: voiceName }), isReady: () => state === 'ready', close: () => worker && worker.terminate() };
+  function waitReady(timeoutMs = 45000) {
+    ensure();
+    const started = Date.now();
+    return new Promise((resolve, reject) => {
+      const check = () => {
+        if (state === 'ready') return resolve();
+        if (state === 'error') return reject(new Error(lastError || 'A voz Razo não pôde ser iniciada.'));
+        if (Date.now() - started >= timeoutMs) return reject(new Error('A voz Razo ainda está sendo preparada. Tente novamente em instantes.'));
+        setTimeout(check, 250);
+      };
+      check();
+    });
+  }
+
+  return { ensure, waitReady, synthesize, status: () => ({ state, error: lastError, voice: voiceName }), isReady: () => state === 'ready', close: () => worker && worker.terminate() };
 }
 
 module.exports = { createPiper, prepareText, splitSentences, encodeWav, MODEL_DIR_NAME, MODEL_FILE };
