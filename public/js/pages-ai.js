@@ -258,7 +258,7 @@
       let audioContext = null;
       try {
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
-        // Azure Speech REST recebe PCM WAV. Decodifica o áudio gravado no navegador e o converte para mono 16 kHz.
+        // Fish Audio ASR recebe o WAV convertido para mono 16 kHz.
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
         const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
           const targetRate = 16000, ratio = decoded.sampleRate / targetRate;
