@@ -276,7 +276,7 @@
           write(0,'RIFF'); view.setUint32(4,36 + frames * 2,true); write(8,'WAVE'); write(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true); view.setUint32(24,targetRate,true); view.setUint32(28,targetRate * 2,true); view.setUint16(32,2,true); view.setUint16(34,16,true); write(36,'data'); view.setUint32(40,frames * 2,true);
           for (let i = 0; i < frames; i++) { const sample = Math.max(-1,Math.min(1,mono[i])); view.setInt16(44 + i * 2,sample < 0 ? sample * 32768 : sample * 32767,true); }
           const wavBlob = new Blob([wav],{type:'audio/wav'});
-          const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(wavBlob);});
+          const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const url=String(reader.result||'');const comma=url.indexOf(',');resolve(comma>=0?url.slice(comma+1):'')};reader.onerror=reject;reader.readAsDataURL(wavBlob);});
           const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: dataUrl, mime: 'audio/wav' }) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
