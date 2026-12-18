@@ -455,25 +455,12 @@
         currentAudio = null; voiceOutputPending = false; voiceBusy = false;
         if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
       };
-      // Voz de reserva do aparelho (grátis): usada quando a voz premium falha ou não está configurada.
-      const speakWithDevice = () => {
-        const synth = window.speechSynthesis;
-        if (!synth || typeof SpeechSynthesisUtterance === 'undefined') throw new Error('Não consegui gerar a voz agora.');
-        const utter = new SpeechSynthesisUtterance(cleanSpeech(text));
-        const voices = synth.getVoices();
-        utter.voice = voices.find((v) => /pt[-_]BR/i.test(v.lang) && /google|natural|neural|luciana|felipe|francisca/i.test(v.name)) || voices.find((v) => /pt[-_]BR/i.test(v.lang)) || voices.find((v) => /^pt/i.test(v.lang)) || null;
-        utter.lang = utter.voice?.lang || 'pt-BR'; utter.rate = 1.04; utter.pitch = 1;
-        utter.onend = utter.onerror = () => resumeInput();
-        currentAudio = { synthetic: true, paused: false, pause() { synth.cancel(); }, set currentTime(v) {}, get currentTime() { return 0; } };
-        synth.cancel(); synth.speak(utter); voiceStatus.textContent = 'Falando…';
-      };
       try {
         const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: cleanSpeech(text) }), signal: AbortSignal.timeout(50000) });
         if (!response.ok) {
           const info = await response.json().catch(() => ({}));
           if (token !== voiceOutputToken || !voiceMode) return;
-          if (info.fallback) { speakWithDevice(); return; }
-          throw new Error(info.error || 'Falha ao gerar voz.');
+          throw new Error(info.error || 'A voz Razo não está disponível no momento.');
         }
         if (token !== voiceOutputToken || !voiceMode) return;
         const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
