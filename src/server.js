@@ -39,7 +39,7 @@ function createServer(cfg) {
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
-  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }) };
+  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }) };
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
   hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
@@ -278,6 +278,59 @@ function createServer(cfg) {
     }
     if (pathname.startsWith('/api/files/') && (m === 'GET' || m === 'HEAD')) return files.serve(user.id, pathname.slice(11), res, url.searchParams.has('baixar'), url.searchParams.has('preview'));
     if (pathname.startsWith('/api/files/') && m === 'DELETE') { files.remove(user.id, pathname.slice(11)); return sendJson(res, 200, { ok: true }); }
+    if (pathname === '/api/ai/image' && m === 'POST') {
+      if (!L.image.take(user.id).ok) return sendJson(res, 429, { error: 'Você já gerou imagens recentemente. Aguarde alguns minutos.' });
+      const b = await readJson(req, res, 12 * 1024); if (!b) return;
+      const prompt = typeof b.prompt === 'string' ? b.prompt.trim().slice(0, 2500) : '';
+      const aspectRatio = ['1:1','3:2','2:3','3:2','2:3','4:3','3:4','16:9','9:16'].includes(b.aspectRatio) ? b.aspectRatio : '1:1';
+      if (!prompt) return sendJson(res, 400, { error: 'Descreva a imagem que deseja criar.' });
+      const keys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])].filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim());
+      if (!keys.length) return sendJson(res, 503, { error: 'Configure pelo menos uma GEMINI_API_KEY no servidor.' });
+      const configured = String(cfg.env.NAIRBO_IMAGE_MODEL || 'gemini-3.1-flash-image').trim();
+      const models = [...new Set([configured, 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
+      let lastStatus = 0, lastDetail = '';
+      for (const model of models) {
+        for (let i = 0; i < keys.length; i++) {
+          try {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: 'Crie uma imagem original. Gere a imagem solicitada, não apenas uma descrição. Instruções visuais: ' + prompt }] }],
+                generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio } },
+              }),
+              signal: AbortSignal.timeout(120000),
+            });
+            if (!response.ok) {
+              lastStatus = response.status;
+              lastDetail = (await response.text().catch(() => '')).slice(0, 1200);
+              if (response.status === 429) continue;
+              if ([400, 401, 403].includes(response.status)) break;
+              if ([404, 410].includes(response.status)) break;
+              continue;
+            }
+            const data = await response.json();
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            const generated = parts.find((p) => p.inlineData?.data && /^image\/(png|jpeg|webp)$/i.test(p.inlineData.mimeType || ''));
+            const description = parts.filter((p) => p.text).map((p) => p.text).join('\n').slice(0, 800);
+            if (!generated) {
+              lastStatus = 502;
+              lastDetail = data.promptFeedback?.blockReason || 'O modelo não retornou uma imagem.';
+              break;
+            }
+            return sendJson(res, 200, { image: generated.inlineData.data, mimeType: generated.inlineData.mimeType, description, model });
+          } catch (error) {
+            lastStatus = 0; lastDetail = String(error?.message || error);
+            if (error?.name === 'AbortError' || error?.name === 'TimeoutError') break;
+          }
+        }
+        if (lastStatus && ![404,410,429].includes(lastStatus) && lastStatus < 500) break;
+      }
+      log({ level: 'warn', event: 'image_generation_failed', status: lastStatus, detail: lastDetail.slice(0, 300) });
+      const message = lastStatus === 429 ? 'A cota de geração de imagens do Gemini foi atingida. Tente novamente mais tarde ou use uma chave de outro projeto.' : [400,401,403].includes(lastStatus) ? 'A chave Gemini ou a configuração do modelo de imagem foi recusada.' : lastStatus === 0 ? 'Não consegui conectar ao gerador de imagens.' : 'O gerador não conseguiu criar a imagem. Tente ajustar a descrição.';
+      return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
+    }
+
     if (pathname === '/api/voice/transcribe' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outro áudio.' });
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
@@ -315,7 +368,7 @@ function createServer(cfg) {
         const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?optimize_streaming_latency=3', {
           method: 'POST',
           headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-          body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.38, similarity_boost: 0.82, style: 0.45, use_speaker_boost: true } }),
+          body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', language_code: 'pt', voice_settings: { stability: 0.32, similarity_boost: 0.82, style: 0.62, use_speaker_boost: true } }),
           signal: AbortSignal.timeout(45000),
         });
         if (!r.ok) {
