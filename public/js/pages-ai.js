@@ -310,7 +310,8 @@
     const startListening = async () => {
       if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { voiceStatus.textContent = 'Use o Chrome atualizado para reconhecimento de voz.'; return; }
       try {
-        if (!voiceMode) return;
+        if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        if (!voiceMode) { releaseMic(); return; }
         audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
         analyser = audioCtx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = .78;
@@ -339,7 +340,7 @@
     const closeVoice = () => {
       try { speechRecognition?.stop(); } catch {}
       clearTimeout(noiseCalibrationTimer); noiseCalibrationTimer = 0;
-      stopAudio(); voiceMode = false; listening = false;
+      stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
       voiceWorking=false;voiceQueued='';voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
