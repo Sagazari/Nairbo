@@ -39,7 +39,21 @@ Precisa de mais construção no servidor, e a página de planos marca como "Em b
 
 ## Dados e hospedagem
 
-No plano gratuito do Render o disco é apagado a cada reinício: contas, salas, imagens e conversas somem. Para uso real, use um plano com disco (veja `render.yaml`) e defina `DATA_DIR=/var/data`.
+A Nairbo pode usar o Supabase como armazenamento persistente de toda a pasta `DATA_DIR`: contas (incluindo hashes de senha), perfis, dados do aplicativo, conversas da IA, salas, suporte, configurações, avatares e arquivos enviados/gerados. O backend restaura os arquivos do banco antes de iniciar e sincroniza alterações antes de concluir as respostas HTTP. Se a sincronização falhar, as respostas normais de API são devolvidas como erro 503 em vez de confirmar um salvamento que não foi persistido.
+
+### Configurar Supabase
+
+1. Crie um projeto em https://supabase.com.
+2. Abra **SQL Editor**, cole e execute todo o conteúdo de `supabase/schema.sql`.
+3. Em **Project Settings > API**, copie a **Project URL** e a chave secreta **service_role** (não use a chave anon/public).
+4. No Render, em **Environment**, crie `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` com esses valores e faça um novo deploy.
+5. Nos logs do Render, confirme a mensagem **Persistência Supabase conectada.**
+
+A chave `service_role` dá acesso administrativo ao banco: mantenha-a somente nas variáveis privadas do Render e nunca a coloque no frontend, APK, repositório ou mensagens. A tabela bloqueia acesso direto das chaves públicas por RLS; somente o backend deve acessá-la.
+
+A integração usa a tabela `public.nairbo_documents` para armazenar cópias duráveis dos arquivos internos da aplicação. Não exclua nem renomeie essa tabela enquanto a Nairbo estiver em uso. No primeiro deploy com a tabela vazia, os dados locais existentes são enviados ao banco; nos reinícios seguintes, o banco restaura os dados antes de o servidor carregar as contas.
+
+Sem as duas variáveis do Supabase, a aplicação mantém o armazenamento local antigo. No Render gratuito, esse modo local não é durável após reinicializações.
 
 Login com Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_URL`) e e-mails (`RESEND_API_KEY`, `MAIL_FROM`) são opcionais, veja `.env.example`.
 
