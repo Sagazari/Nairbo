@@ -307,11 +307,15 @@
       stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
-      voiceScreen?.remove();document.body.classList.remove('voice-screen-open');
+      voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
+      // Zera o estado para o botão de voz funcionar de novo sem recarregar a página.
+      muted=false;voiceBusy=false;voiceOutputPending=false;discardRecorderStop=false;speechRecorder=null;micSource=null;micFilter=null;speechChunks=[];voiceEnergy=0;
+      outputAnalyser=null;currentAudio=null;
+      voiceStatus.textContent='Conectando…';voiceButton.replaceChildren(icon('mic'));voiceButton.setAttribute('aria-label','Mutar microfone');voiceButton.classList.remove('is-muted');voiceLabel.textContent='Mutar';
     };
     const openVoice = () => {
       if(voiceScreen)return;
-      voiceMode=true;muted=false;
+      voiceMode=true;muted=false;voiceBusy=false;voiceStatus.textContent='Conectando…';
       voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
         h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Nairbo'})),
         h('div',{class:'nairbo-voice-stage'},voiceCanvas,voiceStatus),
@@ -319,7 +323,7 @@
           h('div',{class:'nairbo-voice-action'},voiceButton,voiceLabel),
           h('div',{class:'nairbo-voice-action'},h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('x')),h('span',{text:'Encerrar'}))));
       // O estado (ouvindo, pensando, falando) vem do texto e muda o brilho da tela.
-      const paintState = () => { const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
+      const paintState = () => { if (!voiceScreen) return; const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
       new MutationObserver(paintState).observe(voiceStatus, { childList: true, characterData: true, subtree: true }); paintState();
       document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');startListening();
     };
