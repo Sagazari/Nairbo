@@ -344,10 +344,31 @@ function createServer(cfg) {
       try {
         const form = new FormData();
         form.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
-        form.append('model_id', 'scribe_v1');
         form.append('language_code', 'por');
-        const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: form, signal: AbortSignal.timeout(45000) });
-        if (!r.ok) { log({ level:'warn',event:'voice_transcription_error',status:r.status }); return sendJson(res, r.status === 429 ? 429 : 502, { error: 'A ElevenLabs não conseguiu transcrever o áudio.' }); }
+        // Scribe v3 é o modelo atual recomendado; mantém v2 como fallback de compatibilidade.
+        let r, providerDetail = '';
+        for (const model of ['scribe_v3', 'scribe_v2']) {
+          const attempt = new FormData();
+          attempt.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
+          attempt.append('model_id', model);
+          attempt.append('language_code', 'por');
+          r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: attempt, signal: AbortSignal.timeout(45000) });
+          if (r.ok) break;
+          providerDetail = (await r.text().catch(() => '')).slice(0, 700);
+          log({ level:'warn',event:'voice_transcription_error',model,status:r.status,detail:providerDetail });
+          if (![400, 404, 422].includes(r.status)) break;
+        }
+        if (!r || !r.ok) {
+          const status = r && r.status;
+          const message = status === 401 || status === 403
+            ? 'A chave da ElevenLabs foi recusada. Confira ELEVENLABS_API_KEY no Render.'
+            : status === 429
+              ? 'O limite de transcrição da ElevenLabs foi atingido. Tente novamente em instantes.'
+              : status === 422
+                ? 'A ElevenLabs não aceitou o formato deste áudio. Tente falar novamente.'
+                : 'A ElevenLabs não conseguiu transcrever o áudio. Confira os logs do servidor.';
+          return sendJson(res, status === 429 ? 429 : 502, { error: message });
+        }
         const result = await r.json();
         return sendJson(res, 200, { text: String(result.text || '').trim().slice(0, 12000) });
       } catch (err) {
