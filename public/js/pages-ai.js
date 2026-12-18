@@ -255,10 +255,11 @@
     const transcribeChunks = async (chunks, mime) => {
       if (!chunks.length || voiceBusy) return;
       voiceBusy = true; voiceStatus.textContent = 'Pensando…';
+      let audioContext = null;
       try {
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
         // Azure Speech REST recebe PCM WAV. Decodifica o áudio gravado no navegador e o converte para mono 16 kHz.
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
         try {
           const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
           const targetRate = 16000, ratio = decoded.sampleRate / targetRate;
