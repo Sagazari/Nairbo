@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe } = require('./voice');
+const { createPiper } = require('./piper');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
 const { createMailer } = require('./mailer');
@@ -42,6 +43,11 @@ function createServer(cfg) {
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }) };
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
+  // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
+  const piper = cfg.env.NODE_ENV === 'test' || cfg.env.NAIRBO_LOCAL_VOICE === '0' ? null
+    : createPiper({ voiceDir: path.resolve(cfg.env.VOICE_DIR || path.join(__dirname, '..', '.voice')), log, setupScript: path.join(__dirname, '..', 'tools', 'voz-setup.js') });
+  if (piper) setTimeout(() => piper.ensure(), 1500).unref();
+  let elevenPausedUntil = 0; // após bloqueio/cota da ElevenLabs, usa a voz local por 10 min sem tentar de novo
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
   hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
 
@@ -375,7 +381,18 @@ function createServer(cfg) {
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
       const key = cfg.env.ELEVENLABS_API_KEY || '';
       const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
-      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz premium não está configurada; usando a voz do aparelho.', fallback: true });
+      const sendLocal = async () => {
+        if (!piper) return false;
+        try {
+          const wav = await piper.synthesize(text);
+          res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'piper' });
+          res.end(wav); return true;
+        } catch (err) { if (!err.notReady) log({ level: 'warn', event: 'piper_failed', message: String(err && err.message) }); return false; }
+      };
+      if (!key || !voiceId || Date.now() < elevenPausedUntil) {
+        if (await sendLocal()) return;
+        return sendJson(res, 503, { error: 'A voz local está sendo preparada; usando a voz do aparelho.', fallback: true });
+      }
       try {
         const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
           method: 'POST',
@@ -387,6 +404,8 @@ function createServer(cfg) {
           const detail = await r.text().catch(() => '');
           log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 500) });
           const why = explainElevenLabs(r.status, detail);
+          if (['unusual_activity', 'auth', 'quota', 'payment', 'paid_voice', 'voice_not_found'].includes(why.code)) elevenPausedUntil = Date.now() + 10 * 60_000;
+          if (await sendLocal()) return;
           return sendJson(res, r.status === 429 ? 429 : 502, { error: why.message, code: why.code, fallback: true });
         }
         const audio = Buffer.from(await r.arrayBuffer());
@@ -394,6 +413,7 @@ function createServer(cfg) {
         return res.end(audio);
       } catch (err) {
         log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
+        if (await sendLocal()) return;
         return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.', fallback: true });
       }
     }
