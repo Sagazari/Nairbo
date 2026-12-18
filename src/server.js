@@ -336,79 +336,65 @@ function createServer(cfg) {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
       const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64 : '';
       if (!encoded || encoded.length > 8 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio vazio ou grande demais.' });
-      const mime = ['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav'].includes(b.mime) ? b.mime : 'audio/webm';
+      if (b.mime !== 'audio/wav') return sendJson(res, 400, { error: 'O áudio precisa ser convertido para WAV antes da transcrição.' });
       const audio = Buffer.from(encoded, 'base64');
       if (!audio.length || audio.length > 6 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio inválido ou grande demais.' });
-      const key = cfg.env.ELEVENLABS_API_KEY || '';
-      if (!key) return sendJson(res, 503, { error: 'Configure ELEVENLABS_API_KEY no servidor.' });
+      const key = String(cfg.env.AZURE_SPEECH_KEY || '').trim();
+      const region = String(cfg.env.AZURE_SPEECH_REGION || '').trim();
+      if (!key || !region) return sendJson(res, 503, { error: 'Configure AZURE_SPEECH_KEY e AZURE_SPEECH_REGION no Render.' });
       try {
-        // Scribe v3 é o modelo atual recomendado; mantém v2 como fallback de compatibilidade.
-        let r;
-        for (const model of ['scribe_v3', 'scribe_v2']) {
-          const attempt = new FormData();
-          attempt.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
-          attempt.append('model_id', model);
-          attempt.append('language_code', 'por');
-          r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: attempt, signal: AbortSignal.timeout(45000) });
-          if (r.ok) break;
-          const providerDetail = (await r.text().catch(() => '')).slice(0, 700);
-          log({ level:'warn',event:'voice_transcription_error',model,status:r.status,detail:providerDetail });
-          if (![400, 404, 422].includes(r.status)) break;
-        }
-        if (!r || !r.ok) {
-          const status = r && r.status;
-          const message = status === 401 || status === 403
-            ? 'A chave da ElevenLabs foi recusada. Confira ELEVENLABS_API_KEY no Render.'
-            : status === 429
-              ? 'O limite de transcrição da ElevenLabs foi atingido. Tente novamente em instantes.'
-              : status === 422
-                ? 'A ElevenLabs não aceitou o formato deste áudio. Tente falar novamente.'
-                : 'A ElevenLabs não conseguiu transcrever o áudio. Confira os logs do servidor.';
-          return sendJson(res, status === 429 ? 429 : 502, { error: message });
+        const endpoint = 'https://' + encodeURIComponent(region) + '.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=pt-BR&format=simple';
+        const r = await fetch(endpoint, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000' }, body: audio, signal: AbortSignal.timeout(30000) });
+        if (!r.ok) {
+          const detail = await r.text().catch(() => '');
+          log({ level:'warn',event:'azure_speech_recognition_error',status:r.status,detail:detail.slice(0,700) });
+          const message = r.status === 401 || r.status === 403
+            ? 'O Azure Speech recusou a chave. Confira AZURE_SPEECH_KEY e a região do recurso.'
+            : r.status === 429
+              ? 'A cota gratuita de reconhecimento de voz do Azure foi atingida.'
+              : 'O Azure não conseguiu reconhecer o áudio. Tente falar novamente.';
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const result = await r.json();
-        return sendJson(res, 200, { text: String(result.text || '').trim().slice(0, 12000) });
+        const transcript = result.RecognitionStatus === 'Success' ? String(result.DisplayText || '').trim() : '';
+        return sendJson(res, 200, { text: transcript });
       } catch (err) {
-        log({ level:'warn',event:'voice_transcription_failed',message:String(err && err.message) });
-        return sendJson(res, 502, { error:'Não consegui transcrever o áudio agora.' });
+        log({ level:'warn',event:'azure_speech_recognition_failed',message:String(err && err.message) });
+        return sendJson(res, 502, { error:'Não consegui conectar ao serviço de transcrição do Azure.' });
       }
     }
 
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = typeof b.text === 'string' ? b.text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) : '';
+      const text = typeof b.text === 'string' ? b.text.replace(/[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200D\\uFE0E\\uFE0F\\u20E3]/gu, '').replace(/\\s{2,}/g, ' ').trim().slice(0, 5000) : '';
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      const key = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
-      const voiceId = String(cfg.env.ELEVENLABS_VOICE_ID || '').trim();
-      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
+      const key = String(cfg.env.AZURE_SPEECH_KEY || '').trim();
+      const region = String(cfg.env.AZURE_SPEECH_REGION || '').trim();
+      if (!key || !region) return sendJson(res, 503, { error: 'Configure AZURE_SPEECH_KEY e AZURE_SPEECH_REGION no Render.' });
+      const escapeXml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+      const ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR"><voice name="pt-BR-NicolauNeural"><prosody rate="0%" pitch="0%">' + escapeXml(text) + '</prosody></voice></speak>';
       try {
-        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?optimize_streaming_latency=3', {
-          method: 'POST',
-          headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-          body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', language_code: 'pt', voice_settings: { stability: 0.32, similarity_boost: 0.82, style: 0.62, use_speaker_boost: true } }),
-          signal: AbortSignal.timeout(45000),
-        });
+        const endpoint = 'https://' + encodeURIComponent(region) + '.tts.speech.microsoft.com/cognitiveservices/v1';
+        const r = await fetch(endpoint, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'Nairbo' }, body: ssml, signal: AbortSignal.timeout(45000) });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 700) });
+          log({ level:'warn',event:'azure_speech_synthesis_error',status:r.status,detail:detail.slice(0,700) });
           const message = r.status === 401 || r.status === 403
-            ? 'A ElevenLabs recusou a API Key. A chave está sendo enviada, mas não foi autorizada.'
+            ? 'O Azure Speech recusou a chave. Confira AZURE_SPEECH_KEY e a região do recurso.'
             : r.status === 404
-              ? 'O Voice ID não foi encontrado na ElevenLabs. Confira ELEVENLABS_VOICE_ID.'
-              : r.status === 422
-                ? 'A ElevenLabs rejeitou as configurações ou o modelo de voz.'
-                : r.status === 429
-                  ? 'Limite de voz atingido. Tente novamente mais tarde.'
-                  : 'A ElevenLabs não conseguiu gerar o áudio. Confira os logs do servidor.';
+              ? 'A região configurada em AZURE_SPEECH_REGION não foi encontrada.'
+              : r.status === 429
+                ? 'A cota gratuita de voz do Azure foi atingida.'
+                : 'O Azure não conseguiu gerar a voz. Confira os logs do servidor.';
           return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const audio = Buffer.from(await r.arrayBuffer());
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(audio);
       } catch (err) {
-        log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
-        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.' });
+        log({ level:'warn',event:'azure_speech_synthesis_failed',message:String(err && err.message) });
+        return sendJson(res, 502, { error:'Não consegui conectar ao serviço de voz do Azure.' });
       }
     }
 
