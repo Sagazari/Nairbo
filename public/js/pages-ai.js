@@ -382,19 +382,19 @@
       if (now < noiseCalibrationUntil) {
         noiseFloor = noiseFloor * 0.8 + rms * 0.2;
       } else {
-        const threshold = Math.max(0.06, noiseFloor * 1.6 + 0.025);
+        const threshold = Math.max(0.025, noiseFloor * 2 + 0.012);
         if (rms > threshold) {
           if (!voiceCandidateAt) voiceCandidateAt = now;
-          if (!speechStartedAt && now - voiceCandidateAt >= 220) speechStartedAt = voiceCandidateAt;
+          if (!speechStartedAt && now - voiceCandidateAt >= 140) speechStartedAt = voiceCandidateAt;
           if (speechStartedAt) lastVoiceAt = now;
           if (voiceOutputPending && speechStartedAt && now - speechStartedAt > 320) {
             stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
           }
         } else if (!speechStartedAt) voiceCandidateAt = 0;
-        else if (now - lastVoiceAt > 1000) {
+        else if (now - lastVoiceAt > 1400) {
           const duration = lastVoiceAt - speechStartedAt;
           speechStartedAt = 0; voiceCandidateAt = 0;
-          if (duration >= 380 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
+          if (duration >= 250 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
         }
       }
       c.clearRect(0,0,w,hg);
