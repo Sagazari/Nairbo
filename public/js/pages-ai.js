@@ -260,8 +260,7 @@
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
         // Azure Speech REST recebe PCM WAV. Decodifica o áudio gravado no navegador e o converte para mono 16 kHz.
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        try {
-          const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
+        const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
           const targetRate = 16000, ratio = decoded.sampleRate / targetRate;
           const frames = Math.max(1, Math.floor(decoded.length / ratio));
           const mono = new Float32Array(frames);
