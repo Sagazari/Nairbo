@@ -525,7 +525,7 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock(model = selectedModel) {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Raciocínio profundo…' : model === 'moud' ? 'Analisando…' : 'Raciocínio rápido…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');
@@ -615,7 +615,7 @@
       let queue = [], timer = 0;
       const show = () => {
         const next = queue.shift(); if (!next) { timer = 0; return; }
-        b.thinking.dataset.stage = next.kind; b.thinkingText.textContent = next.text.replace(/[.…]+$/, '') + '…'; if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: next.text }), h('pre', { text: 'Etapa de processamento' }))));
+        b.thinking.dataset.stage = next.kind; b.thinkingText.textContent = (window.I18n ? window.I18n.toEnglishStatus(next.text) : next.text).replace(/[.…]+$/, '') + '…'; if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: next.text }), h('pre', { text: 'Etapa de processamento' }))));
         if (!b.thinking.isConnected) b.tools.before(b.thinking);
         timer = setTimeout(show, 1100);
       };
