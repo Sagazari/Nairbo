@@ -331,44 +331,6 @@ function createServer(cfg) {
       return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
 
-    if (pathname === '/api/voice/transcribe' && m === 'POST') {
-      if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outro áudio.' });
-      const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
-      const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64 : '';
-      if (!encoded || encoded.length > 8 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio vazio ou grande demais.' });
-      const audio = Buffer.from(encoded, 'base64');
-      if (!audio.length || audio.length > 6 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio inválido ou grande demais.' });
-      const key = String(cfg.env.FISH_API_KEY || '').trim();
-      if (!key) return sendJson(res, 503, { error: 'Configure FISH_API_KEY no Render para ativar a transcrição da Nairbo.' });
-      try {
-        const form = new FormData();
-        form.append('audio', new Blob([audio], { type: 'audio/wav' }), 'voice.wav');
-        form.append('language', 'pt-BR');
-        form.append('ignore_timestamps', 'true');
-        const r = await fetch('https://api.fish.audio/v1/asr', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + key, model: 'transcribe-2-pro' },
-          body: form,
-          signal: AbortSignal.timeout(90000)
-        });
-        if (!r.ok) {
-          const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'fish_audio_transcription_error', status: r.status, detail: detail.slice(0, 700) });
-          const message = r.status === 401 || r.status === 403
-            ? 'A Fish Audio recusou a FISH_API_KEY. Confira a chave no Render.'
-            : r.status === 429
-              ? 'A Fish Audio limitou temporariamente a transcrição. Aguarde e tente novamente.'
-              : 'A Fish Audio não conseguiu reconhecer o áudio. Confira os logs do servidor.';
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
-        }
-        const result = await r.json();
-        return sendJson(res, 200, { text: String(result.text || '').trim() });
-      } catch (err) {
-        log({ level: 'warn', event: 'fish_audio_transcription_failed', message: String(err && err.message) });
-        return sendJson(res, 502, { error: 'Não consegui conectar à transcrição da Fish Audio.' });
-      }
-    }
-
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
