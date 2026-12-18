@@ -349,6 +349,7 @@ function createServer(cfg) {
             text,
             voiceId: 'Davi',
             modelId: String(cfg.env.INWORLD_TTS_MODEL || 'inworld-tts-2'),
+            language: 'pt-BR',
             audioConfig: { audioEncoding: 'MP3' }
           }),
           signal: AbortSignal.timeout(90000)
