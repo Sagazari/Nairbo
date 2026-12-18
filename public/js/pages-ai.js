@@ -226,21 +226,21 @@
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Nairbo AI';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
-    const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
+    const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 900, height: 300, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('p', { class: 'nairbo-voice-status', role: 'status', 'aria-live': 'polite', text: 'Conectando…' });
     // Modo criação: enquanto a IA cria arquivo/jogo/pesquisa, a linha desce e aparece o painel.
-    let voiceWorking = false, voiceQueued = '';
+    let lastDraw = 0, voiceWorking = false, voiceQueued = '';
     const workLabel = h('b', { text: 'Trabalhando…' }), workStep = h('span', { class: 'nairbo-voice-work-step' }), workFiles = h('div', { class: 'nairbo-voice-files' });
-    const workStop = h('button', { type: 'button', class: 'nairbo-voice-work-stop', onclick: () => voiceStopWork() }, icon('stop'), 'Parar');
+    const workStop = h('button', { type: 'button', class: 'nairbo-voice-work-stop', 'aria-label': 'Parar criação', onclick: () => voiceStopWork() }, icon('stop'));
     const voiceWork = h('div', { class: 'nairbo-voice-work', role: 'status', 'aria-live': 'polite' }, h('div', { class: 'nairbo-voice-work-head' }, h('i', { class: 'nairbo-voice-work-dot' }), workLabel, workStop), workStep, workFiles);
     const workKind = (text) => /pesquis|web|busca/i.test(text) ? 'Pesquisando…' : /arquivo|escrev|cri|gerand|constru|monta|desenvolv|c[oó]digo|jogo|p[aá]gina|planilha|document/i.test(text) ? 'Criando…' : 'Trabalhando…';
     const voiceWorkStart = (text) => {
       if (!voiceScreen) return;
-      if (!voiceWorking) { voiceWorking = true; voiceWork.classList.remove('is-done'); workFiles.replaceChildren(); voiceScreen.dataset.work = '1'; voiceBusy = false; if (!muted && micStream) startRecorder(); }
+      if (!voiceWorking) { voiceWorking = true; voiceWork.classList.remove('is-done'); workFiles.replaceChildren(); voiceScreen.dataset.work = '1'; document.body.classList.add('voice-working'); voiceBusy = false; if (!muted && micStream) startRecorder(); }
       if (text) { workLabel.textContent = workKind(text); workStep.textContent = text.replace(/[.…]+$/, '') + '…'; }
     };
     const voiceWorkFile = (file) => { if (!file) return; voiceWorkStart(); workLabel.textContent = 'Arquivo criado'; workFiles.append(h('button', { type: 'button', class: 'nairbo-voice-file', onclick: () => /\.html?$/i.test(file.name || '') ? previewHTML(file) : window.open('/api/files/' + file.id, '_blank') }, icon('file'), h('span', { text: file.name || 'arquivo' }))); };
-    const voiceWorkEnd = () => { voiceWorking = false; if (voiceScreen) { delete voiceScreen.dataset.work; } };
+    const voiceWorkEnd = () => { voiceWorking = false; if (voiceScreen) { delete voiceScreen.dataset.work; } document.body.classList.remove('voice-working'); };
     const voiceStopWork = () => { askStop(); voiceWorkEnd(); voiceStatus.textContent = 'Parei. Pode falar.'; };
     const STOP_WORK = /\b(para|pare|parar|cancela|cancele|cancelar|chega|interrompe|interrompa|esquece|deixa pra l[aá])\b/i;
     const END_VOICE = /\b(encerrar|encerra|encerre|finalizar|finaliza|terminar a conversa|termina a conversa|sair do voice|fechar o voice|fecha o voice|voltar pro chat|volta pro chat|voltar para o chat|volta para o chat|sair da voz|desligar a voz|desliga a voz|pode parar por aqui|vamos encerrar)\b/i;
@@ -361,7 +361,7 @@
       stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
-      voiceWorking=false;voiceQueued='';voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
+      voiceWorking=false;voiceQueued='';voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open','voice-working');
       // Zera o estado para o botão de voz funcionar de novo sem recarregar a página.
       muted=false;voiceBusy=false;voiceOutputPending=false;discardRecorderStop=false;speechRecorder=null;speechChunks=[];micSource=null;micFilter=null;voiceEnergy=0;
       outputAnalyser=null;currentAudio=null;
@@ -375,6 +375,7 @@
         h('div',{class:'nairbo-voice-stage'},voiceWork,voiceCanvas,voiceStatus),
         h('footer',{class:'nairbo-voice-controls'},
           h('div',{class:'nairbo-voice-action'},voiceButton,voiceLabel),
+          h('div',{class:'nairbo-voice-action nairbo-voice-action-stop'},workStop,h('span',{text:'Parar'})),
           h('div',{class:'nairbo-voice-action'},h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('x')),h('span',{text:'Encerrar'}))));
       // O estado (ouvindo, pensando, falando) vem do texto e muda o brilho da tela.
       const paintState = () => { if (!voiceScreen) return; const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
@@ -383,6 +384,7 @@
     };
     const drawVoice = () => {
       if(!analyser||!voiceMode)return;
+      const tick=performance.now(); if(tick-lastDraw<30){visualFrame=requestAnimationFrame(drawVoice);return;} lastDraw=tick;
       const c=voiceCanvas.getContext('2d'),w=voiceCanvas.width,hg=voiceCanvas.height,mid=hg/2;
       const visualAnalyser=currentAudio&&!currentAudio.paused&&outputAnalyser?outputAnalyser:analyser;
       const bins=new Uint8Array(visualAnalyser.frequencyBinCount);visualAnalyser.getByteFrequencyData(bins);
@@ -420,26 +422,26 @@
       const amp=(muted?5:thinking?20:16+breath*10)+energy*(speaking?150:120);
       const speed=thinking?3.2:speaking?1.8:1.2;
       c.globalCompositeOperation='lighter'; c.lineCap='round'; c.lineJoin='round';
-      for(let strand=0;strand<7;strand++){
-        const main=strand===3;
+      for(let strand=0;strand<5;strand++){
+        const main=strand===2;
         const grad=c.createLinearGradient(0,0,w,0);
-        const a=main?1:.45-Math.abs(strand-3)*.07;
+        const a=main?1:.5-Math.abs(strand-2)*.14;
         grad.addColorStop(0,'rgba(255,110,20,0)'); grad.addColorStop(.18,`rgba(255,120,30,${a*.7})`); grad.addColorStop(.5,`rgba(255,190,110,${a})`); grad.addColorStop(.82,`rgba(255,120,30,${a*.7})`); grad.addColorStop(1,'rgba(255,110,20,0)');
-        c.beginPath();
-        for(let x=0;x<=w;x+=4){
+        const pts=[];
+        for(let x=0;x<=w;x+=9){
           const d=(x-center)/(w/2), ad=Math.abs(d);
-          const fall=Math.pow(Math.max(0,1-ad*ad),1.6);          // ponta suave, centro forte
+          const fall=Math.pow(Math.max(0,1-ad*ad),1.6);
           const bin=bins[Math.min(bins.length-1,Math.floor(ad*60))]/255;
-          const travel=thinking?Math.sin(ad*5-t*4)*.5+.5:1;       // pulso viajando enquanto pensa
+          const travel=thinking?Math.sin(ad*5-t*4)*.5+.5:1;
           const w1=Math.sin(d*9+t*speed*2+strand*.5), w2=Math.sin(d*17-t*speed*1.4+strand*.9), w3=Math.sin(d*31+t*speed*2.6-strand*1.3);
-          const y=mid+(w1*.6+w2*.3+w3*.18*(.4+energy+bin))*amp*fall*(thinking?.45+travel*.9:1+bin*.5)+(strand-3)*1.2*fall;
-          if(x===0)c.moveTo(x,y);else c.lineTo(x,y);
+          pts.push(x,mid+(w1*.6+w2*.3+w3*.18*(.4+energy+bin))*amp*fall*(thinking?.45+travel*.9:1+bin*.5)+(strand-2)*1.2*fall);
         }
-        c.strokeStyle=grad; c.lineWidth=main?3.4:strand%2?1.2:1.8;
-        c.shadowColor='rgba(255,120,30,.9)'; c.shadowBlur=main?26:10;
-        c.stroke();
+        const trace=()=>{c.beginPath();c.moveTo(pts[0],pts[1]);for(let k=2;k<pts.length;k+=2)c.lineTo(pts[k],pts[k+1]);};
+        c.strokeStyle=grad;
+        if(main){ trace(); c.lineWidth=11; c.globalAlpha=.16; c.stroke(); c.globalAlpha=1; }   // brilho sem shadowBlur (pesado no celular)
+        trace(); c.lineWidth=main?3.2:1.5; c.stroke();
       }
-      c.shadowBlur=0; c.globalCompositeOperation='source-over';
+      c.globalCompositeOperation='source-over';
       visualFrame=requestAnimationFrame(drawVoice);
     };
     const speakAnswer = async (text) => {
