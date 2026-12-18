@@ -7,7 +7,8 @@ const crypto = require('node:crypto');
 
 function createCloud(cfg, log = () => {}) {
   const base = String(cfg.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = String(cfg.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  // Aceita a chave secreta nova do Supabase ou a antiga service_role. Nunca use sb_publishable aqui.
+  const key = String(cfg.env.SUPABASE_SECRET_KEY || cfg.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const root = path.resolve(cfg.dataDir);
   const enabled = Boolean(base && key);
   const known = new Map();

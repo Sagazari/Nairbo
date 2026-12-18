@@ -24,7 +24,7 @@
   const saveOpen = () => { try { localStorage.setItem('nb.menu', JSON.stringify(openState)); } catch { /* sem armazenamento */ } };
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
 
-  const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const [name, ...rest] = raw.split('/'); const key = name || 'home'; return { key: P[key] ? key : 'home', param: rest.join('/') || '' }; };
+  const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const parts = raw.split('/'); let name = parts.shift() || 'home'; if (name === 'm' && parts[0] === 'api-keys') { name = 'api-keys'; parts.shift(); } const key = P[name] ? name : 'home'; return { key, param: parts.join('/') || '' }; };
   const go = (r) => { location.hash = '#/' + r; };
   let seq = 0;
   async function render() {
