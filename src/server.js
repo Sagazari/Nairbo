@@ -336,31 +336,35 @@ function createServer(cfg) {
       const b = await readJson(req, res, 9 * 1024 * 1024); if (!b) return;
       const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64 : '';
       if (!encoded || encoded.length > 8 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio vazio ou grande demais.' });
-      if (b.mime !== 'audio/wav') return sendJson(res, 400, { error: 'O áudio precisa ser convertido para WAV antes da transcrição.' });
       const audio = Buffer.from(encoded, 'base64');
       if (!audio.length || audio.length > 6 * 1024 * 1024) return sendJson(res, 400, { error: 'Áudio inválido ou grande demais.' });
-      const key = String(cfg.env.AZURE_SPEECH_KEY || '').trim();
-      const region = String(cfg.env.AZURE_SPEECH_REGION || '').trim();
-      if (!key || !region) return sendJson(res, 503, { error: 'Configure AZURE_SPEECH_KEY e AZURE_SPEECH_REGION no Render.' });
+      const key = String(cfg.env.FISH_API_KEY || '').trim();
+      if (!key) return sendJson(res, 503, { error: 'Configure FISH_API_KEY no Render para ativar a transcrição da Nairbo.' });
       try {
-        const endpoint = 'https://' + encodeURIComponent(region) + '.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=pt-BR&format=simple';
-        const r = await fetch(endpoint, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000' }, body: audio, signal: AbortSignal.timeout(30000) });
+        const form = new FormData();
+        form.append('audio', new Blob([audio], { type: 'audio/wav' }), 'voice.wav');
+        form.append('ignore_timestamps', 'true');
+        const r = await fetch('https://api.fish.audio/v1/asr', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key, model: 'transcribe-2-pro' },
+          body: form,
+          signal: AbortSignal.timeout(90000)
+        });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level:'warn',event:'azure_speech_recognition_error',status:r.status,detail:detail.slice(0,700) });
+          log({ level: 'warn', event: 'fish_audio_transcription_error', status: r.status, detail: detail.slice(0, 700) });
           const message = r.status === 401 || r.status === 403
-            ? 'O Azure Speech recusou a chave. Confira AZURE_SPEECH_KEY e a região do recurso.'
+            ? 'A Fish Audio recusou a FISH_API_KEY. Confira a chave no Render.'
             : r.status === 429
-              ? 'A cota gratuita de reconhecimento de voz do Azure foi atingida.'
-              : 'O Azure não conseguiu reconhecer o áudio. Tente falar novamente.';
+              ? 'A Fish Audio limitou temporariamente a transcrição. Aguarde e tente novamente.'
+              : 'A Fish Audio não conseguiu reconhecer o áudio. Confira os logs do servidor.';
           return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const result = await r.json();
-        const transcript = result.RecognitionStatus === 'Success' ? String(result.DisplayText || '').trim() : '';
-        return sendJson(res, 200, { text: transcript });
+        return sendJson(res, 200, { text: String(result.text || '').trim() });
       } catch (err) {
-        log({ level:'warn',event:'azure_speech_recognition_failed',message:String(err && err.message) });
-        return sendJson(res, 502, { error:'Não consegui conectar ao serviço de transcrição do Azure.' });
+        log({ level: 'warn', event: 'fish_audio_transcription_failed', message: String(err && err.message) });
+        return sendJson(res, 502, { error: 'Não consegui conectar à transcrição da Fish Audio.' });
       }
     }
 
