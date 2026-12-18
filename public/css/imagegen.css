@@ -1,0 +1,37 @@
+/* Nairbo Image Studio */
+.imagegen-page{width:100%;max-width:900px;margin:0 auto;display:grid;gap:18px;align-content:start}
+.imagegen-header{padding:24px 2px 8px;display:grid;gap:8px}
+.imagegen-eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--text-3)}
+.imagegen-header h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.035em}
+.imagegen-header p{color:var(--text-2);max-width:52ch;line-height:1.55}
+.imagegen-controls{display:grid;gap:12px;padding:18px}
+.imagegen-label{font-size:13px;font-weight:700;color:var(--text-2)}
+.imagegen-prompt{width:100%;min-height:112px;resize:vertical;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);color:var(--text);padding:14px 15px;line-height:1.55;font:inherit;outline:none}
+.imagegen-prompt:focus{border-color:var(--line-strong)}
+.imagegen-control-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.imagegen-ratio{width:auto;min-width:155px;max-width:100%;padding:10px 34px 10px 12px}
+.imagegen-submit{min-height:42px}
+.imagegen-submit:disabled{opacity:.72;cursor:wait}
+.imagegen-button-spinner{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:imagegen-spin .8s linear infinite}
+.imagegen-stage{width:100%;min-height:260px;display:grid;place-items:center;overflow:hidden;border-radius:22px;background:var(--surface-2);border:1px solid var(--line);position:relative;isolation:isolate}
+.imagegen-stage.is-empty{background:transparent;border-style:dashed}
+.imagegen-placeholder{width:min(100%,620px);aspect-ratio:1.45;position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(110deg,var(--surface-2) 20%,var(--surface-3) 38%,var(--surface-2) 58%);background-size:220% 100%;display:grid;place-content:center;justify-items:center;gap:12px;color:var(--text-3)}
+.imagegen-stage.is-empty .imagegen-placeholder{background:var(--surface-2)}
+.imagegen-shimmer{position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.10) 48%,rgba(255,255,255,.22) 51%,rgba(255,255,255,.08) 54%,transparent 68%);animation:imagegen-shimmer 1.8s ease-in-out infinite}
+.imagegen-placeholder-mark{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);z-index:1}
+.imagegen-placeholder-mark .icon{width:21px;height:21px}
+.imagegen-placeholder-text{z-index:1;font-size:13px;font-weight:600}
+.imagegen-stage.has-image{background:transparent;border:0;min-height:0}
+.imagegen-result{display:block;width:100%;height:auto;max-height:75vh;object-fit:contain;border-radius:18px;clip-path:inset(0 100% 0 0 round 18px);animation:imagegen-wave-reveal 1.2s cubic-bezier(.2,.72,.18,1) forwards}
+.imagegen-stage.has-image:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:18px;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.2) 49%,transparent 60%);transform:translateX(-110%);animation:imagegen-wave-glide 1.2s ease-out .08s both}
+.imagegen-status{min-height:20px;color:var(--text-3);font-size:13px;text-align:center}
+.imagegen-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.imagegen-error{display:grid;justify-items:center;gap:10px;padding:26px;text-align:center}
+.imagegen-error>.icon{width:28px;height:28px;color:var(--orange)}
+.imagegen-error p{color:var(--text-2);max-width:48ch}
+@keyframes imagegen-shimmer{to{transform:translateX(110%)}}
+@keyframes imagegen-wave-reveal{0%{clip-path:inset(0 100% 0 0 round 18px);filter:brightness(.85)}45%{clip-path:inset(0 38% 0 0 round 18px)}100%{clip-path:inset(0 0 0 0 round 18px);filter:brightness(1)}}
+@keyframes imagegen-wave-glide{0%{transform:translateX(-110%);opacity:0}20%{opacity:.75}100%{transform:translateX(110%);opacity:0}}
+@keyframes imagegen-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.imagegen-shimmer,.imagegen-button-spinner,.imagegen-result,.imagegen-stage.has-image:after{animation:none!important}.imagegen-result{clip-path:none}}
+@media(max-width:600px){.imagegen-page{gap:14px}.imagegen-header{padding-top:8px}.imagegen-controls{padding:14px}.imagegen-stage{min-height:220px;border-radius:18px}.imagegen-placeholder{aspect-ratio:1.05}.imagegen-control-row{align-items:stretch}.imagegen-ratio,.imagegen-submit{flex:1}.imagegen-actions>*{flex:1;justify-content:center}}
