@@ -15,7 +15,7 @@
       { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
       biz && { id: 'com', title: 'Comercial', ico: 'briefcase', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
-      biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), mod('api-keys', 'API Keys', 'key')] },
+      biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), ['api-keys', 'Chaves API', 'key']] },
       ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
     ].filter(Boolean);
   }
@@ -33,7 +33,7 @@
     try { node = P[key](ctx); if (node && node.then) node = await node; } catch (e) { console.error(e); node = h('div', { class: 'page' }, h('div', { class: 'panel' }, h('h2', { text: 'Algo deu errado' }), h('p', { class: 'muted', text: 'Não consegui abrir esta tela. Tente de novo.' }))); }
     if (my !== seq) return;
     const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
-    const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = title + ' | Nairbo';
+    const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = (window.I18n ? window.I18n.t(title) : title) + ' | Nairbo';
     const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; document.body.classList.remove('pop-open'); buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
 
@@ -137,6 +137,7 @@
     document.getElementById('splash-loader').replaceWith(loader('lg'));
     try { await S.load(); } catch (e) { if (e.status === 401) return; document.getElementById('splash-loader').replaceWith(h('div', { class: 'center-text' }, h('p', { text: 'Não consegui carregar seus dados.' }), UI.h('button', { class: 'btn btn-primary', type: 'button', text: 'Tentar de novo', onclick: () => location.reload() }))); return; }
     const th = S.data.prefs.theme; if (th === 'light' || th === 'dark') UI.setTheme(th);
+    if (window.I18n) window.I18n.setLanguage(S.data.prefs.language || 'pt-BR');
     try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }
     await R.load().catch(() => {});
     buildNav(); buildTop(); await render(); hideSplash();
