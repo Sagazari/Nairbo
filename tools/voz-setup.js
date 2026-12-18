@@ -7,12 +7,17 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { Readable } = require('node:stream');
+const crypto = require('node:crypto');
 
 const PKG = 'sherpa-onnx-node@1.12.14'; // 2.x removeu o fonemizador embutido
 const BASE = 'vits-piper-pt_BR-faber-medium'; // traz o espeak-ng-data e a voz de reserva
 const URL_BASE = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${BASE}.tar.bz2`;
 const RAZO_REPO = process.env.NAIRBO_VOICE_REPO || 'Lucasllfs/Razo-piper-voice';
 const HF = process.env.NAIRBO_HF_HOST || 'https://huggingface.co'; // configurável para testes
+const RAZO_REVISION = '41970eedd12125db017f94678a75b56090b0a38c';
+const RAZO_MIRROR = (process.env.NAIRBO_RAZO_MIRROR_BASE || 'https://github.com/Sagazari/Nairbo/releases/download/razo-v1').replace(/\/+$/, '');
+const RAZO_SHA256 = '91c815ae67edd7fbdd37925e3639a6c3dc5f57e58034223caac2a5ec5ecf548f';
+const RAZO_SIZE = 63516050;
 
 // tokens.txt (símbolo -> id) a partir do .onnx.json do Piper.
 function tokensFromConfig(config) {
@@ -33,7 +38,8 @@ function metadataBytes(config) {
 }
 
 async function download(url, dest) {
-  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(300000) });
+  const downloadUrl = url.includes('huggingface.co/') && !url.includes('?') ? `${url}?download=true` : url;
+  const res = await fetch(downloadUrl, { redirect: 'follow', cache: 'no-store', headers: { 'User-Agent': 'Nairbo-Voice-Installer/1.1' }, signal: AbortSignal.timeout(300000) });
   if (!res.ok) throw new Error(`download falhou (${res.status}): ${url}`);
   // Grava em disco aos poucos: não segura 70 MB na memória (o Render grátis tem 512 MB no total).
   await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(dest));
@@ -59,14 +65,30 @@ async function main() {
   const razoDir = path.join(dir, 'razo');
   if (!fs.existsSync(path.join(razoDir, 'razo.onnx'))) {
     try {
-      const info = await (await fetch(`${HF}/api/models/${RAZO_REPO}`, { signal: AbortSignal.timeout(30000) })).json();
-      const files = (info.siblings || []).map((s) => s.rfilename);
-      const onnx = files.find((f) => /\.onnx$/.test(f) && !f.includes('/')) || 'razo.onnx';
-      // A Razo publica a configuração como config.json (não .onnx.json).
-      const json = files.find((f) => /\.onnx\.json$/.test(f)) || files.find((f) => f === 'config.json') || files.find((f) => /\.json$/.test(f) && !f.includes('/')) || 'config.json';
       fs.mkdirSync(razoDir, { recursive: true });
-      await download(`${HF}/${RAZO_REPO}/resolve/main/${onnx}`, path.join(razoDir, 'razo.tmp'));
-      await download(`${HF}/${RAZO_REPO}/resolve/main/${json}`, path.join(razoDir, 'razo.onnx.json'));
+      const modelPath = path.join(razoDir, 'razo.tmp');
+      const configPath = path.join(razoDir, 'razo.onnx.json');
+      // Primeiro tenta a cópia espelhada no GitHub Releases; se ainda não existir, usa a origem oficial.
+      try {
+        await download(`${RAZO_MIRROR}/pt-BR-razo-medium.onnx`, modelPath);
+        await download(`${RAZO_MIRROR}/config.json`, configPath);
+      } catch (mirrorError) {
+        fs.rmSync(modelPath, { force: true });
+        fs.rmSync(configPath, { force: true });
+        console.warn('Espelho da Razo indisponível; tentando Hugging Face:', mirrorError.message);
+        await download(`${HF}/${RAZO_REPO}/resolve/${RAZO_REVISION}/pt-BR-razo-medium.onnx`, modelPath);
+        await download(`${HF}/${RAZO_REPO}/resolve/${RAZO_REVISION}/config.json`, configPath);
+      }
+      const stat = fs.statSync(modelPath);
+      if (stat.size !== RAZO_SIZE) throw new Error(`arquivo Razo incompleto: ${stat.size} bytes (esperado ${RAZO_SIZE})`);
+      const digest = await new Promise((resolve, reject) => {
+        const hash = crypto.createHash('sha256');
+        const stream = fs.createReadStream(modelPath);
+        stream.on('error', reject);
+        stream.on('data', (chunk) => hash.update(chunk));
+        stream.on('end', () => resolve(hash.digest('hex')));
+      });
+      if (digest !== RAZO_SHA256) throw new Error('SHA-256 da Razo não confere; download descartado.');
       const config = JSON.parse(fs.readFileSync(path.join(razoDir, 'razo.onnx.json'), 'utf8'));
       fs.writeFileSync(path.join(razoDir, 'tokens.txt'), tokensFromConfig(config));
       fs.appendFileSync(path.join(razoDir, 'razo.tmp'), metadataBytes(config)); // metadados anexados ao fim, sem copiar o arquivo

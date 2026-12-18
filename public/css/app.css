@@ -225,3 +225,36 @@ body.voice-screen-open{overflow:hidden}
 .nairbo-voice-end{width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:#d94343;color:white}
 .nairbo-voice-end .icon{width:22px;height:22px}
 @media(max-width:600px){.nairbo-voice-screen{padding-left:18px;padding-right:18px}.nairbo-voice-stage{inset:20% 0 22%;gap:18px}.nairbo-voice-canvas{height:38vh}.nairbo-voice-controls{bottom:calc(env(safe-area-inset-bottom) + 24px)}}
+
+
+/* Chaves API — layout limpo e botão pill inspirado na experiência do Gemini */
+.api-keys-page{max-width:760px;gap:20px}
+.api-keys-page .page-head{margin-bottom:2px}
+.api-keys-page .page-head h1{letter-spacing:-.035em}
+.api-keys-page .page-head p{max-width:58ch;line-height:1.55}
+.api-keys-page .callout{border-style:solid;background:var(--surface-2);line-height:1.55}
+.api-keys-page .api-key-form,.api-keys-page .api-key-list,.api-keys-page .api-key-docs,.api-keys-page .api-key-secret{padding:22px;gap:16px}
+.api-keys-page .api-key-form{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.api-keys-page .api-key-form .set-head{grid-column:1/-1}
+.api-keys-page .api-key-form .field{min-width:0}
+.api-keys-page .api-key-form .input{min-height:48px;border-radius:15px}
+.api-keys-page .api-key-form .btn-primary,
+.api-keys-page .api-key-actions .btn-primary{min-height:48px;padding:0 22px;border-radius:999px;white-space:nowrap;box-shadow:none;transition:transform .16s ease,background .16s ease}
+.api-keys-page .api-key-form .btn-primary:hover,
+.api-keys-page .api-key-actions .btn-primary:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.api-keys-page .api-key-list .rows{margin-top:2px}
+.api-keys-page .row-line{gap:14px;padding:14px 0}
+.api-keys-page .row-main{gap:5px}
+.api-keys-page .row-main b{font-size:14px}
+.api-keys-page .row-main span{line-height:1.45}
+.api-keys-page .api-key-value{display:block;padding:15px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow-wrap:anywhere;line-height:1.6}
+.api-keys-page .api-key-actions{display:flex;justify-content:flex-start}
+.api-keys-page .api-key-docs .api-code{max-width:100%;overflow-x:auto;border-radius:13px}
+@media(max-width:600px){
+ .api-keys-page .api-key-form{grid-template-columns:1fr}
+ .api-keys-page .api-key-form .set-head{grid-column:auto}
+ .api-keys-page .api-key-form .btn-primary{width:fit-content;min-width:172px;justify-content:center}
+ .api-keys-page .api-key-form,.api-keys-page .api-key-list,.api-keys-page .api-key-docs,.api-keys-page .api-key-secret{padding:17px}
+ .api-keys-page .row-line{align-items:flex-start;flex-direction:column}
+ .api-keys-page .row-end{justify-content:flex-start}
+}
