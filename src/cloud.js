@@ -7,7 +7,9 @@ const crypto = require('node:crypto');
 
 function createCloud(cfg, log = () => {}) {
   const base = String(cfg.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = String(cfg.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const key = String(cfg.env.SUPABASE_SECRET_KEY || cfg.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  // As chaves sb_secret_ são opacas, não JWTs: devem ir somente no cabeçalho apikey.
+  const legacyJwtKey = !key.startsWith('sb_secret_');
   const root = path.resolve(cfg.dataDir);
   const enabled = Boolean(base && key);
   const known = new Map();
@@ -25,7 +27,7 @@ function createCloud(cfg, log = () => {}) {
       ...options,
       headers: {
         apikey: key,
-        Authorization: `Bearer ${key}`,
+        ...(legacyJwtKey ? { Authorization: `Bearer ${key}` } : {}),
         'Content-Type': 'application/json',
         ...options.headers,
       },
