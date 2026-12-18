@@ -20,6 +20,7 @@
   // Ícones (traço único, estilo simples). Cada um é uma lista de caminhos.
   const PATHS = {
     spark: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z',
+    file: 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h6',
     'graduation-cap': 'M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9v6', 'clipboard-list': 'M9 4h6v3H9zM8 5.5H6a1 1 0 00-1 1V20a1 1 0 001 1h12a1 1 0 001-1V6.5a1 1 0 00-1-1h-2M9 12h.01M9 16h.01M12.5 12H16M12.5 16H16', 'pen-line': 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
     'chevron-down': 'M6 9l6 6 6-6', globe: 'M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20', 'alert-circle': 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 8v5M12 16.5h.01',
     'external-link': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5', maximize: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'volume-2': 'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13',

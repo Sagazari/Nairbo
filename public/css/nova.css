@@ -321,3 +321,23 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .nairbo-voice-screen[data-state="thinking"] .nairbo-voice-status { color: transparent !important; background: linear-gradient(100deg, #6b4a33 20%, #ffd2ad 40%, #fff 50%, #ffd2ad 60%, #6b4a33 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: voice-shimmer 1.8s linear infinite; }
 @keyframes voice-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .nairbo-voice-screen[data-state="thinking"] .nairbo-voice-status { animation: none; color: #ff9a55 !important; background: none; } }
+
+/* Modo criação na conversa por voz */
+.nairbo-voice-work { display: none; width: min(88vw, 460px); gap: 8px; padding: 16px 18px; border: 1px solid rgba(255, 130, 40, .28); border-radius: 20px; background: rgba(255, 255, 255, .045); backdrop-filter: blur(10px); text-align: left; animation: voice-work-in .35s ease both; }
+.nairbo-voice-work-head { display: flex; align-items: center; gap: 10px; font-size: 16px; color: #fff; }
+.nairbo-voice-work-head b { flex: 1; font-weight: 650; background: linear-gradient(100deg, #8a5a3a 20%, #ffd2ad 40%, #fff 50%, #ffd2ad 60%, #8a5a3a 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: voice-shimmer 1.8s linear infinite; }
+.nairbo-voice-work-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff7a26; box-shadow: 0 0 14px #ff7a26; animation: voice-breathe 1.2s ease-in-out infinite; }
+.nairbo-voice-work-step { display: block; font-size: 14px; color: #b9b9b9; overflow-wrap: anywhere; }
+.nairbo-voice-work-stop { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #3a3a3a; border-radius: 999px; background: #1d1d1d; color: #f2f2f2; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.nairbo-voice-work-stop .icon { width: 14px; height: 14px; }
+.nairbo-voice-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.nairbo-voice-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; border: 1px solid rgba(255, 130, 40, .45); border-radius: 12px; background: rgba(255, 112, 28, .12); color: #ffd9bf; font: inherit; font-size: 14px; cursor: pointer; }
+.nairbo-voice-file .icon { width: 18px; height: 18px; flex: none; }
+.nairbo-voice-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes voice-work-in { from { opacity: 0; transform: translateY(-8px); } }
+.nairbo-voice-screen[data-work="1"] .nairbo-voice-work { display: grid; }
+.nairbo-voice-screen[data-work="1"] .nairbo-voice-stage { inset: 14% 0 18% !important; justify-content: space-between !important; gap: 0 !important; }
+.nairbo-voice-screen[data-work="1"] .nairbo-voice-canvas { height: 17vh !important; }
+.nairbo-voice-screen[data-work="1"] .nairbo-voice-status { display: none; }
+.nairbo-voice-screen[data-work="1"]::before { top: 80%; width: min(130vw, 980px); opacity: .95; animation: voice-breathe 2s ease-in-out infinite; }
+.nairbo-voice-stage { transition: all .4s ease; }

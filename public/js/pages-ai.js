@@ -227,6 +227,21 @@
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('p', { class: 'nairbo-voice-status', role: 'status', 'aria-live': 'polite', text: 'Conectando…' });
+    // Modo criação: enquanto a IA cria arquivo/jogo/pesquisa, a linha desce e aparece o painel.
+    let voiceWorking = false, voiceQueued = '';
+    const workLabel = h('b', { text: 'Trabalhando…' }), workStep = h('span', { class: 'nairbo-voice-work-step' }), workFiles = h('div', { class: 'nairbo-voice-files' });
+    const workStop = h('button', { type: 'button', class: 'nairbo-voice-work-stop', onclick: () => voiceStopWork() }, icon('stop'), 'Parar');
+    const voiceWork = h('div', { class: 'nairbo-voice-work', role: 'status', 'aria-live': 'polite' }, h('div', { class: 'nairbo-voice-work-head' }, h('i', { class: 'nairbo-voice-work-dot' }), workLabel, workStop), workStep, workFiles);
+    const workKind = (text) => /pesquis|web|busca/i.test(text) ? 'Pesquisando…' : /arquivo|escrev|cri|gerand|constru|monta|desenvolv|c[oó]digo|jogo|p[aá]gina|planilha|document/i.test(text) ? 'Criando…' : 'Trabalhando…';
+    const voiceWorkStart = (text) => {
+      if (!voiceScreen) return;
+      if (!voiceWorking) { voiceWorking = true; voiceWork.classList.remove('is-done'); workFiles.replaceChildren(); voiceScreen.dataset.work = '1'; voiceBusy = false; if (!muted && micStream) startRecorder(); }
+      if (text) { workLabel.textContent = workKind(text); workStep.textContent = text.replace(/[.…]+$/, '') + '…'; }
+    };
+    const voiceWorkFile = (file) => { if (!file) return; voiceWorkStart(); workLabel.textContent = 'Arquivo criado'; workFiles.append(h('button', { type: 'button', class: 'nairbo-voice-file', onclick: () => /\.html?$/i.test(file.name || '') ? previewHTML(file) : window.open('/api/files/' + file.id, '_blank') }, icon('file'), h('span', { text: file.name || 'arquivo' }))); };
+    const voiceWorkEnd = () => { voiceWorking = false; if (voiceScreen) { delete voiceScreen.dataset.work; } };
+    const voiceStopWork = () => { askStop(); voiceWorkEnd(); voiceStatus.textContent = 'Parei. Pode falar.'; };
+    const STOP_WORK = /\b(para|pare|parar|cancela|cancele|cancelar|chega|interrompe|interrompa|esquece|deixa pra l[aá])\b/i;
     let voiceEnergy = 0, muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
     let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
@@ -246,8 +261,13 @@
         if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
         const transcript = String(result.text || '').trim();
         if (transcript.length >= 2) {
+          if (voiceWorking) {
+            if (STOP_WORK.test(transcript)) voiceStopWork(); else { voiceQueued = (voiceQueued + ' ' + transcript).trim(); voiceStatus.textContent = 'Já te respondo, só termino aqui.'; }
+            return;
+          }
           voiceStatus.textContent = 'Pensando…';
           await send(transcript, [], selectedModel);
+          while (voiceQueued && voiceMode) { const next = voiceQueued; voiceQueued = ''; voiceStatus.textContent = 'Pensando…'; await send(next, [], selectedModel); }
         } else voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.';
       } catch (e) {
         voiceStatus.textContent = e.message || 'Não consegui entender. Pode repetir.';
@@ -307,7 +327,7 @@
       stopAudio(); voiceMode = false; listening = false; releaseMic();
       if(visualFrame)cancelAnimationFrame(visualFrame);
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
-      voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
+      voiceWorking=false;voiceQueued='';voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
       // Zera o estado para o botão de voz funcionar de novo sem recarregar a página.
       muted=false;voiceBusy=false;voiceOutputPending=false;discardRecorderStop=false;speechRecorder=null;micSource=null;micFilter=null;speechChunks=[];voiceEnergy=0;
       outputAnalyser=null;currentAudio=null;
@@ -318,7 +338,7 @@
       voiceMode=true;muted=false;voiceBusy=false;voiceStatus.textContent='Conectando…';
       voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
         h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Nairbo'})),
-        h('div',{class:'nairbo-voice-stage'},voiceCanvas,voiceStatus),
+        h('div',{class:'nairbo-voice-stage'},voiceWork,voiceCanvas,voiceStatus),
         h('footer',{class:'nairbo-voice-controls'},
           h('div',{class:'nairbo-voice-action'},voiceButton,voiceLabel),
           h('div',{class:'nairbo-voice-action'},h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('x')),h('span',{text:'Encerrar'}))));
@@ -497,7 +517,7 @@
     // Acompanha a resposta. Se a conexão cair, reconecta: o servidor continua gerando.
     async function follow(b, res) {
       box.running(true); live = { id: chatId, node }; document.body.dataset.streaming = '1'; b.el.classList.add('working');
-      let answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
+      let statusSeen = 0, answer = '', frame = 0, changed = false, done = false, tries = 0, streamError = null;
       const paint = () => { frame = 0; const near = node.isConnected && window.innerHeight + window.scrollY > document.body.scrollHeight - 140; const privateView = answer.replace(/```nairbo[\s\S]*$/i, ''); b.body.replaceChildren(markdown(privateView)); if (near) toEnd(); };
       // Cada etapa fica na tela por um tempo mínimo, senão as rápidas passam sem ninguém ver.
       let queue = [], timer = 0;
@@ -512,10 +532,10 @@
       const reset = () => { answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
       const handle = (ev) => {
         if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
-        else if (ev.t === 'status') setStatus(ev.text, ev.kind);
-        else if (ev.t === 'step') step(b, ev.label, ev.ok);
+        else if (ev.t === 'status') { setStatus(ev.text, ev.kind); if (++statusSeen > 1) voiceWorkStart(ev.text); }
+        else if (ev.t === 'step') { step(b, ev.label, ev.ok); if (voiceWorking) workStep.textContent = ev.label; }
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
-        else if (ev.t === 'file') b.fl.append(fileChip(ev.file));
+        else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
@@ -553,7 +573,7 @@
           res = null;
         } catch { res = null; }
       }
-      hush();
+      hush(); voiceWorkEnd();
       if (frame) cancelAnimationFrame(frame);
       const errs = [...b.body.querySelectorAll(':scope > .error-box, :scope > p.error-text, :scope > p.muted')];
       if (answer) b.body.replaceChildren(markdown(answer), ...errs);
