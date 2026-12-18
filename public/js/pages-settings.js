@@ -55,19 +55,17 @@
       (() => { const c = h('input', { type: 'checkbox' }); c.checked = S.data.prefs.hide; c.addEventListener('change', () => { S.setPref('hide', c.checked); }); return h('label', { class: 'check' }, c, h('span', { text: 'Ocultar valores em reais por padrão (útil em lugares públicos)' })); })()), 'aparencia'));
 
     // Idioma da interface e personalidade regional da Nairbo.
-    const languages = [
-      ['pt-BR','Português (Brasil)'],['pt-PT','Português (Portugal)'],['en','English'],['en-GB','English (UK)'],['es','Español'],['es-MX','Español (México)'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['nl','Nederlands'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['is','Íslenska'],['pl','Polski'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['ro','Română'],['bg','Български'],['el','Ελληνικά'],['ru','Русский'],['uk','Українська'],['tr','Türkçe'],['ar','العربية'],['he','עברית'],['fa','فارسی'],['hi','हिन्दी'],['bn','বাংলা'],['ur','اردو'],['th','ไทย'],['vi','Tiếng Việt'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['tl','Filipino'],['ja','日本語'],['ko','한국어'],['zh-CN','简体中文'],['zh-TW','繁體中文'],['yue','粵語'],['sw','Kiswahili'],['am','አማርኛ'],['ha','Hausa'],['yo','Yorùbá'],['zu','isiZulu'],['af','Afrikaans'],['ca','Català'],['eu','Euskara'],['gl','Galego'],['hr','Hrvatski'],['sr','Српски'],['sl','Slovenščina'],['lt','Lietuvių'],['lv','Latviešu'],['et','Eesti'],['ka','ქართული'],['hy','Հայերեն'],['az','Azərbaycanca'],['uz','Oʻzbekcha'],['kk','Қазақша'],['mn','Монгол']
-    ];
+    const languages = [['pt-BR','Português (Brasil)'],['en','English'],['es','Español'],['fr','Français'],['de','Deutsch']];
     const language = h('select', { class: 'input', 'aria-label': 'Idioma da Nairbo' });
     for (const [value,label] of languages) language.append(h('option',{value,text:label}));
     language.value = S.data.prefs.language || 'pt-BR';
-    language.addEventListener('change',()=>{S.setPref('language',language.value);document.documentElement.lang=language.value;toast('Idioma salvo. A Nairbo continuará se chamando Nairbo.');});
+    language.addEventListener('change',()=>{S.setPref('language',language.value);if(window.I18n)window.I18n.setLanguage(language.value);toast(language.value==='pt-BR'?'Idioma salvo.':'Language saved.');});
     const regions = [['neutro','Brasileiro neutro'],['nordeste','Nordeste'],['paraiba','Paraíba'],['pernambuco','Pernambuco'],['bahia','Bahia'],['ceara','Ceará'],['norte','Norte'],['sudeste','Sudeste'],['sul','Sul']];
     const region = h('select',{class:'input','aria-label':'Variante regional da fala'});
     for(const [value,label] of regions)region.append(h('option',{value,text:label}));
     region.value=S.data.prefs.voiceRegion||'neutro';
     region.addEventListener('change',()=>{S.setPref('voiceRegion',region.value);toast('Preferência regional salva.');});
-    root.append(section('Idioma e voz','Escolha o idioma das respostas e o jeito de conversar da Nairbo.',h('div',{class:'field'},h('span',{class:'label',text:'Idioma'}),language),h('div',{class:'field'},h('span',{class:'label',text:'Variante regional do português brasileiro'}),region),h('p',{class:'muted',text:'O nome Nairbo não muda. A variante regional orienta as expressões e o vocabulário; a pronúncia também depende da voz escolhida na ElevenLabs.'})));
+    root.append(section('Idioma e voz','Escolha o idioma da interface e o jeito de conversar da Nairbo.',h('div',{class:'field'},h('span',{class:'label',text:'Idioma'}),language),h('div',{class:'field'},h('span',{class:'label',text:'Variante regional do português brasileiro'}),region),h('p',{class:'muted',text:'O nome Nairbo não muda. A variante regional orienta as expressões e o vocabulário; a pronúncia também depende da voz escolhida na ElevenLabs.'})));
     
     // Segurança
     if (u.hasPassword) {
