@@ -10,6 +10,7 @@ const PKG = 'sherpa-onnx-node@1.12.14'; // 2.x removeu o fonemizador embutido
 const BASE = 'vits-piper-pt_BR-faber-medium'; // traz o espeak-ng-data e a voz de reserva
 const URL_BASE = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${BASE}.tar.bz2`;
 const RAZO_REPO = process.env.NAIRBO_VOICE_REPO || 'Lucasllfs/Razo-piper-voice';
+const HF = process.env.NAIRBO_HF_HOST || 'https://huggingface.co'; // configurável para testes
 
 // tokens.txt (símbolo -> id) a partir do .onnx.json do Piper.
 function tokensFromConfig(config) {
@@ -55,13 +56,14 @@ async function main() {
   const razoDir = path.join(dir, 'razo');
   if (!fs.existsSync(path.join(razoDir, 'razo.onnx'))) {
     try {
-      const info = await (await fetch(`https://huggingface.co/api/models/${RAZO_REPO}`, { signal: AbortSignal.timeout(30000) })).json();
+      const info = await (await fetch(`${HF}/api/models/${RAZO_REPO}`, { signal: AbortSignal.timeout(30000) })).json();
       const files = (info.siblings || []).map((s) => s.rfilename);
       const onnx = files.find((f) => /\.onnx$/.test(f) && !f.includes('/')) || 'razo.onnx';
-      const json = files.find((f) => /\.onnx\.json$/.test(f)) || onnx + '.json';
+      // A Razo publica a configuração como config.json (não .onnx.json).
+      const json = files.find((f) => /\.onnx\.json$/.test(f)) || files.find((f) => f === 'config.json') || files.find((f) => /\.json$/.test(f) && !f.includes('/')) || 'config.json';
       fs.mkdirSync(razoDir, { recursive: true });
-      await download(`https://huggingface.co/${RAZO_REPO}/resolve/main/${onnx}`, path.join(razoDir, 'razo.tmp'));
-      await download(`https://huggingface.co/${RAZO_REPO}/resolve/main/${json}`, path.join(razoDir, 'razo.onnx.json'));
+      await download(`${HF}/${RAZO_REPO}/resolve/main/${onnx}`, path.join(razoDir, 'razo.tmp'));
+      await download(`${HF}/${RAZO_REPO}/resolve/main/${json}`, path.join(razoDir, 'razo.onnx.json'));
       const config = JSON.parse(fs.readFileSync(path.join(razoDir, 'razo.onnx.json'), 'utf8'));
       const model = fs.readFileSync(path.join(razoDir, 'razo.tmp'));
       fs.writeFileSync(path.join(razoDir, 'tokens.txt'), tokensFromConfig(config));
