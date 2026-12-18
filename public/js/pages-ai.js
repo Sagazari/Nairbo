@@ -312,6 +312,7 @@
         const parts = speechChunks.slice(); speechChunks = [];
         if (discardRecorderStop) { discardRecorderStop = false; return; }
         if (parts.length && voiceMode && !muted && !voiceBusy) transcribeChunks(parts, speechRecorder.mimeType);
+        else if (voiceMode && !muted && !voiceBusy) startRecorder();
       };
       speechRecorder.start(250);
     };
@@ -340,8 +341,17 @@
     const voiceLabel = h('span', { text: 'Mutar' });
     const voiceButton = h('button',{type:'button',class:'nairbo-voice-mute', 'aria-label':'Mutar microfone',onclick:()=>{
       muted=!muted;
-      if (muted) { try { speechRecognition?.stop(); } catch {} voiceStatus.textContent = 'Microfone mutado.'; }
-      else { voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
+      if (muted) {
+        if (speechRecorder && speechRecorder.state !== 'inactive') {
+          discardRecorderStop = true;
+          try { speechRecorder.stop(); } catch { discardRecorderStop = false; }
+        }
+        speechChunks = [];
+        voiceStatus.textContent = 'Microfone mutado.';
+      } else {
+        voiceStatus.textContent = 'Pode falar. Estou ouvindo.';
+        startRecorder();
+      }
       voiceButton.replaceChildren(icon(muted?'mic-off':'mic'));voiceButton.setAttribute('aria-label',muted?'Ativar microfone':'Mutar microfone');voiceButton.classList.toggle('is-muted',muted);voiceLabel.textContent=muted?'Ativar':'Mutar';
     }},icon('mic'));
     let voiceScreen;
@@ -391,10 +401,13 @@
             stopAudio(); voiceBusy = false; voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder();
           }
         } else if (!speechStartedAt) voiceCandidateAt = 0;
-        else if (now - lastVoiceAt > 1400) {
+        else if (now - lastVoiceAt > 1100) {
           const duration = lastVoiceAt - speechStartedAt;
           speechStartedAt = 0; voiceCandidateAt = 0;
-          // O reconhecimento nativo do navegador encerra a captura; não há MediaRecorder nesta implementação.
+          // Fecha o trecho gravado após a fala; o onstop envia o WAV ao Scribe.
+          if (duration >= 350 && speechRecorder && speechRecorder.state === 'recording') {
+            try { speechRecorder.stop(); } catch { startRecorder(); }
+          }
         }
       }
       c.clearRect(0,0,w,hg);
