@@ -1,0 +1,56 @@
+/* Nairbo Image Studio — geração de imagens com Gemini. */
+(function () {
+  const { h, icon, toast, api } = UI;
+  const P = (window.Pages = window.Pages || {});
+
+  P.imagens = async () => {
+    const prompt = h('textarea', { class: 'imagegen-prompt', rows: 4, maxlength: 2500, placeholder: 'Descreva a imagem que você quer criar…', 'aria-label': 'Descrição da imagem' });
+    const ratio = h('select', { class: 'input imagegen-ratio', 'aria-label': 'Proporção da imagem' },
+      ...[['1:1','Quadrada'],['16:9','Paisagem 16:9'],['9:16','Retrato 9:16'],['3:2','Paisagem 3:2'],['2:3','Retrato 2:3'],['4:3','Paisagem 4:3'],['3:4','Retrato 3:4']].map(([v,l]) => h('option',{value:v,text:l})));
+    const generate = h('button', { type: 'button', class: 'btn btn-primary imagegen-submit' }, icon('spark'), 'Gerar imagem');
+    const stage = h('section', { class: 'imagegen-stage is-empty', 'aria-live': 'polite' },
+      h('div', { class: 'imagegen-placeholder' }, h('span', { class: 'imagegen-shimmer' }), h('span', { class: 'imagegen-placeholder-mark' }, icon('camera')), h('span', { class: 'imagegen-placeholder-text', text: 'Sua imagem aparecerá aqui' })));
+    const status = h('p', { class: 'imagegen-status', role: 'status', text: 'Descreva sua ideia para começar.' });
+    const actions = h('div', { class: 'imagegen-actions' });
+    const node = h('section', { class: 'page imagegen-page' },
+      h('header', { class: 'imagegen-header' }, h('span', { class: 'imagegen-eyebrow', text: 'NAIRBO STUDIO' }), h('h1', { text: 'Crie qualquer imagem.' }), h('p', { text: 'Transforme uma ideia em imagem com inteligência artificial.' })),
+      h('div', { class: 'panel imagegen-controls' }, h('label', { class: 'imagegen-label', text: 'O que você quer criar?' }), prompt, h('div', { class: 'imagegen-control-row' }, ratio, generate)),
+      stage, status, actions);
+    node.dataset.title = 'Criar imagem';
+
+    let busy = false, currentUrl = '';
+    const setBusy = (value) => {
+      busy = value; generate.disabled = value;
+      generate.replaceChildren(value ? h('span', { class: 'imagegen-button-spinner' }) : icon('spark'), value ? 'Criando imagem…' : 'Gerar imagem');
+      stage.classList.toggle('is-loading', value);
+    };
+    async function run() {
+      const text = prompt.value.trim();
+      if (!text || busy) { if (!text) { prompt.focus(); toast('Descreva a imagem primeiro.'); } return; }
+      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
+      stage.className = 'imagegen-stage is-loading';
+      stage.replaceChildren(h('div', { class: 'imagegen-placeholder' }, h('span', { class: 'imagegen-shimmer' }), h('span', { class: 'imagegen-placeholder-mark' }, icon('camera')), h('span', { class: 'imagegen-placeholder-text', text: 'Criando sua imagem…' })));
+      actions.replaceChildren(); status.textContent = 'Preparando a criação…';
+      setBusy(true);
+      try {
+        status.textContent = 'Gerando imagem. Isso pode levar alguns instantes…';
+        const result = await api('POST', '/api/ai/image', { prompt: text, aspectRatio: ratio.value });
+        const blob = await (await fetch('data:' + result.mimeType + ';base64,' + result.image)).blob();
+        currentUrl = URL.createObjectURL(blob);
+        const image = h('img', { class: 'imagegen-result', src: currentUrl, alt: text });
+        image.addEventListener('load', () => { stage.classList.remove('is-loading'); stage.classList.add('has-image'); status.textContent = result.description || 'Imagem criada.'; }, { once: true });
+        stage.replaceChildren(image);
+        const download = h('a', { class: 'btn btn-secondary', href: currentUrl, download: 'nairbo-imagem.' + (result.mimeType === 'image/jpeg' ? 'jpg' : result.mimeType === 'image/webp' ? 'webp' : 'png') }, icon('download'), 'Baixar imagem');
+        const again = h('button', { type: 'button', class: 'btn btn-ghost', onclick: run }, icon('refresh-cw'), 'Gerar outra');
+        actions.replaceChildren(download, again);
+      } catch (error) {
+        stage.className = 'imagegen-stage is-error';
+        stage.replaceChildren(h('div', { class: 'imagegen-error' }, icon('alert-circle'), h('b', { text: 'Não foi possível gerar a imagem' }), h('p', { text: error.message || 'Tente novamente.' }), h('button', { type: 'button', class: 'btn btn-secondary', onclick: run }, icon('refresh-cw'), 'Tentar novamente')));
+        status.textContent = 'A geração não foi concluída.';
+      } finally { setBusy(false); }
+    }
+    generate.addEventListener('click', run);
+    prompt.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(); });
+    return node;
+  };
+})();
