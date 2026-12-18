@@ -257,8 +257,27 @@
       voiceBusy = true; voiceStatus.textContent = 'Pensando…';
       try {
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
-        const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] || ''); reader.onerror = reject; reader.readAsDataURL(blob); });
-        const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: dataUrl, mime: blob.type.split(';')[0] || 'audio/webm' }) });
+        // Azure Speech REST recebe PCM WAV. Decodifica o áudio gravado no navegador e o converte para mono 16 kHz.
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        try {
+          const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
+          const targetRate = 16000, ratio = decoded.sampleRate / targetRate;
+          const frames = Math.max(1, Math.floor(decoded.length / ratio));
+          const mono = new Float32Array(frames);
+          for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+            const input = decoded.getChannelData(channel);
+            for (let i = 0; i < frames; i++) {
+              const pos = i * ratio, left = Math.floor(pos), right = Math.min(left + 1, input.length - 1), fraction = pos - left;
+              mono[i] += (input[left] * (1 - fraction) + input[right] * fraction) / decoded.numberOfChannels;
+            }
+          }
+          const wav = new ArrayBuffer(44 + frames * 2), view = new DataView(wav);
+          const write = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+          write(0,'RIFF'); view.setUint32(4,36 + frames * 2,true); write(8,'WAVE'); write(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true); view.setUint32(24,targetRate,true); view.setUint32(28,targetRate * 2,true); view.setUint16(32,2,true); view.setUint16(34,16,true); write(36,'data'); view.setUint32(40,frames * 2,true);
+          for (let i = 0; i < frames; i++) { const sample = Math.max(-1,Math.min(1,mono[i])); view.setInt16(44 + i * 2,sample < 0 ? sample * 32768 : sample * 32767,true); }
+          const wavBlob = new Blob([wav],{type:'audio/wav'});
+          const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(wavBlob);});
+          const response = await fetch('/api/voice/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: dataUrl, mime: 'audio/wav' }) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
         const transcript = String(result.text || '').trim();
@@ -276,6 +295,7 @@
       } catch (e) {
         voiceStatus.textContent = e.message || 'Não consegui entender. Pode repetir.';
       } finally {
+        try { if (audioContext && audioContext.state !== 'closed') await audioContext.close(); } catch {}
         if (!voiceOutputPending) {
           voiceBusy = false;
           if (voiceMode && !muted && micStream) startRecorder();
