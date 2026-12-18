@@ -387,7 +387,7 @@ function createServer(cfg) {
           body: JSON.stringify({
             text,
             reference_id: '326580a948da4eb8aab6450846d81c2c',
-            language: 'pt',
+            language: 'pt-BR',
             format: 'mp3'
           }),
           signal: AbortSignal.timeout(45000)
