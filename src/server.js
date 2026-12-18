@@ -380,8 +380,17 @@ function createServer(cfg) {
         });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'voice_provider_error', status: r.status });
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de voz atingido. Tente novamente mais tarde.' : 'A ElevenLabs não conseguiu gerar o áudio. Confira a configuração da voz.' });
+          log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 500) });
+          const message = r.status === 401 || r.status === 403
+            ? 'A chave da ElevenLabs foi recusada ou não tem permissão para gerar áudio.'
+            : r.status === 404
+              ? 'O ID da voz configurado na ElevenLabs não foi encontrado. Confira ELEVENLABS_VOICE_ID no Render.'
+              : r.status === 402
+                ? 'A conta da ElevenLabs está sem créditos suficientes para gerar áudio.'
+                : r.status === 429
+                  ? 'Limite de voz atingido. Verifique a cota e tente novamente.'
+                  : 'A ElevenLabs recusou a geração do áudio. Verifique a voz e os créditos da conta.';
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
         const audio = Buffer.from(await r.arrayBuffer());
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
