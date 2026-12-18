@@ -353,7 +353,7 @@
       if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;analyser=null;}
       voiceWorking=false;voiceQueued='';voiceScreen?.remove();voiceScreen=null;document.body.classList.remove('voice-screen-open');
       // Zera o estado para o botão de voz funcionar de novo sem recarregar a página.
-      muted=false;voiceBusy=false;voiceOutputPending=false;recognitionStarting=false;speechRecognition=null;micSource=null;micFilter=null;voiceEnergy=0;
+      muted=false;voiceBusy=false;voiceOutputPending=false;discardRecorderStop=false;speechRecorder=null;speechChunks=[];micSource=null;micFilter=null;voiceEnergy=0;
       outputAnalyser=null;currentAudio=null;
       voiceStatus.textContent='Conectando…';voiceButton.replaceChildren(icon('mic'));voiceButton.setAttribute('aria-label','Mutar microfone');voiceButton.classList.remove('is-muted');voiceLabel.textContent='Mutar';
     };
