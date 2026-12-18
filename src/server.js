@@ -331,6 +331,38 @@ function createServer(cfg) {
       return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
 
+    if (pathname === '/api/voice/transcribe' && m === 'POST') {
+      if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outra fala.' });
+      const b = await readJson(req, res, 8 * 1024 * 1024); if (!b) return;
+      const key = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
+      if (!key) return sendJson(res, 503, { error: 'Configure ELEVENLABS_API_KEY no Render para reconhecer sua fala.' });
+      const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64.replace(/^data:[^,]*,/, '') : '';
+      if (!encoded || encoded.length > 7_500_000) return sendJson(res, 400, { error: 'Áudio vazio ou muito grande. Tente falar novamente.' });
+      try {
+        const audio = Buffer.from(encoded, 'base64');
+        const form = new FormData();
+        form.append('file', new Blob([audio], { type: 'audio/wav' }), 'speech.wav');
+        form.append('model_id', 'scribe_v3');
+        form.append('language_code', 'por');
+        const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
+          method: 'POST',
+          headers: { 'xi-api-key': key },
+          body: form,
+          signal: AbortSignal.timeout(45000)
+        });
+        if (!r.ok) {
+          const detail = await r.text().catch(() => '');
+          log({ level: 'warn', event: 'elevenlabs_transcription_error', status: r.status, detail: detail.slice(0, 500) });
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de transcrição atingido. Tente novamente.' : 'A ElevenLabs não conseguiu reconhecer sua fala.' });
+        }
+        const result = await r.json().catch(() => ({}));
+        return sendJson(res, 200, { text: String(result.text || '').trim() });
+      } catch (err) {
+        log({ level: 'warn', event: 'elevenlabs_transcription_failed', message: String(err && err.message) });
+        return sendJson(res, 502, { error: 'Não consegui conectar ao reconhecimento de voz.' });
+      }
+    }
+
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
