@@ -1,6 +1,6 @@
 'use strict';
 
-// Geração de voz da Nairbo. A chave fica exclusivamente no servidor.
+// Voz da Nairbo. As chaves ficam exclusivamente no servidor.
 function voiceConfig(env = process.env) {
   return {
     enabled: Boolean(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_ID),
@@ -8,4 +8,56 @@ function voiceConfig(env = process.env) {
   };
 }
 
-module.exports = { voiceConfig };
+// Emojis e símbolos não devem ser falados.
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu;
+const cleanSpeechText = (text, max = 5000) => String(text || '').replace(EMOJI, '').replace(/\s{2,}/g, ' ').trim().slice(0, max);
+
+// Traduz a resposta da ElevenLabs em uma mensagem que diz o que realmente aconteceu.
+// O plano grátis bloqueia chamadas feitas de servidores/proxy (como o Render) com "detected_unusual_activity".
+function explainElevenLabs(status, detail = '') {
+  const text = String(detail || '');
+  if (/unusual[_ ]activity|abuse|proxy|vpn/i.test(text)) return { code: 'unusual_activity', message: 'A ElevenLabs bloqueou o plano grátis por "atividade incomum": ela recusa chamadas vindas de servidores como o Render. Só um plano pago libera.' };
+  if (/quota[_ ]exceeded|exceeds your quota|character/i.test(text) && status !== 404) return { code: 'quota', message: 'Os créditos da ElevenLabs acabaram neste mês.' };
+  if (/paid_plan_required|payment_required|library voice|voice.*(free|plan)/i.test(text)) return { code: 'paid_voice', message: 'Esta voz da ElevenLabs exige plano pago. Escolha uma voz padrão da sua conta.' };
+  if (status === 401 || status === 403) return { code: 'auth', message: 'A chave da ElevenLabs foi recusada. Confira ELEVENLABS_API_KEY no Render.' };
+  if (status === 404) return { code: 'voice_not_found', message: 'O ID da voz não foi encontrado. Confira ELEVENLABS_VOICE_ID no Render.' };
+  if (status === 402) return { code: 'payment', message: 'A conta da ElevenLabs está sem créditos ou exige plano pago.' };
+  if (status === 429) return { code: 'rate', message: 'Limite da ElevenLabs atingido. Tente de novo em instantes.' };
+  return { code: 'provider', message: 'A ElevenLabs recusou o pedido.' };
+}
+
+// Reconhecimento de fala de reserva com a mesma chave Gemini do chat (áudio WAV 16 kHz mono).
+async function geminiTranscribe({ keys, wav, models, fetchImpl = fetch, base = 'https://generativelanguage.googleapis.com/v1beta' }) {
+  let last = '';
+  for (const model of models) {
+    for (const key of keys) {
+      let r;
+      try {
+        r = await fetchImpl(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [
+              { text: 'Transcreva exatamente o que foi dito neste áudio, em português do Brasil. Responda somente com a transcrição, sem comentários. Se não houver fala, responda com texto vazio.' },
+              { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } },
+            ] }],
+            generationConfig: { temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch (e) { last = String(e && e.message); break; }
+      if (r.ok) {
+        const data = await r.json().catch(() => ({}));
+        const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+        return text;
+      }
+      last = `HTTP ${r.status}`;
+      if (r.status === 429) continue;          // outra chave pode ser de outro projeto
+      if (r.status === 404) break;             // modelo indisponível: próximo modelo
+      if (r.status >= 400 && r.status < 500) break;
+    }
+  }
+  const e = new Error('Gemini transcription failed: ' + last); e.provider = true; throw e;
+}
+
+module.exports = { voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe };

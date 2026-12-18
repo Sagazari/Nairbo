@@ -157,18 +157,18 @@
     const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
     const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); syncAction(); } };
     const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
-    const sendBtn = h('button', { type: 'button', class: 'send', 'aria-label': 'Enviar mensagem', title: 'Enviar mensagem' }, icon('up'));
+    const sendBtn = h('button', { type: 'button', class: 'send voice-or-send', 'aria-label': 'Conversar por voz', title: 'Conversar por voz' }, icon('audio'));
     const syncAction = () => {
       const hasContent = Boolean(input.value.trim() || pending.length);
-      sendBtn.classList.remove('voice-action');
-      sendBtn.replaceChildren(icon(running ? 'stop' : 'up'));
-      sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : 'Enviar mensagem');
-      sendBtn.title = running ? 'Parar resposta' : 'Enviar mensagem';
+      sendBtn.classList.toggle('voice-action', !running && !hasContent);
+      sendBtn.replaceChildren(icon(running ? 'stop' : hasContent ? 'up' : 'audio'));
+      sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : hasContent ? 'Enviar' : 'Conversar por voz');
+      sendBtn.title = running ? 'Parar resposta' : hasContent ? 'Enviar mensagem' : 'Conversar por voz';
     };
     const submit = () => {
       if (running) return onStop && onStop();
       const text = input.value.trim();
-      if (!text && !pending.length) { input.focus(); return; }
+      if (!text && !pending.length) { if (onVoice) onVoice(); else input.focus(); return; }
       const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
     sendBtn.addEventListener('click', submit);
@@ -248,6 +248,7 @@
     let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
       voiceOutputToken++;
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch {}
       if (currentAudio) { const audio = currentAudio; currentAudio = null; audio.pause(); audio.currentTime = 0; if (audio.__nairboUrl) URL.revokeObjectURL(audio.__nairboUrl); }
       voiceOutputPending = false; voiceBusy = false;
     };
@@ -413,11 +414,11 @@
         }
       }
       c.clearRect(0,0,w,hg);
-      const txt=voiceStatus.textContent, thinking=/Pensando/.test(txt), speaking=!!(currentAudio&&!currentAudio.paused);
+      const t=now*.001, txt=voiceStatus.textContent, thinking=/Pensando/.test(txt), speaking=!!(currentAudio&&!currentAudio.paused);
       let spec=0; for(let i=0;i<Math.min(40,bins.length);i++)spec+=bins[i]; spec=spec/Math.min(40,bins.length)/255;
-      const target=muted?0:speaking?Math.min(1,spec*2.2):Math.min(1,rms*7);
+      const target=muted?0:speaking?(currentAudio.synthetic?.3+.22*Math.sin(t*9)*Math.sin(t*3.1):Math.min(1,spec*2.2)):Math.min(1,rms*7);
       voiceEnergy+=(target-voiceEnergy)*(target>voiceEnergy?.35:.08);
-      const energy=voiceEnergy, center=w/2, t=now*.001;
+      const energy=voiceEnergy, center=w/2;
       const breath=muted?.12:.5+.5*Math.sin(t*1.6);           // respiração quando está quieto
       const amp=(muted?5:thinking?20:16+breath*10)+energy*(speaking?150:120);
       const speed=thinking?3.2:speaking?1.8:1.2;
@@ -444,6 +445,7 @@
       c.globalCompositeOperation='source-over';
       visualFrame=requestAnimationFrame(drawVoice);
     };
+    const cleanSpeech = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000);
     const speakAnswer = async (text) => {
       if (!voiceMode || !text || !text.trim()) return;
       const token = ++voiceOutputToken;
@@ -453,9 +455,26 @@
         currentAudio = null; voiceOutputPending = false; voiceBusy = false;
         if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
       };
+      // Voz de reserva do aparelho (grátis): usada quando a voz premium falha ou não está configurada.
+      const speakWithDevice = () => {
+        const synth = window.speechSynthesis;
+        if (!synth || typeof SpeechSynthesisUtterance === 'undefined') throw new Error('Não consegui gerar a voz agora.');
+        const utter = new SpeechSynthesisUtterance(cleanSpeech(text));
+        const voices = synth.getVoices();
+        utter.voice = voices.find((v) => /pt[-_]BR/i.test(v.lang) && /google|natural|neural|luciana|felipe|francisca/i.test(v.name)) || voices.find((v) => /pt[-_]BR/i.test(v.lang)) || voices.find((v) => /^pt/i.test(v.lang)) || null;
+        utter.lang = utter.voice?.lang || 'pt-BR'; utter.rate = 1.04; utter.pitch = 1;
+        utter.onend = utter.onerror = () => resumeInput();
+        currentAudio = { synthetic: true, paused: false, pause() { synth.cancel(); }, set currentTime(v) {}, get currentTime() { return 0; } };
+        synth.cancel(); synth.speak(utter); voiceStatus.textContent = 'Falando…';
+      };
       try {
-        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) }) });
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Falha ao gerar voz.');
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: cleanSpeech(text) }), signal: AbortSignal.timeout(50000) });
+        if (!response.ok) {
+          const info = await response.json().catch(() => ({}));
+          if (token !== voiceOutputToken || !voiceMode) return;
+          if (info.fallback) { speakWithDevice(); return; }
+          throw new Error(info.error || 'Falha ao gerar voz.');
+        }
         if (token !== voiceOutputToken || !voiceMode) return;
         const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
         audio.__nairboUrl = audioUrl; currentAudio = audio;

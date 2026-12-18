@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
+const { cleanSpeechText, explainElevenLabs, geminiTranscribe } = require('./voice');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
 const { createMailer } = require('./mailer');
@@ -334,43 +335,47 @@ function createServer(cfg) {
     if (pathname === '/api/voice/transcribe' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outra fala.' });
       const b = await readJson(req, res, 8 * 1024 * 1024); if (!b) return;
-      const key = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
-      if (!key) return sendJson(res, 503, { error: 'Configure ELEVENLABS_API_KEY no Render para reconhecer sua fala.' });
       const encoded = typeof b.audioBase64 === 'string' ? b.audioBase64.replace(/^data:[^,]*,/, '') : '';
       if (!encoded || encoded.length > 7_500_000) return sendJson(res, 400, { error: 'Áudio vazio ou muito grande. Tente falar novamente.' });
-      try {
-        const audio = Buffer.from(encoded, 'base64');
-        const form = new FormData();
-        form.append('file', new Blob([audio], { type: 'audio/wav' }), 'speech.wav');
-        form.append('model_id', 'scribe_v3');
-        form.append('language_code', 'por');
-        const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
-          method: 'POST',
-          headers: { 'xi-api-key': key },
-          body: form,
-          signal: AbortSignal.timeout(45000)
-        });
-        if (!r.ok) {
+      const audio = Buffer.from(encoded, 'base64');
+      const elevenKey = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
+      const geminiKeys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])].filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim());
+      let elevenProblem = null;
+      // 1) ElevenLabs Scribe, se houver chave. 2) Se falhar (bloqueio, cota, rede), usa o Gemini.
+      if (elevenKey) {
+        try {
+          const form = new FormData();
+          form.append('file', new Blob([audio], { type: 'audio/wav' }), 'speech.wav');
+          form.append('model_id', 'scribe_v3');
+          form.append('language_code', 'por');
+          const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': elevenKey }, body: form, signal: AbortSignal.timeout(30000) });
+          if (r.ok) { const result = await r.json().catch(() => ({})); return sendJson(res, 200, { text: String(result.text || '').trim(), provider: 'elevenlabs' }); }
           const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'elevenlabs_transcription_error', status: r.status, detail: detail.slice(0, 500) });
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de transcrição atingido. Tente novamente.' : 'A ElevenLabs não conseguiu reconhecer sua fala.' });
+          elevenProblem = explainElevenLabs(r.status, detail);
+          log({ level: 'warn', event: 'elevenlabs_transcription_error', status: r.status, code: elevenProblem.code, detail: detail.slice(0, 300) });
+        } catch (err) {
+          elevenProblem = { code: 'network', message: 'Não consegui conectar à ElevenLabs.' };
+          log({ level: 'warn', event: 'elevenlabs_transcription_failed', message: String(err && err.message) });
         }
-        const result = await r.json().catch(() => ({}));
-        return sendJson(res, 200, { text: String(result.text || '').trim() });
-      } catch (err) {
-        log({ level: 'warn', event: 'elevenlabs_transcription_failed', message: String(err && err.message) });
-        return sendJson(res, 502, { error: 'Não consegui conectar ao reconhecimento de voz.' });
       }
+      if (geminiKeys.length) {
+        try {
+          const text = await geminiTranscribe({ keys: geminiKeys, wav: audio, models: [...new Set([String(cfg.env.NAIRBO_STT_MODEL || '').trim(), 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))] });
+          return sendJson(res, 200, { text, provider: 'gemini' });
+        } catch (err) { log({ level: 'warn', event: 'gemini_transcription_failed', message: String(err && err.message) }); }
+      }
+      if (!elevenKey && !geminiKeys.length) return sendJson(res, 503, { error: 'Configure GEMINI_API_KEY (ou ELEVENLABS_API_KEY) no Render para reconhecer sua fala.' });
+      return sendJson(res, 502, { error: (elevenProblem ? elevenProblem.message + ' ' : '') + 'Não consegui reconhecer sua fala agora. Tente de novo.' });
     }
 
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : '';
+      const text = cleanSpeechText(b.text);
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
       const key = cfg.env.ELEVENLABS_API_KEY || '';
       const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
-      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
+      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz premium não está configurada; usando a voz do aparelho.', fallback: true });
       try {
         const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
           method: 'POST',
@@ -381,23 +386,15 @@ function createServer(cfg) {
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
           log({ level: 'warn', event: 'voice_provider_error', status: r.status, detail: detail.slice(0, 500) });
-          const message = r.status === 401 || r.status === 403
-            ? 'A chave da ElevenLabs foi recusada ou não tem permissão para gerar áudio.'
-            : r.status === 404
-              ? 'O ID da voz configurado na ElevenLabs não foi encontrado. Confira ELEVENLABS_VOICE_ID no Render.'
-              : r.status === 402
-                ? 'A conta da ElevenLabs está sem créditos suficientes para gerar áudio.'
-                : r.status === 429
-                  ? 'Limite de voz atingido. Verifique a cota e tente novamente.'
-                  : 'A ElevenLabs recusou a geração do áudio. Verifique a voz e os créditos da conta.';
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
+          const why = explainElevenLabs(r.status, detail);
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: why.message, code: why.code, fallback: true });
         }
         const audio = Buffer.from(await r.arrayBuffer());
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(audio);
       } catch (err) {
         log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
-        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.' });
+        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.', fallback: true });
       }
     }
 
