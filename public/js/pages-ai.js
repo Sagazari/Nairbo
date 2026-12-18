@@ -243,6 +243,7 @@
     const voiceWorkEnd = () => { voiceWorking = false; if (voiceScreen) { delete voiceScreen.dataset.work; } };
     const voiceStopWork = () => { askStop(); voiceWorkEnd(); voiceStatus.textContent = 'Parei. Pode falar.'; };
     const STOP_WORK = /\b(para|pare|parar|cancela|cancele|cancelar|chega|interrompe|interrompa|esquece|deixa pra l[aá])\b/i;
+    const END_VOICE = /\b(encerrar|encerra|encerre|finalizar|finaliza|terminar a conversa|termina a conversa|sair do voice|fechar o voice|fecha o voice|voltar pro chat|volta pro chat|voltar para o chat|volta para o chat|sair da voz|desligar a voz|desliga a voz|pode parar por aqui|vamos encerrar)\b/i;
     let voiceEnergy = 0, muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
     let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
@@ -262,6 +263,8 @@
         if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
         const transcript = String(result.text || '').trim();
         if (transcript.length >= 2) {
+          // Encerramento por voz: volta ao chat sem enviar a frase como uma nova pergunta.
+          if (END_VOICE.test(transcript)) { closeVoice(); return; }
           if (voiceWorking) {
             if (STOP_WORK.test(transcript)) voiceStopWork(); else { voiceQueued = (voiceQueued + ' ' + transcript).trim(); voiceStatus.textContent = 'Já te respondo, só termino aqui.'; }
             return;
