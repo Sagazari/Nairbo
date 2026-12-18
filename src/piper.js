@@ -52,6 +52,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   const modelDir = path.join(voiceDir, MODEL_DIR_NAME);
   const installed = () => fs.existsSync(path.join(modelDir, MODEL_FILE)) && fs.existsSync(path.join(voiceDir, 'node_modules', 'sherpa-onnx-node'));
   let state = 'idle'; // idle | installing | starting | ready | error
+  let voiceName = '';
   let worker = null, sampleRate = 22050, seq = 0, startPromise = null, lastError = '';
   const pending = new Map();
 
@@ -60,7 +61,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     state = 'starting';
     startPromise = new Promise((resolve, reject) => {
       const w = new Worker(path.join(__dirname, 'piper-worker.js'), { workerData: { voiceDir, modelDir, modelFile: MODEL_FILE } });
-      w.once('message', (m) => { if (m.ready) { worker = w; sampleRate = m.sampleRate; state = 'ready'; w.on('message', onResult); resolve(); } });
+      w.once('message', (m) => { if (m.ready) { worker = w; sampleRate = m.sampleRate; voiceName = m.voice; state = 'ready'; log({ level: 'info', event: 'piper_ready', voice: m.voice }); w.on('message', onResult); resolve(); } });
       const fail = (e) => { state = 'error'; lastError = String(e && e.message || e); startPromise = null; worker = null; for (const [, p] of pending) p.reject(new Error(lastError)); pending.clear(); reject(new Error(lastError)); log({ level: 'warn', event: 'piper_worker_failed', message: lastError }); };
       w.once('error', fail); w.once('exit', (c) => { if (state === 'ready') fail(new Error('worker saiu ' + c)); });
     });
@@ -102,7 +103,7 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
     return encodeWav(all, sampleRate);
   }
 
-  return { ensure, synthesize, status: () => ({ state, error: lastError }), isReady: () => state === 'ready', close: () => worker && worker.terminate() };
+  return { ensure, synthesize, status: () => ({ state, error: lastError, voice: voiceName }), isReady: () => state === 'ready', close: () => worker && worker.terminate() };
 }
 
 module.exports = { createPiper, prepareText, splitSentences, encodeWav, MODEL_DIR_NAME, MODEL_FILE };

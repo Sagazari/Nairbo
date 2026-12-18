@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
-const { cleanSpeechText, explainElevenLabs, geminiTranscribe } = require('./voice');
+const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe } = require('./voice');
 const { createPiper } = require('./piper');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
@@ -347,8 +347,13 @@ function createServer(cfg) {
       const elevenKey = String(cfg.env.ELEVENLABS_API_KEY || '').trim();
       const geminiKeys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])].filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim());
       let elevenProblem = null;
-      // 1) ElevenLabs Scribe, se houver chave. 2) Se falhar (bloqueio, cota, rede), usa o Gemini.
-      if (elevenKey) {
+      // 1) Groq Whisper (grátis, sem cartão). 2) ElevenLabs Scribe, se houver chave e crédito. 3) Gemini.
+      const groqKey = String(cfg.env.GROQ_API_KEY || '').trim();
+      if (groqKey) {
+        try { return sendJson(res, 200, { text: await groqTranscribe({ key: groqKey, wav: audio, model: String(cfg.env.GROQ_STT_MODEL || '').trim() || undefined }), provider: 'groq' }); }
+        catch (err) { log({ level: 'warn', event: 'groq_transcription_failed', status: err.status || 0, message: String(err && err.message) }); }
+      }
+      if (elevenKey && Date.now() >= elevenPausedUntil) {
         try {
           const form = new FormData();
           form.append('file', new Blob([audio], { type: 'audio/wav' }), 'speech.wav');
@@ -358,6 +363,7 @@ function createServer(cfg) {
           if (r.ok) { const result = await r.json().catch(() => ({})); return sendJson(res, 200, { text: String(result.text || '').trim(), provider: 'elevenlabs' }); }
           const detail = await r.text().catch(() => '');
           elevenProblem = explainElevenLabs(r.status, detail);
+          if (['unusual_activity', 'auth', 'quota', 'payment', 'paid_voice'].includes(elevenProblem.code)) elevenPausedUntil = Date.now() + 10 * 60_000;
           log({ level: 'warn', event: 'elevenlabs_transcription_error', status: r.status, code: elevenProblem.code, detail: detail.slice(0, 300) });
         } catch (err) {
           elevenProblem = { code: 'network', message: 'Não consegui conectar à ElevenLabs.' };
@@ -370,8 +376,8 @@ function createServer(cfg) {
           return sendJson(res, 200, { text, provider: 'gemini' });
         } catch (err) { log({ level: 'warn', event: 'gemini_transcription_failed', message: String(err && err.message) }); }
       }
-      if (!elevenKey && !geminiKeys.length) return sendJson(res, 503, { error: 'Configure GEMINI_API_KEY (ou ELEVENLABS_API_KEY) no Render para reconhecer sua fala.' });
-      return sendJson(res, 502, { error: (elevenProblem ? elevenProblem.message + ' ' : '') + 'Não consegui reconhecer sua fala agora. Tente de novo.' });
+      if (!groqKey && !elevenKey && !geminiKeys.length) return sendJson(res, 503, { error: 'Configure GROQ_API_KEY (grátis, sem cartão) no Render para reconhecer sua fala.' });
+      return sendJson(res, 502, { error: (!groqKey ? 'Falta a chave GROQ_API_KEY (grátis) no Render para reconhecer a fala. ' : '') + 'Não consegui reconhecer sua fala agora. Tente de novo.' });
     }
 
     if (pathname === '/api/voice/speech' && m === 'POST') {

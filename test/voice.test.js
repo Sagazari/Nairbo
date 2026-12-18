@@ -33,3 +33,15 @@ test('transcrição Gemini falha com erro claro quando tudo recusa', async () =>
   const fetchImpl = async () => ({ ok: false, status: 403, json: async () => ({}) });
   await assert.rejects(() => geminiTranscribe({ keys: ['k'], wav: Buffer.from('x'), models: ['m1', 'm2'], fetchImpl }), /transcription failed/);
 });
+
+const { groqTranscribe } = require('../src/voice');
+test('Groq: envia WAV em português e devolve o texto', async () => {
+  let seen;
+  const fetchImpl = async (url, init) => { seen = { url, auth: init.headers.Authorization, lang: init.body.get('language'), model: init.body.get('model') }; return { ok: true, json: async () => ({ text: ' Oi, tudo bem? ' }) }; };
+  assert.equal(await groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl }), 'Oi, tudo bem?');
+  assert.deepEqual(seen, { url: 'https://api.groq.com/openai/v1/audio/transcriptions', auth: 'Bearer k', lang: 'pt', model: 'whisper-large-v3-turbo' });
+});
+test('Groq: ignora alucinação de silêncio e propaga o status de erro', async () => {
+  assert.equal(await groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl: async () => ({ ok: true, json: async () => ({ text: 'Obrigado.' }) }) }), '');
+  await assert.rejects(() => groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl: async () => ({ ok: false, status: 429 }) }), (e) => e.status === 429);
+});

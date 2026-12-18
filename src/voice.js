@@ -60,4 +60,21 @@ async function geminiTranscribe({ keys, wav, models, fetchImpl = fetch, base = '
   const e = new Error('Gemini transcription failed: ' + last); e.provider = true; throw e;
 }
 
-module.exports = { voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe };
+// Whisper large-v3-turbo na Groq: plano grátis sem cartão (GROQ_API_KEY). Muito rápido e bom em português.
+const SILENCE_GHOSTS = /^(obrigad[oa]\.?|tchau\.?|\.+|legendas? .*|amara\.org.*|obrigado por assistir.*)$/i;
+async function groqTranscribe({ key, wav, model = 'whisper-large-v3-turbo', fetchImpl = fetch, base = 'https://api.groq.com/openai/v1' }) {
+  const form = new FormData();
+  form.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav');
+  form.append('model', model);
+  form.append('language', 'pt');
+  form.append('temperature', '0');
+  form.append('response_format', 'json');
+  form.append('prompt', 'Conversa em português do Brasil com a assistente Nairbo.');
+  const r = await fetchImpl(`${base}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) { const e = new Error('Groq transcription failed: HTTP ' + r.status); e.status = r.status; throw e; }
+  const data = await r.json().catch(() => ({}));
+  const text = String(data.text || '').trim();
+  return SILENCE_GHOSTS.test(text) ? '' : text;
+}
+
+module.exports = { voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe };
