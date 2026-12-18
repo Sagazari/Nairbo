@@ -227,7 +227,7 @@
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('p', { class: 'nairbo-voice-status', role: 'status', 'aria-live': 'polite', text: 'Conectando…' });
-    let muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
+    let voiceEnergy = 0, muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
     let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
       voiceOutputToken++;
@@ -350,22 +350,35 @@
         }
       }
       c.clearRect(0,0,w,hg);
-      const energy=Math.min(1,rms*7), center=w/2;
-      for(let strand=0;strand<9;strand++){
+      const txt=voiceStatus.textContent, thinking=/Pensando/.test(txt), speaking=!!(currentAudio&&!currentAudio.paused);
+      let spec=0; for(let i=0;i<Math.min(40,bins.length);i++)spec+=bins[i]; spec=spec/Math.min(40,bins.length)/255;
+      const target=muted?0:speaking?Math.min(1,spec*2.2):Math.min(1,rms*7);
+      voiceEnergy+=(target-voiceEnergy)*(target>voiceEnergy?.35:.08);
+      const energy=voiceEnergy, center=w/2, t=now*.001;
+      const breath=muted?.12:.5+.5*Math.sin(t*1.6);           // respiração quando está quieto
+      const amp=(muted?5:thinking?20:16+breath*10)+energy*(speaking?150:120);
+      const speed=thinking?3.2:speaking?1.8:1.2;
+      c.globalCompositeOperation='lighter'; c.lineCap='round'; c.lineJoin='round';
+      for(let strand=0;strand<7;strand++){
+        const main=strand===3;
+        const grad=c.createLinearGradient(0,0,w,0);
+        const a=main?1:.45-Math.abs(strand-3)*.07;
+        grad.addColorStop(0,'rgba(255,110,20,0)'); grad.addColorStop(.18,`rgba(255,120,30,${a*.7})`); grad.addColorStop(.5,`rgba(255,190,110,${a})`); grad.addColorStop(.82,`rgba(255,120,30,${a*.7})`); grad.addColorStop(1,'rgba(255,110,20,0)');
         c.beginPath();
-        for(let x=0;x<=w;x+=3){
-          const distance=Math.abs(x-center)/(w/2), falloff=Math.max(0,1-distance);
-          const index=Math.min(bins.length-1,Math.floor(distance*(bins.length-1)));
-          const spectral=bins[index]/255;
-          const envelope=(8+energy*90+spectral*22)*falloff;
-          const ripple=Math.sin(distance*34-strand*.62+now*.0022)*(0.25+energy)*envelope;
-          const fine=Math.sin(distance*83+strand*1.7-now*.003)*(2+energy*9)*falloff;
-          const y=mid+ripple+fine+(strand-4)*1.8;
+        for(let x=0;x<=w;x+=4){
+          const d=(x-center)/(w/2), ad=Math.abs(d);
+          const fall=Math.pow(Math.max(0,1-ad*ad),1.6);          // ponta suave, centro forte
+          const bin=bins[Math.min(bins.length-1,Math.floor(ad*60))]/255;
+          const travel=thinking?Math.sin(ad*5-t*4)*.5+.5:1;       // pulso viajando enquanto pensa
+          const w1=Math.sin(d*9+t*speed*2+strand*.5), w2=Math.sin(d*17-t*speed*1.4+strand*.9), w3=Math.sin(d*31+t*speed*2.6-strand*1.3);
+          const y=mid+(w1*.6+w2*.3+w3*.18*(.4+energy+bin))*amp*fall*(thinking?.45+travel*.9:1+bin*.5)+(strand-3)*1.2*fall;
           if(x===0)c.moveTo(x,y);else c.lineTo(x,y);
         }
-        c.lineWidth=strand===4?2.1:strand%3===0?1.1:.75;
-        c.strokeStyle=['rgba(255,112,28,.20)','rgba(255,132,48,.34)','rgba(255,151,69,.72)','rgba(226,91,18,.35)','rgba(255,174,91,.96)','rgba(255,126,35,.42)','rgba(255,151,69,.30)','rgba(226,91,18,.26)','rgba(255,174,91,.20)'][strand];c.stroke();
+        c.strokeStyle=grad; c.lineWidth=main?3.4:strand%2?1.2:1.8;
+        c.shadowColor='rgba(255,120,30,.9)'; c.shadowBlur=main?26:10;
+        c.stroke();
       }
+      c.shadowBlur=0; c.globalCompositeOperation='source-over';
       visualFrame=requestAnimationFrame(drawVoice);
     };
     const speakAnswer = async (text) => {
