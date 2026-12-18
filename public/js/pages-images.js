@@ -45,7 +45,7 @@
         actions.replaceChildren(download, again);
       } catch (error) {
         stage.className = 'imagegen-stage is-error';
-        stage.replaceChildren(h('div', { class: 'imagegen-error' }, icon('alert-circle'), h('b', { text: 'Não foi possível gerar a imagem' }), h('p', { text: error.message || 'Tente novamente.' }), h('button', { type: 'button', class: 'btn btn-secondary', onclick: run }, icon('refresh-cw'), 'Tentar novamente')));
+        stage.replaceChildren(h('div', { class: 'imagegen-error' }, icon('alert-circle'), h('b', { text: 'Não foi possível gerar a imagem' }), h('p', { text: error.message || 'Tente novamente.' }), h('button', { type: 'button', class: 'btn btn-secondary', onclick: run }, icon('spark'), 'Tentar novamente')));
         status.textContent = 'A geração não foi concluída.';
       } finally { setBusy(false); }
     }
