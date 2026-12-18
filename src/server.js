@@ -395,7 +395,7 @@ function createServer(cfg) {
           res.end(wav); return true;
         } catch (err) { if (!err.notReady) log({ level: 'warn', event: 'piper_failed', message: String(err && err.message) }); return false; }
       };
-      // Piper Cadu é a voz principal, local e sem consumo de créditos. ElevenLabs fica como reserva.
+      // Piper Razo é a voz principal, local e sem consumo de créditos. ElevenLabs fica como reserva.
       if (await sendLocal()) return;
       if (!key || !voiceId || Date.now() < elevenPausedUntil) {
         return sendJson(res, 503, { error: 'A voz local está sendo preparada; usando a voz do aparelho.', fallback: true });
