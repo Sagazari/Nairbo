@@ -334,51 +334,29 @@ function createServer(cfg) {
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = typeof b.text === 'string' ? b.text.replace(/<\\|speaker:\\d+\\|>/gi, ' ').replace(/<\\|[^|]+\\|>/g, ' ').replace(/[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200D\\uFE0E\\uFE0F\\u20E3]/gu, '').replace(/\\s{2,}/g, ' ').trim().slice(0, 2000) : '';
+      const text = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : '';
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      const key = String(cfg.env.INWORLD_API_KEY || '').trim();
-      if (!key) return sendJson(res, 503, { error: 'Configure INWORLD_API_KEY no Render para ativar a voz Davi da Nairbo.' });
+      const key = cfg.env.ELEVENLABS_API_KEY || '';
+      const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';
+      if (!key || !voiceId) return sendJson(res, 503, { error: 'A voz ainda não foi configurada. Adicione ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID nas variáveis do servidor.' });
       try {
-        const r = await fetch('https://api.inworld.ai/tts/v1/voice', {
+        const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId), {
           method: 'POST',
-          headers: {
-            Authorization: 'Basic ' + key,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            text,
-            voiceId: 'Davi',
-            modelId: String(cfg.env.INWORLD_TTS_MODEL || 'inworld-tts-2'),
-                  audioConfig: { audioEncoding: 'MP3' }
-          }),
-          signal: AbortSignal.timeout(90000)
+          headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+          body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.42, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true } }),
+          signal: AbortSignal.timeout(45000),
         });
         if (!r.ok) {
           const detail = await r.text().catch(() => '');
-          log({ level: 'warn', event: 'inworld_synthesis_error', status: r.status, detail: detail.slice(0, 700) });
-          const message = r.status === 401 || r.status === 403
-            ? 'A Inworld recusou a INWORLD_API_KEY. Confira se copiou a credencial completa do Portal.'
-            : r.status === 429
-              ? 'A Inworld atingiu o limite temporário de solicitações. Aguarde e tente novamente.'
-              : 'A Inworld não conseguiu gerar a voz Davi. Confira os logs do servidor.';
-          return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
+          log({ level: 'warn', event: 'voice_provider_error', status: r.status });
+          return sendJson(res, r.status === 429 ? 429 : 502, { error: r.status === 429 ? 'Limite de voz atingido. Tente novamente mais tarde.' : 'A ElevenLabs não conseguiu gerar o áudio. Confira a configuração da voz.' });
         }
-        const result = await r.json().catch(() => ({}));
-        const encoded = typeof result.audioContent === 'string' ? result.audioContent : '';
-        const audio = encoded ? Buffer.from(encoded, 'base64') : Buffer.alloc(0);
-        const isMp3 = audio.length >= 4 && (
-          audio.subarray(0, 3).toString('ascii') === 'ID3' ||
-          (audio[0] === 0xff && (audio[1] & 0xe0) === 0xe0)
-        );
-        if (!audio.length || !isMp3) {
-          log({ level: 'warn', event: 'inworld_invalid_audio_response', hasAudioContent: Boolean(encoded), usage: result.usage || null });
-          return sendJson(res, 502, { error: 'A Inworld retornou uma resposta sem áudio MP3 válido. Confira os logs do servidor.' });
-        }
+        const audio = Buffer.from(await r.arrayBuffer());
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(audio);
       } catch (err) {
-        log({ level: 'warn', event: 'inworld_synthesis_failed', message: String(err && err.message) });
-        return sendJson(res, 502, { error: 'Não consegui conectar à Inworld para gerar a voz Davi.' });
+        log({ level: 'warn', event: 'voice_request_failed', message: String(err && err.message) });
+        return sendJson(res, 502, { error: 'Não consegui conectar ao serviço de voz agora.' });
       }
     }
 
