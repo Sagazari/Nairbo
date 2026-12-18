@@ -157,18 +157,18 @@
     const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
     const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); syncAction(); } };
     const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
-    const sendBtn = h('button', { type: 'button', class: 'send voice-or-send', 'aria-label': 'Conversar por voz', title: 'Conversar por voz' }, icon('audio'));
+    const sendBtn = h('button', { type: 'button', class: 'send', 'aria-label': 'Enviar mensagem', title: 'Enviar mensagem' }, icon('up'));
     const syncAction = () => {
       const hasContent = Boolean(input.value.trim() || pending.length);
-      sendBtn.classList.toggle('voice-action', !running && !hasContent);
-      sendBtn.replaceChildren(icon(running ? 'stop' : hasContent ? 'up' : 'audio'));
-      sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : hasContent ? 'Enviar' : 'Conversar por voz');
-      sendBtn.title = running ? 'Parar resposta' : hasContent ? 'Enviar mensagem' : 'Conversar por voz';
+      sendBtn.classList.remove('voice-action');
+      sendBtn.replaceChildren(icon(running ? 'stop' : 'up'));
+      sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : 'Enviar mensagem');
+      sendBtn.title = running ? 'Parar resposta' : 'Enviar mensagem';
     };
     const submit = () => {
       if (running) return onStop && onStop();
       const text = input.value.trim();
-      if (!text && !pending.length) { if(onVoice) onVoice(); else input.focus(); return; }
+      if (!text && !pending.length) { input.focus(); return; }
       const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
     sendBtn.addEventListener('click', submit);
