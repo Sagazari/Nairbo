@@ -8,8 +8,8 @@ const { buildSystemPrompt } = require('./ai-prompt');
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
   atrium: { name: 'Atrium 1', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], thinkingLevel: 'MINIMAL', status: 'Raciocínio rápido' },
-  moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Analisando' },
-  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'HIGH', status: 'Raciocínio profundo' },
+  moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Analisando' },
+  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
 });
 const MAX_STEPS = 8;
 
@@ -154,7 +154,7 @@ function createAI({ env, dataDir, store, files, social }) {
     for (let m = startAt; m < candidates.length && totalAttempts < maxAttempts; m++) {
       // Em 429, tenta as chaves restantes: cada uma pode pertencer a um projeto Google diferente.
       // Em falhas de rede/servidor, limita as tentativas para não alongar a resposta.
-      const attempts = Math.min(keys.length, 7);
+      const attempts = Math.min(keys.length, 2);
       for (let k = 0; k < attempts && totalAttempts < maxAttempts; k++) {
         const i = (firstKey + k) % keys.length;
         totalAttempts++;
@@ -190,7 +190,9 @@ function createAI({ env, dataDir, store, files, social }) {
         // a outro projeto e ainda ter cota: tenta a próxima sem repetir esta chave.
         // "limit: 0" = este modelo não tem cota gratuita em nenhuma chave: vai direto para o próximo modelo.
         if (res.status === 429 && /limit:\s*0\b/.test(last.detail)) break;
-        if (res.status === 429) continue;
+        if (res.status === 429) { if (k === 0) continue; break; }
+        // Serviço indisponível: não repetir a mesma chamada em todas as chaves.
+        if ([500, 502, 503, 504].includes(res.status)) break;
         // Credenciais inválidas não melhoram ao repetir chaves do mesmo provedor.
         if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408)) {
           k = attempts;
