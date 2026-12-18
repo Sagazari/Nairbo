@@ -7,11 +7,11 @@ const fs = require('node:fs');
 const make = (model, tokens, dataDir) => new sherpa.OfflineTts({ model: { vits: { model, tokens, dataDir }, numThreads: 2, provider: 'cpu' }, maxNumSentences: 1 });
 const faber = workerData.modelDir, razo = path.join(workerData.voiceDir, 'razo');
 let tts = null, voice = 'faber';
-// Voz preferida: Razo (Lucasllfs). Se falhar, usa Faber.
-if (fs.existsSync(path.join(razo, 'razo.onnx'))) {
-  try { tts = make(path.join(razo, 'razo.onnx'), path.join(razo, 'tokens.txt'), path.join(faber, 'espeak-ng-data')); tts.generate({ text: 'Olá.', sid: 0, speed: 1 }); voice = 'razo'; } catch { tts = null; }
-}
-if (!tts) tts = make(path.join(faber, workerData.modelFile), path.join(faber, 'tokens.txt'), path.join(faber, 'espeak-ng-data'));
+// A Nairbo usa exclusivamente a voz Razo. Não troca silenciosamente por outra voz.
+if (!fs.existsSync(path.join(razo, 'razo.onnx')) || !fs.existsSync(path.join(razo, 'tokens.txt'))) throw new Error('Modelo de voz Razo não encontrado.');
+tts = make(path.join(razo, 'razo.onnx'), path.join(razo, 'tokens.txt'), path.join(faber, 'espeak-ng-data'));
+tts.generate({ text: 'Olá.', sid: 0, speed: 1 });
+voice = 'razo';
 parentPort.postMessage({ ready: true, sampleRate: tts.sampleRate, voice });
 parentPort.on('message', ({ id, text, speed }) => {
   try {
