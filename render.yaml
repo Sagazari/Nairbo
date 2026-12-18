@@ -3,7 +3,7 @@ services:
     name: nairbo
     runtime: node
     plan: free
-    buildCommand: "echo sem build"
+    buildCommand: "node tools/voz-setup.js || echo voz local sera instalada ao iniciar"
     startCommand: node server.js
     healthCheckPath: /health
     envVars:

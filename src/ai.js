@@ -150,16 +150,17 @@ function createAI({ env, dataDir, store, files, social }) {
     const candidates = modelList(profile);
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
     let totalAttempts = 0;
-    for (let m = startAt; m < candidates.length && totalAttempts < Math.max(2, keys.length); m++) {
+    const maxAttempts = Math.max(2, keys.length) + candidates.length;
+    for (let m = startAt; m < candidates.length && totalAttempts < maxAttempts; m++) {
       // Em 429, tenta as chaves restantes: cada uma pode pertencer a um projeto Google diferente.
       // Em falhas de rede/servidor, limita as tentativas para não alongar a resposta.
       const attempts = Math.min(keys.length, 7);
-      for (let k = 0; k < attempts && totalAttempts < Math.max(2, keys.length); k++) {
+      for (let k = 0; k < attempts && totalAttempts < maxAttempts; k++) {
         const i = (firstKey + k) % keys.length;
         totalAttempts++;
         const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
         if (last.tried) onRetry(providerError(last));
-        logs.push({ label: `Connecting to ${candidates[m]}`, detail: `Attempt ${totalAttempts}/2 · API key slot ${i + 1}` });
+        logs.push({ label: `Connecting to ${candidates[m]}`, detail: `Attempt ${totalAttempts} · API key slot ${i + 1}` });
         let res;
         try {
           // Limite só para obter os cabeçalhos. Depois disso, o streaming pode continuar
@@ -187,6 +188,8 @@ function createAI({ env, dataDir, store, files, social }) {
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
         // A cota pertence ao projeto associado à chave. Outra chave pode pertencer
         // a outro projeto e ainda ter cota: tenta a próxima sem repetir esta chave.
+        // "limit: 0" = este modelo não tem cota gratuita em nenhuma chave: vai direto para o próximo modelo.
+        if (res.status === 429 && /limit:\s*0\b/.test(last.detail)) break;
         if (res.status === 429) continue;
         // Credenciais inválidas não melhoram ao repetir chaves do mesmo provedor.
         if ([400, 401, 403].includes(res.status) || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408)) {
