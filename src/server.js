@@ -14,6 +14,7 @@ const { createAI } = require('./ai');
 const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
+const { createApiKeys } = require('./api-keys');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
@@ -41,7 +42,8 @@ function createServer(cfg) {
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
-  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }) };
+  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
+  const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
   const piper = cfg.env.NODE_ENV === 'test' || cfg.env.NAIRBO_LOCAL_VOICE === '0' ? null
@@ -155,7 +157,7 @@ function createServer(cfg) {
       if (pathname === '/health') return sendJson(res, 200, { status: 'ok' });
 
       if (pathname.startsWith('/api/') || pathname.startsWith('/auth/')) {
-        if (m !== 'GET' && m !== 'HEAD' && !sameOrigin(req)) return sendJson(res, 403, { error: 'Origem não permitida.' });
+        if (m !== 'GET' && m !== 'HEAD' && !pathname.startsWith('/api/v1/') && !sameOrigin(req)) return sendJson(res, 403, { error: 'Origem não permitida.' });
         return await api(req, res, pathname, url, m);
       }
 
@@ -173,6 +175,21 @@ function createServer(cfg) {
   });
 
   async function api(req, res, pathname, url, m) {
+    // API pública servidor-servidor: autenticação exclusiva por Bearer API Key.
+    if (pathname === '/api/v1/transactions') {
+      if (m !== 'POST') return sendJson(res, 405, { error: 'Use POST para criar lançamentos.' }, { Allow: 'POST' });
+      if (!L.api.take(clientIp(req)).ok) return sendJson(res, 429, { error: 'Limite de requisições atingido. Tente novamente em instantes.' });
+      const auth = apiKeys.authenticate(req);
+      if (!auth || admin.isBanned(auth.user)) return sendJson(res, 401, { error: 'API Key inválida ou revogada.' });
+      if (!L.apiKey.take(auth.user.id).ok) return sendJson(res, 429, { error: 'Limite de requisições desta chave atingido.' });
+      const body = await readJson(req, res, 16 * 1024); if (!body) return;
+      const result = apiKeys.createTransaction(auth, body);
+      if (!result.ok) return sendJson(res, result.status, { error: result.error });
+      return sendJson(res, result.status, result.duplicate
+        ? { ok: true, duplicate: true, transaction_id: result.transactionId }
+        : { ok: true, duplicate: false, transaction: result.transaction });
+    }
+
     // ---------- públicas ----------
     if (pathname === '/api/config' && m === 'GET') return sendJson(res, 200, { google: googleOn, googleClientId: cfg.google.id, mail: mailer.enabled });
 
@@ -283,6 +300,19 @@ function createServer(cfg) {
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
+
+    if (pathname === '/api/keys' && m === 'GET') return sendJson(res, 200, { keys: apiKeys.list(user) });
+    if (pathname === '/api/keys' && m === 'POST') {
+      const body = await readJson(req, res, 2048); if (!body) return;
+      const created = apiKeys.create(user, body.name);
+      if (!created.ok) return sendJson(res, created.status, { error: created.error });
+      return sendJson(res, 201, { key: created.key, item: created.item });
+    }
+    if (pathname.startsWith('/api/keys/') && m === 'DELETE') {
+      const keyId = pathname.slice('/api/keys/'.length);
+      if (!/^[a-f0-9]{16}$/.test(keyId)) return sendJson(res, 404, { error: 'API Key não encontrada.' });
+      return apiKeys.revoke(user, keyId) ? sendJson(res, 200, { ok: true }) : sendJson(res, 404, { error: 'API Key não encontrada.' });
+    }
 
     if (pathname === '/api/admin' && m === 'GET') {
       const data = admin.snapshot(user);
