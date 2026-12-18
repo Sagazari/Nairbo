@@ -41,7 +41,7 @@ async function geminiTranscribe({ keys, wav, models, fetchImpl = fetch, base = '
               { text: 'Transcreva exatamente o que foi dito neste áudio, em português do Brasil. Responda somente com a transcrição, sem comentários. Se não houver fala, responda com texto vazio.' },
               { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } },
             ] }],
-            generationConfig: { temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+            generationConfig: { temperature: 0, thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false } },
           }),
           signal: AbortSignal.timeout(30000),
         });
