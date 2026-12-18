@@ -370,6 +370,7 @@
     };
     const openVoice = () => {
       if(voiceScreen)return;
+      fetch('/api/voice/warm', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); // carrega a voz enquanto a tela abre
       voiceMode=true;muted=false;voiceBusy=false;voiceStatus.textContent='Conectando…';
       voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
         h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Nairbo'})),

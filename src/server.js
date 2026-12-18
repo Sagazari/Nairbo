@@ -48,7 +48,7 @@ function createServer(cfg) {
   // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
   const piper = cfg.env.NODE_ENV === 'test' || cfg.env.NAIRBO_LOCAL_VOICE === '0' ? null
     : createPiper({ voiceDir: path.resolve(cfg.env.VOICE_DIR || path.join(__dirname, '..', '.voice')), log, setupScript: path.join(__dirname, '..', 'tools', 'voz-setup.js') });
-  if (piper) setTimeout(() => piper.ensure(), 1500).unref();
+  if (piper) setTimeout(() => piper.ensure({ installOnly: true }), 1500).unref(); // só instala; a voz é carregada quando alguém abre o modo de voz
   let elevenPausedUntil = 0; // após bloqueio/cota da ElevenLabs, usa a voz local por 10 min sem tentar de novo
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
   hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
@@ -385,6 +385,8 @@ function createServer(cfg) {
       const message = lastStatus === 429 ? 'A cota de geração de imagens do Gemini foi atingida. Tente novamente mais tarde ou use uma chave de outro projeto.' : [400,401,403].includes(lastStatus) ? 'A chave Gemini ou a configuração do modelo de imagem foi recusada.' : lastStatus === 0 ? 'Não consegui conectar ao gerador de imagens.' : 'O gerador não conseguiu criar a imagem. Tente ajustar a descrição.';
       return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
+
+    if (pathname === '/api/voice/warm' && m === 'POST') { if (piper) piper.ensure(); return sendJson(res, 200, { ok: true, state: piper ? piper.status().state : 'off' }); }
 
     if (pathname === '/api/voice/transcribe' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outra fala.' });

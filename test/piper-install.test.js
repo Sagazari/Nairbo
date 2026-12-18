@@ -18,3 +18,19 @@ test('falha de instalação mostra o motivo real e não repete antes de 60 s', a
   piper.ensure(); // dentro da janela de 60 s: não reinicia a instalação
   assert.equal(logs.filter((l) => l.event === 'piper_install_start').length, 1);
 });
+
+test('processo da voz é encerrado quando ocioso e volta sob demanda', { skip: !fs.existsSync('/tmp/voice-razo/razo/razo.onnx') }, async () => {
+  process.env.NAIRBO_VOICE_IDLE_MS = '300';
+  const logs = [];
+  const piper = createPiper({ voiceDir: '/tmp/voice-razo', log: (o) => logs.push(o.event) });
+  await piper.waitReady(60000);
+  const wav = await piper.synthesize('Olá, tudo bem?');
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal(piper.status().state, 'idle');
+  assert.ok(logs.includes('piper_idle_unload'));
+  await piper.waitReady(60000);
+  assert.equal(piper.status().state, 'ready');
+  piper.close();
+  delete process.env.NAIRBO_VOICE_IDLE_MS;
+});

@@ -5,6 +5,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { pipeline } = require('node:stream/promises');
+const { Readable } = require('node:stream');
 
 const PKG = 'sherpa-onnx-node@1.12.14'; // 2.x removeu o fonemizador embutido
 const BASE = 'vits-piper-pt_BR-faber-medium'; // traz o espeak-ng-data e a voz de reserva
@@ -33,7 +35,8 @@ function metadataBytes(config) {
 async function download(url, dest) {
   const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(300000) });
   if (!res.ok) throw new Error(`download falhou (${res.status}): ${url}`);
-  fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+  // Grava em disco aos poucos: não segura 70 MB na memória (o Render grátis tem 512 MB no total).
+  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(dest));
 }
 
 async function main() {
@@ -65,11 +68,9 @@ async function main() {
       await download(`${HF}/${RAZO_REPO}/resolve/main/${onnx}`, path.join(razoDir, 'razo.tmp'));
       await download(`${HF}/${RAZO_REPO}/resolve/main/${json}`, path.join(razoDir, 'razo.onnx.json'));
       const config = JSON.parse(fs.readFileSync(path.join(razoDir, 'razo.onnx.json'), 'utf8'));
-      const model = fs.readFileSync(path.join(razoDir, 'razo.tmp'));
       fs.writeFileSync(path.join(razoDir, 'tokens.txt'), tokensFromConfig(config));
-      fs.writeFileSync(path.join(razoDir, 'razo.onnx.tmp'), Buffer.concat([model, metadataBytes(config)]));
-      fs.rmSync(path.join(razoDir, 'razo.tmp'), { force: true });
-      fs.renameSync(path.join(razoDir, 'razo.onnx.tmp'), path.join(razoDir, 'razo.onnx')); // só existe se tudo deu certo
+      fs.appendFileSync(path.join(razoDir, 'razo.tmp'), metadataBytes(config)); // metadados anexados ao fim, sem copiar o arquivo
+      fs.renameSync(path.join(razoDir, 'razo.tmp'), path.join(razoDir, 'razo.onnx')); // só existe se tudo deu certo
     } catch (e) { fs.rmSync(razoDir, { recursive: true, force: true }); throw new Error('Não foi possível instalar a voz Razo: ' + e.message); }
   }
   console.log('Voz local pronta em ' + dir);
