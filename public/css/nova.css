@@ -316,3 +316,8 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .nairbo-voice-canvas { position: relative; z-index: 1; }
 .nairbo-voice-stage, .nairbo-voice-controls, .nairbo-voice-top { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .nairbo-voice-screen::before { animation: none !important; } }
+
+/* Shimmer no "Pensando…" da tela de voz */
+.nairbo-voice-screen[data-state="thinking"] .nairbo-voice-status { color: transparent !important; background: linear-gradient(100deg, #6b4a33 20%, #ffd2ad 40%, #fff 50%, #ffd2ad 60%, #6b4a33 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: voice-shimmer 1.8s linear infinite; }
+@keyframes voice-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .nairbo-voice-screen[data-state="thinking"] .nairbo-voice-status { animation: none; color: #ff9a55 !important; background: none; } }
