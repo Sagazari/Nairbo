@@ -342,11 +342,8 @@ function createServer(cfg) {
       const key = cfg.env.ELEVENLABS_API_KEY || '';
       if (!key) return sendJson(res, 503, { error: 'Configure ELEVENLABS_API_KEY no servidor.' });
       try {
-        const form = new FormData();
-        form.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
-        form.append('language_code', 'por');
         // Scribe v3 é o modelo atual recomendado; mantém v2 como fallback de compatibilidade.
-        let r, providerDetail = '';
+        let r;
         for (const model of ['scribe_v3', 'scribe_v2']) {
           const attempt = new FormData();
           attempt.append('file', new Blob([audio], { type: mime }), 'nairbo-voice.' + (mime === 'audio/mp4' ? 'mp4' : mime === 'audio/ogg' ? 'ogg' : mime === 'audio/wav' ? 'wav' : 'webm'));
@@ -354,7 +351,7 @@ function createServer(cfg) {
           attempt.append('language_code', 'por');
           r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: attempt, signal: AbortSignal.timeout(45000) });
           if (r.ok) break;
-          providerDetail = (await r.text().catch(() => '')).slice(0, 700);
+          const providerDetail = (await r.text().catch(() => '')).slice(0, 700);
           log({ level:'warn',event:'voice_transcription_error',model,status:r.status,detail:providerDetail });
           if (![400, 404, 422].includes(r.status)) break;
         }
