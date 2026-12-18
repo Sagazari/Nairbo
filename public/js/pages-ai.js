@@ -420,7 +420,7 @@
       voiceEnergy+=(target-voiceEnergy)*(target>voiceEnergy?.35:.08);
       const energy=voiceEnergy, center=w/2;
       const breath=muted?.12:.5+.5*Math.sin(t*1.6);           // respiração quando está quieto
-      const amp=(muted?5:thinking?20:16+breath*10)+energy*(speaking?150:120);
+      const amp=(muted?3:thinking?10:8+breath*5)+energy*(speaking?62:48);
       const speed=thinking?3.2:speaking?1.8:1.2;
       c.globalCompositeOperation='lighter'; c.lineCap='round'; c.lineJoin='round';
       for(let strand=0;strand<5;strand++){
