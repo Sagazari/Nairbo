@@ -51,6 +51,7 @@ function encodeWav(samples, sampleRate) {
 function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   const modelDir = path.join(voiceDir, MODEL_DIR_NAME);
   const installed = () => fs.existsSync(path.join(modelDir, MODEL_FILE)) && fs.existsSync(path.join(voiceDir, 'node_modules', 'sherpa-onnx-node'));
+  const preferredInstalled = () => fs.existsSync(path.join(voiceDir, 'cadu', 'cadu.onnx'));
   let state = 'idle'; // idle | installing | starting | ready | error
   let voiceName = '';
   let worker = null, sampleRate = 22050, seq = 0, startPromise = null, lastError = '';
@@ -73,13 +74,13 @@ function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   // Instala o pacote + a voz em segundo plano, sem travar o servidor.
   function ensure() {
     if (state === 'installing' || state === 'starting' || state === 'ready') return;
-    if (installed()) { startWorker().catch(() => {}); return; }
-    if (!setupScript) { state = 'error'; lastError = 'voz não instalada'; return; }
+    if (installed() && preferredInstalled()) { startWorker().catch(() => {}); return; }
+    if (!setupScript) { if (installed()) { startWorker().catch(() => {}); return; } state = 'error'; lastError = 'voz não instalada'; return; }
     state = 'installing';
     log({ level: 'info', event: 'piper_install_start' });
     const child = spawn(process.execPath, [setupScript, voiceDir], { stdio: 'ignore' });
     child.on('exit', (code) => {
-      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done' }); startWorker().catch(() => {}); }
+      if (code === 0 && installed()) { state = 'idle'; log({ level: 'info', event: 'piper_install_done', voice: preferredInstalled() ? 'cadu' : 'fallback' }); startWorker().catch(() => {}); }
       else { state = 'error'; lastError = 'instalação falhou (' + code + ')'; log({ level: 'warn', event: 'piper_install_failed', code }); }
     });
     child.on('error', (e) => { state = 'error'; lastError = String(e.message); });
