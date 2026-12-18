@@ -1,7 +1,7 @@
 'use strict';
 // Instala a voz local da Nairbo (Piper pt-BR rodando via sherpa-onnx). Idempotente: roda no build e/ou em segundo plano.
 // Uso: node tools/voz-setup.js [pasta]   (padrão: ./.voice)
-// Voz principal: Cadu (rhasspy/piper-voices, licença MIT). Razo e Faber ficam como reservas.
+// Voz principal: Razo (Lucasllfs/Razo-piper-voice). Faber fica como reserva.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -10,7 +10,6 @@ const PKG = 'sherpa-onnx-node@1.12.14'; // 2.x removeu o fonemizador embutido
 const BASE = 'vits-piper-pt_BR-faber-medium'; // traz o espeak-ng-data e a voz de reserva
 const URL_BASE = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${BASE}.tar.bz2`;
 const RAZO_REPO = process.env.NAIRBO_VOICE_REPO || 'Lucasllfs/Razo-piper-voice';
-const CADU_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/cadu/medium/pt_BR-cadu-medium';
 
 // tokens.txt (símbolo -> id) a partir do .onnx.json do Piper.
 function tokensFromConfig(config) {
@@ -52,22 +51,7 @@ async function main() {
     fs.rmSync(tarball, { force: true });
     if (tar.status !== 0) throw new Error('extração da voz falhou');
   }
-  // Voz oficial Cadu (PiperHub/rhasspy), instalada como primeira opção.
-  const caduDir = path.join(dir, 'cadu');
-  if (!fs.existsSync(path.join(caduDir, 'cadu.onnx'))) {
-    try {
-      fs.mkdirSync(caduDir, { recursive: true });
-      await download(CADU_BASE + '.onnx', path.join(caduDir, 'cadu.tmp'));
-      await download(CADU_BASE + '.onnx.json', path.join(caduDir, 'cadu.onnx.json'));
-      const config = JSON.parse(fs.readFileSync(path.join(caduDir, 'cadu.onnx.json'), 'utf8'));
-      const model = fs.readFileSync(path.join(caduDir, 'cadu.tmp'));
-      fs.writeFileSync(path.join(caduDir, 'tokens.txt'), tokensFromConfig(config));
-      fs.writeFileSync(path.join(caduDir, 'cadu.onnx.tmp'), Buffer.concat([model, metadataBytes(config)]));
-      fs.rmSync(path.join(caduDir, 'cadu.tmp'), { force: true });
-      fs.renameSync(path.join(caduDir, 'cadu.onnx.tmp'), path.join(caduDir, 'cadu.onnx'));
-    } catch (e) { console.error('Voz Cadu indisponível, usando a próxima voz: ' + e.message); fs.rmSync(caduDir, { recursive: true, force: true }); }
-  }
-  // Voz Razo (opcional: se falhar, a faber continua funcionando).
+  // Voz Razo (preferida; se falhar, a Faber continua funcionando).
   const razoDir = path.join(dir, 'razo');
   if (!fs.existsSync(path.join(razoDir, 'razo.onnx'))) {
     try {
