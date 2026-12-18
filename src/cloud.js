@@ -97,8 +97,8 @@ function createCloud(cfg, log = () => {}) {
       changed.push({ path: p, content: encodeFile(p, item.buf), updated_at: new Date().toISOString() });
     }
     // Envia em lotes pequenos para limitar memória e tamanho das requisições.
-    for (let i = 0; i < changed.length; i += 10) {
-      const batch = changed.slice(i, i + 10);
+    for (let i = 0; i < changed.length; i += 1) {
+      const batch = changed.slice(i, i + 1);
       await request(endpoint('?on_conflict=path'), {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
