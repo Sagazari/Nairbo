@@ -51,7 +51,7 @@ function encodeWav(samples, sampleRate) {
 function createPiper({ voiceDir, log = () => {}, setupScript } = {}) {
   const modelDir = path.join(voiceDir, MODEL_DIR_NAME);
   const installed = () => fs.existsSync(path.join(modelDir, MODEL_FILE)) && fs.existsSync(path.join(voiceDir, 'node_modules', 'sherpa-onnx-node'));
-  const preferredInstalled = () => fs.existsSync(path.join(voiceDir, 'cadu', 'cadu.onnx'));
+  const preferredInstalled = () => fs.existsSync(path.join(voiceDir, 'razo', 'razo.onnx'));
   let state = 'idle'; // idle | installing | starting | ready | error
   let voiceName = '';
   let worker = null, sampleRate = 22050, seq = 0, startPromise = null, lastError = '';
