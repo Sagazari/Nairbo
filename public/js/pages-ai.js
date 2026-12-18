@@ -386,7 +386,7 @@
         else if (now - lastVoiceAt > 1400) {
           const duration = lastVoiceAt - speechStartedAt;
           speechStartedAt = 0; voiceCandidateAt = 0;
-          if (duration >= 250 && speechRecorder && speechRecorder.state === 'recording' && !voiceBusy) speechRecorder.stop();
+          // O reconhecimento nativo do navegador encerra a captura; não há MediaRecorder nesta implementação.
         }
       }
       c.clearRect(0,0,w,hg);
@@ -425,7 +425,6 @@
       if (!voiceMode || !text || !text.trim()) return;
       const token = ++voiceOutputToken;
       voiceOutputPending = true; voiceBusy = true;
-      if (speechRecorder && speechRecorder.state === 'recording') { discardRecorderStop = true; speechRecorder.stop(); }
       const resumeInput = () => {
         if (token !== voiceOutputToken) return;
         currentAudio = null; voiceOutputPending = false; voiceBusy = false;
