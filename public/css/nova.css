@@ -292,3 +292,27 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
  .nairbo-voice-canvas{height:40vh!important}
  .nairbo-voice-controls{bottom:calc(env(safe-area-inset-bottom) + 26px)!important}
 }
+
+/* Conversa por voz — estilo ChatGPT, linha laranja */
+.nairbo-voice-screen { background: #0a0a0a !important; }
+.nairbo-voice-screen::before { content: ""; position: absolute; left: 50%; top: 46%; width: min(120vw, 900px); aspect-ratio: 1; transform: translate(-50%, -50%) scale(.82); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 112, 28, .26), rgba(255, 112, 28, .08) 55%, transparent 72%); opacity: .5; transition: opacity .5s, transform .6s; pointer-events: none; }
+.nairbo-voice-screen[data-state="listening"]::before { opacity: .7; animation: voice-breathe 3.6s ease-in-out infinite; }
+.nairbo-voice-screen[data-state="thinking"]::before { opacity: .85; animation: voice-breathe 1.4s ease-in-out infinite; }
+.nairbo-voice-screen[data-state="speaking"]::before { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: voice-breathe 2.2s ease-in-out infinite; }
+.nairbo-voice-screen[data-state="muted"]::before { opacity: .12; }
+@keyframes voice-breathe { 50% { transform: translate(-50%, -50%) scale(.95); } }
+.nairbo-voice-top { gap: 10px !important; }
+.nairbo-voice-top > b { font-size: 16px !important; }
+.nairbo-voice-mark .ni-mark { width: 26px; height: 26px; }
+.nairbo-voice-status { margin: 0; min-height: 28px; max-width: 86%; text-align: center; font-size: 19px; font-weight: 600; color: #f2f2f2; letter-spacing: .005em; overflow-wrap: anywhere; }
+.nairbo-voice-screen[data-state="thinking"] .nairbo-voice-status, .nairbo-voice-screen[data-state="speaking"] .nairbo-voice-status { color: #ff9a55; }
+.nairbo-voice-screen[data-state="muted"] .nairbo-voice-status { color: #9a9a9a; }
+.nairbo-voice-controls { align-items: flex-start !important; gap: 36px !important; }
+.nairbo-voice-action { display: grid; justify-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #a8a8a8; }
+.nairbo-voice-controls .nairbo-voice-mute, .nairbo-voice-controls .nairbo-voice-end { width: 64px !important; height: 64px !important; min-width: 64px !important; }
+.nairbo-voice-controls .nairbo-voice-mute:hover { background: #2a2a2a !important; }
+.nairbo-voice-controls .nairbo-voice-end:hover { background: #ff7a26 !important; }
+.nairbo-voice-controls .icon { width: 26px !important; height: 26px !important; stroke-width: 2 !important; }
+.nairbo-voice-canvas { position: relative; z-index: 1; }
+.nairbo-voice-stage, .nairbo-voice-controls, .nairbo-voice-top { z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .nairbo-voice-screen::before { animation: none !important; } }

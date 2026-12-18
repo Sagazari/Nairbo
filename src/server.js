@@ -306,7 +306,7 @@ function createServer(cfg) {
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : '';
+      const text = typeof b.text === 'string' ? b.text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) : '';
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
       const key = cfg.env.ELEVENLABS_API_KEY || '';
       const voiceId = cfg.env.ELEVENLABS_VOICE_ID || '';

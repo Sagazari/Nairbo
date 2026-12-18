@@ -226,7 +226,7 @@
     node.dataset.title = 'Nairbo AI';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 1400, height: 420, 'aria-label': 'Visualizador de áudio' });
-    const voiceStatus = h('span', { class: 'muted', text: 'Toque no microfone para conversar por voz.' });
+    const voiceStatus = h('p', { class: 'nairbo-voice-status', role: 'status', 'aria-live': 'polite', text: 'Conectando…' });
     let muted = false, voiceBusy = false, voiceOutputPending = false, voiceOutputToken = 0, discardRecorderStop = false;
     let speechStartedAt = 0, lastVoiceAt = 0, voiceCandidateAt = 0, noiseFloor = 0.012, noiseCalibrationUntil = 0, noiseCalibrationTimer = 0, speechChunks = [], speechRecorder = null, micSource = null, micFilter = null;
     const stopAudio = () => {
@@ -237,7 +237,7 @@
     const releaseMic = () => { if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null; };
     const transcribeChunks = async (chunks, mime) => {
       if (!chunks.length || voiceBusy) return;
-      voiceBusy = true; voiceStatus.textContent = 'Processando sua fala…';
+      voiceBusy = true; voiceStatus.textContent = 'Pensando…';
       try {
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
         const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] || ''); reader.onerror = reject; reader.readAsDataURL(blob); });
@@ -246,7 +246,7 @@
         if (!response.ok) throw new Error(result.error || 'Não consegui entender. Pode repetir?');
         const transcript = String(result.text || '').trim();
         if (transcript.length >= 2) {
-          voiceStatus.textContent = 'Preparando resposta…';
+          voiceStatus.textContent = 'Pensando…';
           await send(transcript, [], selectedModel);
         } else voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.';
       } catch (e) {
@@ -293,11 +293,12 @@
         }, 500);
       } catch (e) { voiceStatus.textContent = e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone.' : 'Não consegui acessar o microfone.'; }
     };
+    const voiceLabel = h('span', { text: 'Mutar' });
     const voiceButton = h('button',{type:'button',class:'nairbo-voice-mute', 'aria-label':'Mutar microfone',onclick:()=>{
       muted=!muted;
       if (muted) { if (speechRecorder && speechRecorder.state !== 'inactive') { discardRecorderStop = true; speechRecorder.stop(); } voiceStatus.textContent = 'Microfone mutado.'; }
       else { voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
-      voiceButton.replaceChildren(icon(muted?'mic-off':'mic'));voiceButton.setAttribute('aria-label',muted?'Ativar microfone':'Mutar microfone');voiceButton.classList.toggle('is-muted',muted);
+      voiceButton.replaceChildren(icon(muted?'mic-off':'mic'));voiceButton.setAttribute('aria-label',muted?'Ativar microfone':'Mutar microfone');voiceButton.classList.toggle('is-muted',muted);voiceLabel.textContent=muted?'Ativar':'Mutar';
     }},icon('mic'));
     let voiceScreen;
     const closeVoice = () => {
@@ -312,9 +313,14 @@
       if(voiceScreen)return;
       voiceMode=true;muted=false;
       voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
-        h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-spacer'}),h('div',{},h('b',{text:'Nairbo'}),h('small',{text:'Conversa por voz'})),null),
-        h('div',{class:'nairbo-voice-stage'},voiceCanvas,h('div',{class:'nairbo-voice-caption',text:'Estou aqui. Pode falar comigo.'}),voiceStatus),
-        h('footer',{class:'nairbo-voice-controls'},voiceButton,h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('phone-off'))));
+        h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Nairbo'})),
+        h('div',{class:'nairbo-voice-stage'},voiceCanvas,voiceStatus),
+        h('footer',{class:'nairbo-voice-controls'},
+          h('div',{class:'nairbo-voice-action'},voiceButton,voiceLabel),
+          h('div',{class:'nairbo-voice-action'},h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('x')),h('span',{text:'Encerrar'}))));
+      // O estado (ouvindo, pensando, falando) vem do texto e muda o brilho da tela.
+      const paintState = () => { const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
+      new MutationObserver(paintState).observe(voiceStatus, { childList: true, characterData: true, subtree: true }); paintState();
       document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');startListening();
     };
     const drawVoice = () => {
@@ -373,7 +379,7 @@
         if (voiceMode && !muted && micStream) { voiceStatus.textContent = 'Pode continuar. Estou ouvindo.'; startRecorder(); }
       };
       try {
-        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.replace(/\p{Extended_Pictographic}/gu, '').replace(/[\uFE0E\uFE0F]/g, '').slice(0, 5000) }) });
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu, '').replace(/\s{2,}/g, ' ').trim().slice(0, 5000) }) });
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Falha ao gerar voz.');
         if (token !== voiceOutputToken || !voiceMode) return;
         const audioBlob = await response.blob(), audioUrl = URL.createObjectURL(audioBlob), audio = new Audio(audioUrl);
@@ -381,7 +387,7 @@
         audio.addEventListener('ended', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
         audio.addEventListener('error', () => { URL.revokeObjectURL(audioUrl); resumeInput(); }, { once: true });
         if (analyser) { try { const out = audioCtx.createMediaElementSource(audio); outputAnalyser = audioCtx.createAnalyser(); outputAnalyser.fftSize = 512; out.connect(outputAnalyser); out.connect(audioCtx.destination); } catch { /* o áudio continua mesmo sem visualização */ } }
-        await audio.play(); voiceStatus.textContent = '';
+        await audio.play(); voiceStatus.textContent = 'Falando…';
       } catch (e) {
         if (token === voiceOutputToken) { voiceOutputPending = false; voiceBusy = false; voiceStatus.textContent = e.message || 'Não consegui reproduzir a resposta.'; if (voiceMode && !muted && micStream) startRecorder(); }
       }
