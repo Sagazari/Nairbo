@@ -16,7 +16,7 @@ const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const PAGES = { '/': 'index.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
+const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
 
 function loadConfig(env = process.env) {
   return {
