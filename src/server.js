@@ -387,6 +387,7 @@ function createServer(cfg) {
           body: JSON.stringify({
             text,
             reference_id: '326580a948da4eb8aab6450846d81c2c',
+            language: 'pt',
             format: 'mp3'
           }),
           signal: AbortSignal.timeout(45000)
@@ -401,8 +402,16 @@ function createServer(cfg) {
               : 'A Fish Audio não conseguiu gerar a voz. Confira os logs do servidor.';
           return sendJson(res, r.status === 429 ? 429 : 502, { error: message });
         }
+        const upstreamType = String(r.headers.get('content-type') || '').toLowerCase();
         const audio = Buffer.from(await r.arrayBuffer());
-        if (!audio.length) return sendJson(res, 502, { error: 'A Fish Audio retornou um áudio vazio.' });
+        const isMp3 = audio.length >= 4 && (
+          audio.subarray(0, 3).toString('ascii') === 'ID3' ||
+          (audio[0] === 0xff && (audio[1] & 0xe0) === 0xe0)
+        );
+        if (!audio.length || (!isMp3 && !upstreamType.startsWith('audio/'))) {
+          log({ level: 'warn', event: 'fish_audio_invalid_audio_response', contentType: upstreamType || 'missing', preview: audio.subarray(0, 300).toString('utf8') });
+          return sendJson(res, 502, { error: 'A Fish Audio retornou uma resposta que não parece ser um áudio válido. Tente novamente.' });
+        }
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(audio);
       } catch (err) {
