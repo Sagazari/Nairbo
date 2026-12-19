@@ -34,7 +34,7 @@ test('transcrição Gemini falha com erro claro quando tudo recusa', async () =>
   await assert.rejects(() => geminiTranscribe({ keys: ['k'], wav: Buffer.from('x'), models: ['m1', 'm2'], fetchImpl }), /transcription failed/);
 });
 
-const { groqTranscribe } = require('../src/voice');
+const { groqTranscribe, murfSynthesize } = require('../src/voice');
 test('Groq: envia WAV em português e devolve o texto', async () => {
   let seen;
   const fetchImpl = async (url, init) => { seen = { url, auth: init.headers.Authorization, lang: init.body.get('language'), model: init.body.get('model') }; return { ok: true, json: async () => ({ text: ' Oi, tudo bem? ' }) }; };
@@ -44,4 +44,18 @@ test('Groq: envia WAV em português e devolve o texto', async () => {
 test('Groq: ignora alucinação de silêncio e propaga o status de erro', async () => {
   assert.equal(await groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl: async () => ({ ok: true, json: async () => ({ text: 'Obrigado.' }) }) }), '');
   await assert.rejects(() => groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl: async () => ({ ok: false, status: 429 }) }), (e) => e.status === 429);
+});
+
+test('Murf Gen3: envia voz Benedict e baixa o MP3 retornado', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), headers: init.headers, body: init.body });
+    if (calls.length === 1) return { ok: true, json: async () => ({ audioFile: 'https://cdn.murf.ai/audio.mp3' }) };
+    return { ok: true, arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer };
+  };
+  const audio = await murfSynthesize({ key: 'secret', text: 'Olá 😊', fetchImpl });
+  assert.deepEqual([...audio], [1, 2, 3]);
+  assert.equal(calls[0].url, 'https://api.murf.ai/v1/speech/generate');
+  assert.equal(calls[0].headers['api-key'], 'secret');
+  assert.deepEqual(JSON.parse(calls[0].body), { text: 'Olá', voiceId: 'Benedict', locale: 'en-UK', format: 'MP3', modelVersion: 'GEN3', wordTimestamps: false });
 });
