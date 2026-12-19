@@ -398,7 +398,7 @@ function createServer(cfg) {
       const geminiKeys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])]
         .filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
       const geminiModel = String(cfg.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
-      const geminiBase = String(cfg.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\\/+$/, '');
+      const geminiBase = String(cfg.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
       const accountId = String(cfg.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
       const token = String(cfg.env.CLOUDFLARE_API_TOKEN || '').trim();
       let geminiProblem = '';
