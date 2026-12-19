@@ -2,7 +2,7 @@
 (function () {
   const { h, icon, toast, api, confirmBox, modal, busy, field } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages; const AI = window.AI;
 
-  const KINDS = { chat: ['Chat', 'hash'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
+  const KINDS = { chat: ['Chat', 'hash'], voz: ['Canal de voz', 'phone'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
   const COLORS = [['orange', 'Laranja'], ['ink', 'Grafite'], ['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['red', 'Vermelho'], ['teal', 'Turquesa'], ['gold', 'Dourado']];
   const TEMPLATES = [['geral', 'Geral (avisos, conversa, imagens, arquivos)'], ['projeto', 'Projeto'], ['financeiro', 'Financeiro'], ['marketing', 'Marketing'], ['suporte', 'Atendimento'], ['vazia', 'Sala vazia']];
   const ROLES = { owner: 'Dono', admin: 'Admin', mod: 'Moderador', member: 'Membro' };
@@ -116,7 +116,7 @@
       head.replaceChildren(
         h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
         h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
-        h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(room.id, room.name) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
+        h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
         c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Membros', title: 'Membros', onclick: () => root.classList.toggle(matchMedia('(max-width: 1180px)').matches ? 'show-members' : 'hide-members') }, icon('users')));
@@ -146,6 +146,11 @@
       if (c.kind === 'imagens') body = posts.some(isImg) ? h('div', { class: 'gallery' }, posts.filter(isImg).reverse().map((p) => h('figure', {}, h('button', { type: 'button', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })), h('figcaption', {}, h('span', { text: p.author }), tools(p))))) : null;
       else if (c.kind === 'arquivos') body = h('ul', { class: 'rows' }, posts.filter((p) => p.file).reverse().map((p) => h('li', { class: 'row-line' }, h('span', { class: 'tx-ico' }, icon('archive')), h('div', { class: 'row-main grow' }, h('b', { text: p.fileName }), h('span', { class: 'muted', text: `${p.author} · ${when(p.ts)}` })), h('a', { class: 'mini', href: p.file + '?baixar', download: p.fileName, 'aria-label': 'Baixar' }, icon('download')), tools(p))));
       else if (c.kind === 'tarefas') body = h('ul', { class: 'rows' }, posts.map((p) => { const box = h('input', { type: 'checkbox' }); box.checked = p.done; box.disabled = !room.perms.send; box.addEventListener('change', () => run(() => api('POST', `${base}/posts/${p.id}`, { done: box.checked }))); return h('li', { class: 'row-line task' + (p.done ? ' done' : '') }, h('label', { class: 'check grow' }, box, h('span', { text: p.text })), h('span', { class: 'muted', text: p.author }), tools(p)); }));
+      else if (c.kind === 'voz') body = h('div', { class: 'nb-voice-channel' },
+        h('div', { class: 'nb-voice-mark' }, icon('phone')),
+        h('h3', { text: 'Canal de voz' }),
+        h('p', { class: 'muted', text: 'Entre para conversar por voz com as pessoas desta sala.' }),
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => window.NairboCalls ? window.NairboCalls.open(room.id + '-' + c.id, room.name + ' · ' + c.name) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone'), ' Entrar na chamada'));
       else body = h('div', { class: 'd-msgs' }, (c.kind === 'anuncios' ? [...posts].sort((a, b) => Number(b.pinned) - Number(a.pinned)) : posts).map(message));
       stream.replaceChildren(welcome, body || h('p', { class: 'muted center-text', text: 'Nada aqui ainda.' }));
       if (c.kind !== 'imagens' && c.kind !== 'arquivos' && (atEnd || first)) requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; });
