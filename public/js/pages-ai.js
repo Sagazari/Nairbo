@@ -516,19 +516,39 @@
       return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools, activity, thinkingText };
     }
     function addWebSource(b, source) {
+      let parsedUrl;
+      try { parsedUrl = new URL(source.url); } catch { return; }
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) return;
+      const domain = String(source.domain || parsedUrl.hostname.replace(/^www\\./, '')).slice(0, 180);
       if (!b._webResearch) {
         b.research.replaceChildren();
+        const faviconStack = h('div', { class: 'web-research-favicons', 'aria-label': 'Sites consultados' });
         b._webResearch = h('section', { class: 'web-research' },
-          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Pesquisando na web' }), h('span', { class: 'web-research-count' })),
+          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Fontes pesquisadas' }), faviconStack, h('span', { class: 'web-research-count' })),
           h('div', { class: 'web-research-list' }));
         b.research.append(b._webResearch);
       }
       const list = b._webResearch.querySelector('.web-research-list');
       const count = b._webResearch.querySelector('.web-research-count');
-      list.append(h('a', { class: 'web-source', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
-        h('span', { class: 'web-source-step', text: String(list.children.length + 1).padStart(2, '0') }),
-        h('span', { class: 'web-source-main' }, h('strong', { text: source.title || source.domain }), h('small', { text: source.domain || new URL(source.url).hostname })),
-        icon('external-link')));
+      const favicon = h('img', {
+        class: 'web-source-favicon',
+        src: 'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(parsedUrl.origin) + '&sz=64',
+        alt: '',
+        loading: 'lazy',
+        referrerpolicy: 'no-referrer',
+      });
+      favicon.style.cssText = 'width:22px;height:22px;min-width:22px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;';
+      const faviconStack = b._webResearch.querySelector('.web-research-favicons');
+      faviconStack.append(h('span', { class: 'web-research-favicon-item' }, favicon));
+      const sourceMain = h('span', { class: 'web-source-main' },
+        h('strong', { text: String(source.title || domain).slice(0, 180) }),
+        h('small', { text: domain }));
+      if (source.snippet) sourceMain.append(h('span', { class: 'web-source-snippet', text: String(source.snippet).slice(0, 260) }));
+      const link = h('a', { class: 'web-source', href: parsedUrl.href, target: '_blank', rel: 'noopener noreferrer' },
+        favicon.cloneNode(true),
+        sourceMain,
+        icon('external-link'));
+      list.append(link);
       count.textContent = list.children.length + ' fontes';
       b._webResearch.classList.add('has-sources');
     }
