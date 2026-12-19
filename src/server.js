@@ -38,7 +38,8 @@ function createServer(cfg) {
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
   const files = createFileStore(cfg.dataDir);
-  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env });
+  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u) });
+  const presenceCache = new Map();
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
@@ -298,31 +299,45 @@ function createServer(cfg) {
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
 
 
-    // Token curto e assinado para uma chamada LiveKit. A chave secreta nunca sai do servidor.
+    // Chamadas LiveKit. Só membros da sala entram; a chave secreta nunca sai do servidor.
+    const livekitEnv = () => ({ url: String(cfg.env.LIVEKIT_URL || '').trim(), key: String(cfg.env.LIVEKIT_API_KEY || '').trim(), secret: String(cfg.env.LIVEKIT_API_SECRET || '').trim() });
     if (pathname === '/api/calls/token' && m === 'POST') {
       const b = await readJson(req, res, 2048); if (!b) return;
       const roomId = String(b.roomId || '').trim();
       if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) return sendJson(res, 400, { error: 'Sala inválida.' });
-      const livekitUrl = String(cfg.env.LIVEKIT_URL || '').trim();
-      const livekitKey = String(cfg.env.LIVEKIT_API_KEY || '').trim();
-      const livekitSecret = String(cfg.env.LIVEKIT_API_SECRET || '').trim();
-      if (!livekitUrl || !livekitKey || !livekitSecret) return sendJson(res, 503, { error: 'Chamadas ainda não configuradas. Adicione LIVEKIT_URL, LIVEKIT_API_KEY e LIVEKIT_API_SECRET no Render.' });
+      if (!social.callAccess(user.id, roomId)) return sendJson(res, 403, { error: 'Você não faz parte desta sala ou canal de voz.' });
+      const lk = livekitEnv();
+      if (!lk.url || !lk.key || !lk.secret) return sendJson(res, 503, { error: 'Chamadas ainda não configuradas. Adicione LIVEKIT_URL, LIVEKIT_API_KEY e LIVEKIT_API_SECRET no Render.' });
       try {
         const { AccessToken } = require('livekit-server-sdk');
-        const verified = admin.isVerified(user);
-        const identity = String(user.id);
-        const token = new AccessToken(livekitKey, livekitSecret, {
-          identity,
-          name: cleanName(user.name || 'Usuário'),
-          metadata: JSON.stringify({ name: cleanName(user.name || 'Usuário'), verified })
-        });
+        const me = social.profile(user.id) || { name: user.name, avatar: '', verified: false };
+        const name = cleanName(user.name || 'Usuário');
+        const token = new AccessToken(lk.key, lk.secret, { identity: String(user.id), name, ttl: '6h', metadata: JSON.stringify({ name, verified: admin.isVerified(user), avatar: me.avatar || '' }) });
         token.addGrant({ roomJoin: true, room: 'nairbo-' + roomId, canPublish: true, canSubscribe: true, canPublishData: true });
-        const jwt = await token.toJwt();
-        return sendJson(res, 200, { url: livekitUrl, token: jwt });
+        return sendJson(res, 200, { url: lk.url, token: await token.toJwt() });
       } catch (err) {
         log({ level: 'error', event: 'livekit_token_failed', message: err.message });
         return sendJson(res, 503, { error: 'Não foi possível preparar a chamada. Confira as credenciais do LiveKit.' });
       }
+    }
+    // Quem está em cada canal de voz (aparece embaixo do canal, como no Discord).
+    if (pathname === '/api/calls/presence' && m === 'POST') {
+      const b = await readJson(req, res, 4096); if (!b) return;
+      const keys = [...new Set((Array.isArray(b.rooms) ? b.rooms : []).map(String))].filter((k) => social.callAccess(user.id, k)).slice(0, 20);
+      const lk = livekitEnv(); const out = {};
+      if (!keys.length || !lk.url || !lk.key || !lk.secret) return sendJson(res, 200, { calls: out });
+      try {
+        const { RoomServiceClient } = require('livekit-server-sdk');
+        const svc = new RoomServiceClient(lk.url.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), lk.key, lk.secret);
+        await Promise.all(keys.map(async (k) => {
+          const now = Date.now(), hit = presenceCache.get(k);
+          if (hit && now - hit.at < 3000) { out[k] = hit.list; return; }
+          let list = [];
+          try { list = (await svc.listParticipants('nairbo-' + k)).map((p) => { let meta = {}; try { meta = JSON.parse(p.metadata || '{}'); } catch { /* sem metadados */ } const u = social.profile(p.identity); return { id: p.identity, name: (u && u.name) || p.name || meta.name || 'Participante', avatar: (u && u.avatar) || '', verified: Boolean(u && u.verified) }; }); } catch { list = []; }
+          presenceCache.set(k, { at: now, list }); out[k] = list;
+        }));
+      } catch (err) { log({ level: 'warn', event: 'livekit_presence_failed', message: err.message }); }
+      return sendJson(res, 200, { calls: out });
     }
 
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });

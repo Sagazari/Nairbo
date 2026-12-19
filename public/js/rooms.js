@@ -1,8 +1,9 @@
 /* Salas no estilo Discord: trilho de salas, canais por categoria, conversa, membros, permissões e convites. */
 (function () {
+  const badge = () => (window.NairboCalls ? window.NairboCalls.badge() : null);
   const { h, icon, toast, api, confirmBox, modal, busy, field } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages; const AI = window.AI;
 
-  const KINDS = { chat: ['Chat', 'hash'], voz: ['Canal de voz', 'phone'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
+  const KINDS = { chat: ['Chat', 'hash'], voz: ['Canal de voz', 'volume-2'], anuncios: ['Anúncios', 'bell'], imagens: ['Imagens', 'image'], arquivos: ['Arquivos', 'archive'], tarefas: ['Tarefas', 'tasks'] };
   const COLORS = [['orange', 'Laranja'], ['ink', 'Grafite'], ['green', 'Verde'], ['blue', 'Azul'], ['purple', 'Roxo'], ['red', 'Vermelho'], ['teal', 'Turquesa'], ['gold', 'Dourado']];
   const TEMPLATES = [['geral', 'Geral (avisos, conversa, imagens, arquivos)'], ['projeto', 'Projeto'], ['financeiro', 'Financeiro'], ['marketing', 'Marketing'], ['suporte', 'Atendimento'], ['vazia', 'Sala vazia']];
   const ROLES = { owner: 'Dono', admin: 'Admin', mod: 'Moderador', member: 'Membro' };
@@ -89,6 +90,11 @@
     const channel = () => room.channels.find((c) => c.id === room.channel);
     const base = `/api/rooms/${room.id}`;
     let stamp = '';
+    let voice = {}; // quem está em cada canal de voz, como no Discord
+    async function voiceNow() {
+      const keys = room.channels.filter((c) => c.kind === 'voz').map((c) => room.id + '-' + c.id); if (!keys.length) return;
+      try { const r = await api('POST', '/api/calls/presence', { rooms: keys }); const before = JSON.stringify(voice); voice = r.calls || {}; if (before !== JSON.stringify(voice)) paintSide(); } catch { /* sem LiveKit configurado */ }
+    }
 
     async function refresh(force) {
       const q = `?channel=${encodeURIComponent(room.channel)}${force ? '' : '&rev=' + room.rev}`;
@@ -107,9 +113,10 @@
       side.replaceChildren(
         h('button', { type: 'button', class: 'd-title', onclick: () => settings('geral') }, h('b', { text: room.name }), icon('settings')),
         h('div', { class: 'd-scroll' }, [...cats].map(([cat, list]) => h('div', { class: 'd-cat' }, h('div', { class: 'd-cat-head' }, h('span', { text: cat }), room.perms.manageChannels ? h('button', { type: 'button', 'aria-label': 'Novo canal em ' + cat, onclick: () => channelForm(null, cat) }, icon('plus')) : null),
-          list.map((c) => h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : ''), href: `#/sala/${room.id}/${c.id}` }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name }))))),
+          list.map((c) => [h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : '') + (c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? ' in-call' : ''), href: `#/sala/${room.id}/${c.id}` }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name })),
+            c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? h('div', { class: 'd-voice-people', 'aria-label': 'Na chamada' }, voice[room.id + '-' + c.id].map((v) => h('div', { class: 'd-voice-person' }, avatar(v, 'sm'), h('span', { class: 'n' }, v.name, v.verified ? badge() : null)))) : null]))),
           room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
-        h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', { text: S.user.name }), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
+        h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', {}, S.user.name, S.user.verified ? badge() : null), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
     }
     function paintHead() {
       const c = channel();
@@ -123,7 +130,7 @@
     }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role }, avatar(m, 'sm'), h('span', { text: m.name }), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role }, avatar(m, 'sm'), h('span', {}, m.name, m.verified ? badge() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
@@ -133,7 +140,7 @@
     const view = (p) => modal({ title: p.fileName, body: h('img', { class: 'lightbox', src: p.file, alt: p.fileName }), actions: [() => h('a', { class: 'btn btn-primary', href: p.file + '?baixar', download: p.fileName, text: 'Baixar' })] });
     const del = async (p) => { if (await confirmBox('Excluir', 'Excluir este item?', 'Excluir', true)) run(() => api('DELETE', `${base}/posts/${p.id}`)); };
     const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
-    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : avatar({ name: p.author, avatar: p.avatar }), h('div', { class: 'grow' }, h('header', {}, h('b', { text: p.author }), p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : avatar({ name: p.author, avatar: p.avatar }), h('div', { class: 'grow' }, h('header', {}, h('b', {}, p.author, p.verified ? badge() : null), p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
       isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
 
     function paintStream() {
@@ -243,11 +250,14 @@
       modal({ title: `Configurações de ${room.name}`, body: h('div', { class: 'room-settings' }, nav, pane), onOpen: (dlg, c) => { close = c; dlg.classList.add('modal-wide'); } });
     }
 
-    paint(true);
+    paint(true); voiceNow();
+    const onCall = () => setTimeout(voiceNow, 1500); document.addEventListener('nb:call', onCall);
     // Atualiza sozinho enquanto a sala está aberta.
+    let voiceTick = 0;
     const timer = setInterval(async () => {
-      if (!root.isConnected) return clearInterval(timer);
+      if (!root.isConnected) { document.removeEventListener('nb:call', onCall); return clearInterval(timer); }
       if (document.hidden) return;
+      voiceTick = (voiceTick + 1) % 2; if (!voiceTick) voiceNow();
       try { await refresh(false); } catch (e) { if (e.status === 404) { clearInterval(timer); toast('Você não está mais nesta sala.'); await R.load().catch(() => {}); ctx.go('salas'); } }
     }, 3500);
     return root;
