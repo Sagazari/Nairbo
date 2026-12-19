@@ -10,6 +10,26 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
+      - name: Validar autenticação do Hugging Face
+        shell: bash
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::O secret HF_TOKEN não está configurado. Adicione um token Read do Hugging Face em Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          STATUS="$(curl -sS -o /tmp/hf-whoami.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${HF_TOKEN}" \
+            https://huggingface.co/api/whoami-v2)"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::O HF_TOKEN foi rejeitado pelo Hugging Face (HTTP $STATUS). Gere um token Read válido."
+            cat /tmp/hf-whoami.json
+            exit 1
+          fi
+          echo "Token Hugging Face válido."
+
       - name: Baixar modelo e configuração oficiais
         shell: bash
         env:
@@ -18,16 +38,25 @@ jobs:
           set -euo pipefail
           REV="41970eedd12125db017f94678a75b56090b0a38c"
           BASE="https://huggingface.co/Lucasllfs/Razo-piper-voice/resolve/${REV}"
-          AUTH=()
-          if [ -n "${HF_TOKEN:-}" ]; then AUTH=(-H "Authorization: Bearer ${HF_TOKEN}"); fi
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            -A "Nairbo-Razo-Mirror/1.0" "${AUTH[@]}" \
-            "${BASE}/pt-BR-razo-medium.onnx?download=true" -o pt-BR-razo-medium.onnx
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
-            -A "Nairbo-Razo-Mirror/1.0" "${AUTH[@]}" \
-            "${BASE}/config.json?download=true" -o config.json
+          AUTH=(-H "Authorization: Bearer ${HF_TOKEN}")
+          download_hf() {
+            local file="$1"
+            local output="$2"
+            local status
+            status="$(curl -sS --location -o "$output" -w '%{http_code}' \
+              -A "Nairbo-Razo-Mirror/1.1" "${AUTH[@]}" \
+              "${BASE}/${file}?download=true")"
+            if [ "$status" != "200" ]; then
+              echo "::error::Hugging Face negou o arquivo ${file} (HTTP $status). Verifique se sua conta tem acesso aprovado ao repositório Lucasllfs/Razo-piper-voice."
+              head -c 1000 "$output" || true
+              exit 1
+            fi
+          }
+          download_hf "pt-BR-razo-medium.onnx" "pt-BR-razo-medium.onnx"
+          download_hf "config.json" "config.json"
           test "$(stat -c%s pt-BR-razo-medium.onnx)" = "63516050"
           echo "91c815ae67edd7fbdd37925e3639a6c3dc5f57e58034223caac2a5ec5ecf548f  pt-BR-razo-medium.onnx" | sha256sum --check
+
       - name: Publicar arquivos no GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +65,6 @@ jobs:
           gh release view razo-v1 --repo "$REPOSITORY" >/dev/null 2>&1 || \
             gh release create razo-v1 --repo "$REPOSITORY" \
               --title "Razo Piper Voice v1" \
-              --notes "Espelho dos arquivos oficiais de Lucasllfs/Razo-piper-voice. Licença MIT. Modelo fixado no commit 41970eedd12125db017f94678a75b56090b0a38c."
+              --notes "Espelho dos arquivos oficiais de Lucasllfs/Razo-piper-voice. Licença conforme repositório de origem. Modelo fixado no commit 41970eedd12125db017f94678a75b56090b0a38c."
           gh release upload razo-v1 pt-BR-razo-medium.onnx config.json \
             --repo "$REPOSITORY" --clobber
