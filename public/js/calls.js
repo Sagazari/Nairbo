@@ -1,152 +1,289 @@
-/* Nairbo Calls — chamadas LiveKit com controles reais de áudio, câmera e tela. */
+/* Nairbo Calls: chamada em tela cheia (LiveKit) com câmera, tela compartilhada, minimizar para navegar e notificação de controle. */
 (function () {
   'use strict';
-  const h = (tag, attrs = {}, ...children) => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const h = (tag, attrs = {}, ...kids) => {
     const el = document.createElement(tag);
-    Object.entries(attrs).forEach(([k,v]) => {
-      if (k === 'class') el.className = v;
-      else if (k === 'text') el.textContent = v;
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v;
       else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
-      else if (v !== null && v !== undefined) el.setAttribute(k, String(v));
-    });
-    children.flat().filter(Boolean).forEach(c => el.append(c.nodeType ? c : document.createTextNode(String(c))));
+      else if (v !== null && v !== undefined && v !== false) el.setAttribute(k, String(v));
+    }
+    kids.flat().filter((c) => c !== null && c !== undefined && c !== false).forEach((c) => el.append(c.nodeType ? c : document.createTextNode(String(c))));
     return el;
   };
-  const svg = (name) => {
-    const paths = {
-      mic:'M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8',
-      muted:'M2 2l20 20M9 9v2a3 3 0 0 0 5.1 2.1M15 9V5a3 3 0 0 0-5.8-1M5 10v1a7 7 0 0 0 12 5M12 18v4m-4 0h8',
-      volume:'M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13',
-      screen:'M3 4h18v13H3zM8 21h8m-4-4v4',
-      video:'M3 6h13v12H3zM16 10l5-3v10l-5-3',
-      phone:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.7L7.7 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 1.7-.6l3 .5a2 2 0 0 1 1.3 2.6',
-      close:'M18 6 6 18M6 6l12 12'
-    };
-    const ns='http://www.w3.org/2000/svg', s=document.createElementNS(ns,'svg');
-    s.setAttribute('viewBox','0 0 24 24'); s.setAttribute('aria-hidden','true'); s.classList.add('nb-call-icon');
-    const p=document.createElementNS(ns,'path'); p.setAttribute('d',paths[name]||paths.close); p.setAttribute('fill','none'); p.setAttribute('stroke','currentColor'); p.setAttribute('stroke-width','1.8'); p.setAttribute('stroke-linecap','round'); p.setAttribute('stroke-linejoin','round'); s.append(p); return s;
+
+  // ---- ícones (traço único, mesmo estilo) ----
+  const ICONS = {
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+    micOff: '<path d="M2 2l20 20"/><path d="M9 9v3a3 3 0 0 0 5.1 2.1"/><path d="M15 9.3V5a3 3 0 0 0-5.7-1.3"/><path d="M19 10v2a7 7 0 0 1-.9 3.4"/><path d="M5 10v2a7 7 0 0 0 11.5 5.4"/><path d="M12 19v3"/>',
+    video: '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+    videoOff: '<path d="M2 2l20 20"/><path d="M10.7 6H14a2 2 0 0 1 2 2v3.3"/><path d="m22 8-6 4 4.7 3.1a.5.5 0 0 0 .8-.4V8.4"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2"/>',
+    flip: '<path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/>',
+    screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 21v-4M8 21h8"/><path d="m9 10 3-3 3 3"/><path d="M12 13V7"/>',
+    stop: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 21v-4M8 21h8"/><rect x="9" y="7" width="6" height="6" rx="1"/>',
+    speaker: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+    hangup: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
   };
-  let room = null, lkRoom = null, localStream = null, screenOn = false, cameraOn = false, muted = false, speakerOn = true, modal = null, participantsEl = null, statusEl = null, audioEl = null;
-  const notify = (message, error=false) => window.UI?.toast?.(message,{error});
-  const escapeText = (s) => String(s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  async function apiToken(roomId) {
-    const r = await fetch('/api/calls/token',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({roomId})});
-    const data = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(data.error || 'Não foi possível preparar a chamada.');
+  const icon = (name, cls = 'nbc-i') => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', cls); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = ICONS[name] || ''; return s; };
+
+  // Selo azul de verificado (usado nas mensagens, membros e chamadas).
+  const badge = () => {
+    const pts = []; for (let i = 0; i < 16; i++) { const r = i % 2 ? 9.1 : 11; const a = (Math.PI * 2 * i) / 16 - Math.PI / 2; pts.push((12 + r * Math.cos(a)).toFixed(2) + ',' + (12 + r * Math.sin(a)).toFixed(2)); }
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'verify-badge'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Verificado'); s.innerHTML = '<title>Verificado</title><polygon points="' + pts.join(' ') + '" fill="#1d9bf0" stroke="#1d9bf0" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.6 12.3 3 3 5.9-6.3" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>'; return s;
+  };
+
+  // ---- estado ----
+  let lk = null, S = null; // S = sessão da chamada
+  const notify = (m, error = false) => window.UI && UI.toast && UI.toast(m, { error });
+  const hue = (id) => { let n = 0; for (const c of String(id)) n = (n * 31 + c.charCodeAt(0)) % 360; return n; };
+  const shortName = (n) => { const first = String(n || 'Participante').trim().split(/\s+/)[0]; return first.length > 12 ? first.slice(0, 11) + '…' : first; };
+  const initials = (n) => String(n || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const meta = (p) => { try { return JSON.parse(p.metadata || '{}'); } catch { return {}; } };
+  const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : String(mm)) + ':' + String(ss).padStart(2, '0'); };
+
+  async function apiToken(roomKey) {
+    const r = await fetch('/api/calls/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ roomId: roomKey }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Não foi possível preparar a chamada.');
     return data;
   }
-  function button(iconName,label,handler,kind='') {
-    const b=h('button',{type:'button',class:'nb-call-control '+kind,'aria-label':label,title:label,onclick:handler});
-    b.append(svg(iconName),h('span',{text:label})); return b;
-  }
-  function participantCard(p) {
-    const meta=(()=>{try{return JSON.parse(p.metadata||'{}')}catch{return {}}})();
-    const name=meta.name || p.name || p.identity || 'Participante';
-    const initial=name.trim().slice(0,1).toUpperCase() || '?';
-    const card=h('div',{class:'nb-call-person','data-identity':p.identity});
-    const avatar=h('div',{class:'nb-call-avatar',text:initial});
-    const label=h('div',{class:'nb-call-person-name',text:name});
-    if(meta.verified) label.append(h('span',{class:'nb-call-verify',title:'Verify Nairbo','aria-label':'Verificado'},'✓'));
-    card.append(avatar,label,h('small',{class:'nb-call-speaking',text:p.isSpeaking?'Falando':'Conectado'}));
-    return card;
-  }
-  function renderParticipants() {
-    if(!participantsEl || !lkRoom) return;
-    const all=[lkRoom.localParticipant,...Array.from(lkRoom.remoteParticipants.values())];
-    participantsEl.replaceChildren(...all.map(participantCard));
-  }
-  function setStatus(text){ if(statusEl) statusEl.textContent=text; }
-  async function setSpeaker() {
-    if (!audioEl || typeof audioEl.setSinkId !== 'function') {
-      notify('Neste aparelho, a saída de áudio é controlada pelo sistema. Use o seletor de áudio do Android para escolher o viva-voz.');
-      return;
-    }
+
+  // ---- áudio: barras que se mexem com a frequência ----
+  function analyserFor(track) {
     try {
-      if (typeof navigator.mediaDevices?.selectAudioOutput === 'function') {
-        const device = await navigator.mediaDevices.selectAudioOutput();
-        await audioEl.setSinkId(device.deviceId);
-        speakerOn = true;
-      } else {
-        await audioEl.setSinkId('');
-        speakerOn = true;
-        notify('Saída de áudio padrão selecionada. O navegador controla se o som sai pelo alto-falante.');
-      }
-      const b=modal?.querySelector('[data-control="speaker"]'); if(b) b.classList.toggle('active',speakerOn);
-    } catch (e) {
-      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível alterar a saída de áudio.',true);
+      if (!S.ctx) return null;
+      const src = S.ctx.createMediaStreamSource(new MediaStream([track.mediaStreamTrack]));
+      const an = S.ctx.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = 0.72; src.connect(an);
+      return { an, src, data: new Uint8Array(an.frequencyBinCount) };
+    } catch { return null; }
+  }
+  const BANDS = [[1, 3], [3, 6], [6, 10], [10, 17], [17, 30]];
+  function loop() {
+    if (!S) return;
+    S.raf = requestAnimationFrame(loop);
+    if ((S.frame = (S.frame || 0) + 1) % 2) return;
+    for (const t of S.tiles.values()) {
+      let levels = [0, 0, 0, 0, 0], speaking = false;
+      const off = t.muted;
+      if (!off && t.audio) {
+        t.audio.an.getByteFrequencyData(t.audio.data);
+        levels = BANDS.map(([a, b]) => { let sum = 0; for (let i = a; i < b; i++) sum += t.audio.data[i]; return sum / (b - a) / 255; });
+        speaking = levels.reduce((x, y) => x + y, 0) / 5 > 0.13;
+      } else if (!off && t.p.audioLevel > 0.02) { speaking = true; levels = levels.map(() => Math.min(1, t.p.audioLevel * 2.2)); }
+      t.bars.forEach((bar, i) => bar.style.setProperty('--h', Math.round(14 + Math.min(1, levels[i] * 1.7) * 86) + '%'));
+      t.el.classList.toggle('speaking', speaking);
     }
   }
-  async function toggleMute() {
-    if(!lkRoom) return;
-    muted=!muted; await lkRoom.localParticipant.setMicrophoneEnabled(!muted);
-    const b=modal.querySelector('[data-control="mute"]'); b?.classList.toggle('active',muted);
-    b?.replaceChildren(svg(muted?'muted':'mic'),h('span',{text:muted?'Ativar microfone':'Mutar'}));
+
+  // ---- tiles ----
+  function tileFor(p) {
+    let t = S.tiles.get(p.identity); if (t) return t;
+    const m = meta(p), name = m.name || p.name || 'Participante';
+    const ava = h('div', { class: 'nbc-ava' }), media = h('div', { class: 'nbc-media' });
+    const bars = Array.from({ length: 5 }, () => h('i'));
+    const nameEl = h('span', { class: 'nbc-name', text: p.isLocal ? 'Você' : shortName(name), title: name });
+    const mutedIco = h('span', { class: 'nbc-mutedico' }, icon('micOff'));
+    const label = h('div', { class: 'nbc-label' }, h('span', { class: 'nbc-eq', 'aria-hidden': 'true' }, bars), nameEl, m.verified ? badge() : null, mutedIco);
+    const el = h('div', { class: 'nbc-tile', 'data-id': p.identity }, media, ava, label);
+    el.style.setProperty('--c', 'hsl(' + hue(p.identity) + ' 85% 62%)');
+    t = { p, el, media, ava, bars, nameEl, label, name, audio: null, video: null, muted: true, verified: Boolean(m.verified) };
+    paintAvatar(t, m.avatar);
+    S.tiles.set(p.identity, t); return t;
   }
-  async function toggleCamera() {
-    if(!lkRoom) return;
-    cameraOn=!cameraOn;
-    try { await lkRoom.localParticipant.setCameraEnabled(cameraOn); }
-    catch(e){cameraOn=false;notify(e.message||'Não foi possível ativar a câmera.',true);}
-    const b=modal.querySelector('[data-control="camera"]'); b?.classList.toggle('active',cameraOn);
+  function paintAvatar(t, url) {
+    t.ava.replaceChildren();
+    if (url) { const img = h('img', { src: url, alt: '', draggable: 'false' }); img.addEventListener('error', () => { img.remove(); t.ava.textContent = initials(t.name); }); t.ava.append(img); } else t.ava.textContent = initials(t.name);
+    if (!url) t.ava.style.background = 'hsl(' + hue(t.p.identity) + ' 45% 30%)';
   }
-  async function toggleScreen() {
-    if(!lkRoom) return;
+  function syncTile(p) {
+    if (!S) return; const { Track } = window.LivekitClient; const t = tileFor(p);
+    const m = meta(p); if (m.name && !p.isLocal && t.name !== m.name) { t.name = m.name; t.nameEl.textContent = shortName(m.name); t.nameEl.title = m.name; }
+    if (m.avatar && !t.avatarSet) { t.avatarSet = true; paintAvatar(t, m.avatar); }
+    t.muted = !p.isMicrophoneEnabled; t.el.classList.toggle('muted', t.muted);
+    // microfone → analisador
+    const mic = p.getTrackPublication(Track.Source.Microphone), mtrack = mic && mic.track;
+    if (!mtrack || t.audioTrack !== mtrack) { if (t.audio) { try { t.audio.src.disconnect(); } catch { /* já solto */ } t.audio = null; } t.audioTrack = mtrack || null; if (mtrack && mtrack.mediaStreamTrack) t.audio = analyserFor(mtrack); }
+    // câmera
+    const cam = p.getTrackPublication(Track.Source.Camera), ctrack = cam && cam.track && !cam.isMuted ? cam.track : null;
+    if (ctrack !== t.video) {
+      t.media.replaceChildren(); t.video = ctrack;
+      if (ctrack) { const v = ctrack.attach(); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.autoplay = true; t.media.append(v); }
+    }
+    t.el.classList.toggle('has-video', Boolean(ctrack));
+    t.el.classList.toggle('mirror', Boolean(ctrack) && p.isLocal && S.facing === 'user');
+    t.shareTrack = null;
+    const sc = p.getTrackPublication(Track.Source.ScreenShare); if (sc && sc.track) t.shareTrack = sc.track;
+  }
+  const everyone = () => [lk.localParticipant, ...lk.remoteParticipants.values()];
+  function syncAll() { if (!S || !lk) return; const ids = new Set(); for (const p of everyone()) { ids.add(p.identity); syncTile(p); } for (const [id, t] of [...S.tiles]) if (!ids.has(id)) { if (t.audio) try { t.audio.src.disconnect(); } catch { /* ok */ } t.el.remove(); S.tiles.delete(id); } layout(); updateUi(); }
+
+  // ---- layout: grade, 1:1 estilo WhatsApp, ou tela compartilhada em cima com a fileira embaixo ----
+  function layout() {
+    const tiles = [...S.tiles.values()]; const sharer = tiles.find((t) => t.shareTrack);
+    S.stage.dataset.count = String(Math.min(tiles.length, 9));
+    S.stage.classList.toggle('has-share', Boolean(sharer));
+    S.stage.classList.toggle('duo', !sharer && tiles.length === 2);
+    S.shareBox.replaceChildren();
+    if (sharer) {
+      S.sharer = sharer;
+      if (sharer.p.isLocal) S.shareBox.append(h('div', { class: 'nbc-share-self' }, icon('screen', 'nbc-i big'), h('b', { text: 'Você está compartilhando a tela' }), h('button', { type: 'button', class: 'nbc-pill-btn', onclick: stopShare }, 'Parar de compartilhar')));
+      else { const v = sharer.shareTrack.attach(); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.autoplay = true; v.className = 'nbc-share-video'; S.shareBox.append(v, h('span', { class: 'nbc-share-tag' }, icon('screen', 'nbc-i sm'), shortName(sharer.nameEl.title) + ' está compartilhando')); }
+      S.shareBox.hidden = false; S.grid.className = 'nbc-strip';
+    } else { S.shareBox.hidden = true; S.grid.className = 'nbc-grid'; S.sharer = null; }
+    // 1:1: o outro ocupa a tela e você fica pequeno no canto
+    const mine = tiles.find((t) => t.p.isLocal);
+    const list = S.stage.classList.contains('duo') ? [...tiles.filter((t) => !t.p.isLocal), mine] : (mine ? [mine, ...tiles.filter((t) => !t.p.isLocal)] : tiles);
+    S.grid.replaceChildren(...list.filter(Boolean).map((t) => t.el));
+  }
+
+  // ---- controles ----
+  const ctl = (name, label, onclick, cls = '') => { const b = h('button', { type: 'button', class: 'nbc-btn ' + cls, 'aria-label': label, title: label, 'data-ctl': name, onclick }, icon('mic')); return b; };
+  function setBtn(name, ico, label, on) { const b = S.root.querySelector('[data-ctl="' + name + '"]'); if (!b) return; b.replaceChildren(icon(ico)); b.setAttribute('aria-label', label); b.title = label; b.classList.toggle('on', Boolean(on)); }
+  function updateUi() {
+    if (!S || !lk) return; const lp = lk.localParticipant;
+    setBtn('mic', lp.isMicrophoneEnabled ? 'mic' : 'micOff', lp.isMicrophoneEnabled ? 'Mutar' : 'Ativar microfone', !lp.isMicrophoneEnabled);
+    setBtn('cam', lp.isCameraEnabled ? 'video' : 'videoOff', lp.isCameraEnabled ? 'Desligar câmera' : 'Ligar câmera', lp.isCameraEnabled);
+    setBtn('share', lp.isScreenShareEnabled ? 'stop' : 'screen', lp.isScreenShareEnabled ? 'Parar de compartilhar' : 'Compartilhar tela', lp.isScreenShareEnabled);
+    S.root.querySelector('[data-ctl="flip"]').hidden = !lp.isCameraEnabled;
+    S.count.textContent = String(everyone().length);
+    S.pillMic.replaceChildren(icon(lp.isMicrophoneEnabled ? 'mic' : 'micOff')); S.pillMic.classList.toggle('on', !lp.isMicrophoneEnabled);
+    S.pill.classList.toggle('sharing', lp.isScreenShareEnabled);
+    showNotification();
+  }
+  async function toggleMic() { if (!lk) return; try { await lk.localParticipant.setMicrophoneEnabled(!lk.localParticipant.isMicrophoneEnabled); } catch (e) { notify(micMsg(e), true); } syncAll(); }
+  const micMsg = (e) => (e && e.name === 'NotAllowedError' ? 'Permita o microfone nas configurações do navegador.' : 'Não foi possível usar o microfone.');
+  async function toggleCam() {
+    if (!lk) return; const lp = lk.localParticipant;
     try {
-      screenOn=!screenOn;
-      await lkRoom.localParticipant.setScreenShareEnabled(screenOn);
-      const b=modal.querySelector('[data-control="screen"]'); b?.classList.toggle('active',screenOn);
-      setStatus(screenOn?'Você está compartilhando sua tela.':'Compartilhamento encerrado.');
-    } catch(e){screenOn=false;notify(e.message||'Compartilhamento de tela indisponível neste aparelho/navegador.',true);}
+      if (lp.isCameraEnabled) await lp.setCameraEnabled(false);
+      else { try { await lp.setCameraEnabled(true, { facingMode: S.facing, resolution: { width: 1280, height: 720, frameRate: 24 } }); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; await lp.setCameraEnabled(true); } }
+    } catch (e) { notify(e && e.name === 'NotAllowedError' ? 'Permita a câmera nas configurações do navegador (cadeado ao lado do endereço).' : e && e.name === 'NotFoundError' ? 'Nenhuma câmera encontrada neste aparelho.' : 'Não foi possível ligar a câmera.', true); }
+    syncAll();
   }
+  async function flipCam() {
+    if (!lk) return; const { Track } = window.LivekitClient; const pub = lk.localParticipant.getTrackPublication(Track.Source.Camera);
+    if (!pub || !pub.videoTrack) return; const next = S.facing === 'user' ? 'environment' : 'user';
+    try { await pub.videoTrack.restartTrack({ facingMode: { ideal: next } }); S.facing = next; }
+    catch { try { const cams = (await window.LivekitClient.Room.getLocalDevices('videoinput')); if (cams.length > 1) { const cur = pub.videoTrack.mediaStreamTrack.getSettings().deviceId; const other = cams.find((c) => c.deviceId !== cur); await pub.videoTrack.restartTrack({ deviceId: { exact: other.deviceId } }); S.facing = next; } else notify('Este aparelho só tem uma câmera.'); } catch { notify('Não foi possível trocar de câmera.', true); } }
+    syncAll();
+  }
+  async function toggleShare() {
+    if (!lk) return; const lp = lk.localParticipant;
+    if (lp.isScreenShareEnabled) return stopShare();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { notify('Celulares (Android e iPhone) não deixam sites compartilharem a tela. No computador, em Chrome, Edge ou Firefox, funciona.', true); return; }
+    try { await lp.setScreenShareEnabled(true, { audio: true, resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: 'detail' }); }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível compartilhar a tela.', true); }
+    syncAll();
+  }
+  async function stopShare() { if (!lk) return; try { await lk.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } syncAll(); }
+  async function pickSpeaker() {
+    try {
+      if (navigator.mediaDevices.selectAudioOutput) { const d = await navigator.mediaDevices.selectAudioOutput(); await lk.switchActiveDevice('audiooutput', d.deviceId); }
+      else { const outs = await window.LivekitClient.Room.getLocalDevices('audiooutput'); const i = outs.findIndex((o) => o.deviceId === lk.getActiveDevice('audiooutput')); const n = outs[(i + 1) % outs.length]; if (n) { await lk.switchActiveDevice('audiooutput', n.deviceId); notify('Saída de áudio: ' + (n.label || 'outra')); } }
+    } catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível trocar a saída de áudio.', true); }
+  }
+
+  // ---- minimizar / expandir ----
+  function setMini(on) { S.root.classList.toggle('mini', on); S.pill.hidden = !on; document.documentElement.classList.toggle('in-call-mini', on); if (!on) { S.root.querySelector('.nbc-controls .nbc-btn').focus({ preventScroll: true }); } }
+
+  // ---- notificação com botões (mutar, parar de compartilhar, sair) ----
+  async function registration() { try { if (!('serviceWorker' in navigator)) return null; await navigator.serviceWorker.register('/sw.js'); return await navigator.serviceWorker.ready; } catch { return null; } }
+  async function showNotification() {
+    if (!S || !S.notifyOk) return; clearTimeout(S.noteTimer);
+    S.noteTimer = setTimeout(async () => {
+      try {
+        const reg = S && (S.reg || (S.reg = await registration())); if (!reg || !lk) return; const lp = lk.localParticipant;
+        const actions = [{ action: 'mute', title: lp.isMicrophoneEnabled ? 'Mutar' : 'Ativar mic' }]; if (lp.isScreenShareEnabled) actions.push({ action: 'stopshare', title: 'Parar tela' }); actions.push({ action: 'leave', title: 'Sair' });
+        await reg.showNotification('Nairbo Calls · ' + S.title, { body: (lp.isMicrophoneEnabled ? 'Microfone ligado' : 'Microfone mutado') + (lp.isScreenShareEnabled ? ' · compartilhando a tela' : '') + ' · toque para voltar', tag: 'nb-call', renotify: false, requireInteraction: true, silent: true, icon: '/assets/mark-paper.png', actions });
+      } catch { /* notificação é opcional */ }
+    }, 250);
+  }
+  async function closeNotification() { try { const reg = await navigator.serviceWorker.getRegistration(); const list = reg ? await reg.getNotifications({ tag: 'nb-call' }) : []; list.forEach((n) => n.close()); } catch { /* ok */ } }
+  function onWorker(e) { const d = e.data; if (!d || d.type !== 'nb-call-action' || !S) return; if (d.action === 'mute') toggleMic(); else if (d.action === 'stopshare') stopShare(); else if (d.action === 'leave') leave(); else if (d.action === 'open') setMini(false); }
+
+  // ---- montar a tela ----
+  function build(title) {
+    const stage = h('main', { class: 'nbc-stage' }); const shareBox = h('div', { class: 'nbc-share', hidden: true }); const grid = h('div', { class: 'nbc-grid' });
+    stage.append(shareBox, grid);
+    const timer = h('span', { class: 'nbc-timer', text: '0:00' }), count = h('b', { text: '1' });
+    const top = h('header', { class: 'nbc-top' },
+      h('button', { type: 'button', class: 'nbc-round', 'aria-label': 'Minimizar e navegar no site', title: 'Minimizar e navegar no site', onclick: () => setMini(true) }, icon('down')),
+      h('div', { class: 'nbc-title' }, h('b', { text: title }), h('span', {}, h('i', { class: 'nbc-live' }), timer)),
+      h('span', { class: 'nbc-count', title: 'Participantes' }, icon('users', 'nbc-i sm'), count));
+    const status = h('div', { class: 'nbc-status', role: 'status', text: 'Conectando…' });
+    const controls = h('footer', { class: 'nbc-controls' });
+    const mic = ctl('mic', 'Mutar', toggleMic), cam = ctl('cam', 'Ligar câmera', toggleCam), flip = ctl('flip', 'Trocar de câmera', flipCam); flip.hidden = true; flip.replaceChildren(icon('flip'));
+    const share = ctl('share', 'Compartilhar tela', toggleShare), spk = ctl('spk', 'Saída de áudio', pickSpeaker);
+    const hang = ctl('leave', 'Sair da chamada', leave, 'danger'); hang.replaceChildren(icon('hangup', 'nbc-i hang'));
+    cam.replaceChildren(icon('videoOff')); share.replaceChildren(icon('screen')); spk.replaceChildren(icon('speaker'));
+    if (!(typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype.setSinkId)) spk.hidden = true;
+    controls.append(mic, cam, flip, share, spk, hang);
+    const root = h('section', { class: 'nbc', 'aria-label': 'Nairbo Calls', role: 'dialog' }, top, status, stage, controls);
+    // minimizado: barra flutuante
+    const pillTimer = h('span', { class: 'nbc-timer', text: '0:00' });
+    const pillMic = h('button', { type: 'button', class: 'nbc-round sm', 'aria-label': 'Mutar ou ativar microfone', onclick: (e) => { e.stopPropagation(); toggleMic(); } }, icon('mic'));
+    const pillLeave = h('button', { type: 'button', class: 'nbc-round sm danger', 'aria-label': 'Sair da chamada', onclick: (e) => { e.stopPropagation(); leave(); } }, icon('hangup', 'nbc-i hang'));
+    const pill = h('div', { class: 'nbc-mini', hidden: true, role: 'button', tabindex: '0', 'aria-label': 'Voltar para a chamada', onclick: () => setMini(false), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMini(false); } } }, h('span', { class: 'nbc-live' }), h('div', { class: 'nbc-mini-t' }, h('b', { text: title }), pillTimer), h('span', { class: 'nbc-expand' }, icon('expand', 'nbc-i sm')), pillMic, pillLeave);
+    document.body.append(root, pill);
+    return { root, stage, grid, shareBox, status, timer, pillTimer, pill, pillMic, count };
+  }
+
   async function leave() {
-    if(lkRoom){ try{await lkRoom.localParticipant.setScreenShareEnabled(false);}catch{} try{await lkRoom.disconnect();}catch{} }
-    lkRoom=null; screenOn=false; cameraOn=false; muted=false;
-    modal?.remove(); modal=null; room=null;
+    const s = S; if (!s) return; S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
+    navigator.serviceWorker && navigator.serviceWorker.removeEventListener('message', onWorker);
+    try { if (s.wake) await s.wake.release(); } catch { /* ok */ }
+    const room = lk; lk = null;
+    if (room) { try { await room.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } try { room.disconnect(); } catch { /* ok */ } }
+    for (const t of s.tiles.values()) { try { t.audio && t.audio.src.disconnect(); } catch { /* ok */ } }
+    try { s.ctx && s.ctx.close(); } catch { /* ok */ }
+    s.root.remove(); s.pill.remove(); s.audioBox.remove(); document.documentElement.classList.remove('in-call-mini');
+    try { navigator.mediaSession.metadata = null; } catch { /* ok */ }
+    closeNotification(); document.dispatchEvent(new CustomEvent('nb:call', { detail: { active: false } }));
   }
-  function openShell(roomName) {
-    modal=h('section',{class:'nb-call-overlay','aria-label':'Nairbo Calls'});
-    const panel=h('div',{class:'nb-call-panel'});
-    const top=h('header',{class:'nb-call-top'},h('div',{},h('b',{text:'Nairbo Calls'}),h('span',{text:roomName})),h('button',{class:'nb-call-close',type:'button','aria-label':'Fechar chamada',onclick:leave},svg('close')));
-    statusEl=h('p',{class:'nb-call-status',text:'Conectando à chamada…'});
-    participantsEl=h('div',{class:'nb-call-participants'});
-    const controls=h('footer',{class:'nb-call-controls'});
-    const mute=button('mic','Mutar',toggleMute); mute.dataset.control='mute';
-    const speaker=button('volume','Viva-voz',setSpeaker); speaker.dataset.control='speaker'; speaker.classList.add('active');
-    const camera=button('video','Câmera',toggleCamera); camera.dataset.control='camera';
-    const screen=button('screen','Compartilhar tela',toggleScreen); screen.dataset.control='screen';
-    const hang=button('phone','Sair',leave,'danger');
-    controls.append(mute,speaker,camera,screen,hang);
-    panel.append(top,statusEl,participantsEl,controls);
-    modal.append(panel); document.body.append(modal);
-    modal.addEventListener('click',e=>{if(e.target===modal) leave();});
-  }
-  async function open(roomId, roomName) {
-    if(lkRoom) { notify('Você já está em uma chamada.'); return; }
-    if(!window.LivekitClient) { notify('O módulo de chamadas não carregou. Atualize a página.',true); return; }
-    openShell(roomName||'Sala');
+
+  async function open(roomKey, title) {
+    if (S) { if (S.key === roomKey) { setMini(false); return; } notify('Você já está em outra chamada. Saia dela primeiro.'); return; }
+    const LK = window.LivekitClient; if (!LK) { notify('O módulo de chamadas não carregou. Atualize a página.', true); return; }
+    title = String(title || 'Chamada');
+    S = { key: roomKey, title, tiles: new Map(), facing: 'user', start: Date.now(), frame: 0 };
+    Object.assign(S, build(title));
+    S.audioBox = h('div', { class: 'nbc-audio', hidden: true }); document.body.append(S.audioBox);
+    const AC = window.AudioContext || window.webkitAudioContext; try { S.ctx = AC ? new AC() : null; if (S.ctx && S.ctx.state === 'suspended') S.ctx.resume(); } catch { S.ctx = null; }
+    S.tick = setInterval(() => { const t = clock(Date.now() - S.start); S.timer.textContent = t; S.pillTimer.textContent = t; }, 1000);
+    // Permissão de notificação: pedida já no toque do usuário.
+    try { if ('Notification' in window) { if (Notification.permission === 'default') await Notification.requestPermission(); S.notifyOk = Notification.permission === 'granted'; } } catch { S.notifyOk = false; }
+    try { S.wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { S.wake = null; }
+    navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', onWorker);
+    const mine = S;
     try {
-      const token=await apiToken(roomId);
-      const {Room,RoomEvent,Track}=window.LivekitClient;
-      lkRoom=new Room({adaptiveStream:true,dynacast:true});
-      lkRoom.on(RoomEvent.ParticipantConnected,renderParticipants);
-      lkRoom.on(RoomEvent.ParticipantDisconnected,renderParticipants);
-      lkRoom.on(RoomEvent.ActiveSpeakersChanged,renderParticipants);
-      lkRoom.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>{
-        const el=track.attach(); el.autoplay=true; el.playsInline=true;
-        if(track.kind==='audio'){el.style.display='none';modal.append(el);audioEl=el;}
-        else {el.className='nb-call-video';participantsEl.append(el);}
+      const token = await apiToken(roomKey); if (S !== mine) return;
+      const { Room, RoomEvent, Track } = LK;
+      lk = new Room({ adaptiveStream: true, dynacast: true, audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const resync = () => syncAll();
+      for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackUnsubscribed, RoomEvent.ParticipantMetadataChanged, RoomEvent.TrackPublished]) lk.on(ev, resync);
+      lk.on(RoomEvent.TrackSubscribed, (track, pub, p) => {
+        if (track.kind === 'audio') { const el = track.attach(); el.dataset.id = p.identity; S.audioBox.append(el); }
+        syncAll();
       });
-      lkRoom.on(RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
-      lkRoom.on(RoomEvent.Disconnected,()=>{setStatus('Chamada desconectada.');});
-      await lkRoom.connect(token.url,token.token);
-      await lkRoom.localParticipant.setMicrophoneEnabled(true);
-      setStatus('Conectado · '+(lkRoom.remoteParticipants.size+1)+' participante(s)');
-      renderParticipants();
-    } catch(e) {
-      setStatus('Não foi possível entrar na chamada.');
-      notify(e.message||'Falha ao conectar à chamada.',true);
-      await leave();
-    }
+      lk.on(RoomEvent.TrackUnsubscribed, (track) => { if (track.kind === 'audio') track.detach().forEach((el) => el.remove()); });
+      lk.on(RoomEvent.AudioPlaybackStatusChanged, () => { if (lk && !lk.canPlaybackAudio) { S.status.textContent = 'Toque na tela para ativar o som'; S.status.hidden = false; } });
+      lk.on(RoomEvent.Reconnecting, () => { S.status.textContent = 'Reconectando…'; S.status.hidden = false; });
+      lk.on(RoomEvent.Reconnected, () => { S.status.hidden = true; });
+      lk.on(RoomEvent.MediaDevicesError, (e) => notify(e && e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone/câmera no navegador.' : 'Problema com o microfone ou a câmera.', true));
+      lk.on(RoomEvent.Disconnected, () => { if (S === mine) { notify('A chamada foi encerrada.'); leave(); } });
+      S.root.addEventListener('click', () => { if (!lk) return; lk.startAudio().catch(() => {}); if (lk.canPlaybackAudio && S && S.status.textContent.startsWith('Toque')) S.status.hidden = true; });
+      await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
+      S.status.hidden = true;
+      try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
+      syncAll(); S.raf = requestAnimationFrame(loop);
+      try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Nairbo Calls', artist: title }); navigator.mediaSession.setActionHandler('hangup', leave); navigator.mediaSession.setActionHandler('togglemicrophone', toggleMic); navigator.mediaSession.setActionHandler('togglecamera', toggleCam); } } catch { /* ok */ }
+      document.dispatchEvent(new CustomEvent('nb:call', { detail: { active: true, key: roomKey } }));
+    } catch (e) { if (S === mine) { notify(e.message || 'Falha ao conectar à chamada.', true); await leave(); } }
   }
-  window.NairboCalls={open,leave};
+
+  window.NairboCalls = { open, leave, badge, active: () => (S ? S.key : null) };
 })();
