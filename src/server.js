@@ -45,7 +45,7 @@ function createServer(cfg) {
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
-  // Síntese de voz Murf Gen3; Piper desativado para evitar downloads no Render.
+  // Síntese de voz Murf Falcon 2.1 em português brasileiro; Piper desativado para evitar downloads no Render.
   const piper = null;
   let elevenPausedUntil = 0; // pausa apenas a transcrição ElevenLabs após erro
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
@@ -436,17 +436,17 @@ function createServer(cfg) {
       try {
         const audio = await murfSynthesize({
           key: String(cfg.env.MURF_API_KEY || '').trim(), text,
-          voiceId: String(cfg.env.MURF_VOICE_ID || 'Benedict').trim(),
-          locale: String(cfg.env.MURF_LOCALE || 'en-UK').trim(),
+          voiceId: String(cfg.env.MURF_VOICE_ID || 'Silvio').trim(),
+          locale: String(cfg.env.MURF_LOCALE || 'pt-BR').trim(),
         });
-        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'murf-gen3' });
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'murf-falcon-2.1' });
         return res.end(audio);
       } catch (err) {
         log({ level: 'warn', event: 'murf_voice_failed', status: err.status || 0, message: String(err && err.message), detail: String(err && err.detail || '').slice(0, 300) });
         const status = err.status === 401 || err.status === 403 ? 502 : err.status === 429 ? 429 : 503;
         const message = err.status === 401 || err.status === 403 ? 'A chave Murf foi recusada. Confira MURF_API_KEY no Render.'
           : err.status === 429 ? 'O limite da Murf foi atingido. Aguarde e tente novamente.'
-          : err.message || 'A voz Benedict não está disponível no momento.';
+          : err.message || 'A voz Silvio não está disponível no momento.';
         return sendJson(res, status, { error: message });
       }
     }
