@@ -118,12 +118,12 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public void onPermissionRequest(WebChromeClient.PermissionRequest request) {
+            public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     java.util.ArrayList<String> needed = new java.util.ArrayList<>();
                     for (String resource : request.getResources()) {
-                        if (WebChromeClient.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO);
-                        if (WebChromeClient.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.CAMERA);
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO);
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.CAMERA);
                     }
                     if (needed.isEmpty()) { request.grant(request.getResources()); return; }
                     if (pendingWebPermission != null) pendingWebPermission.deny();
