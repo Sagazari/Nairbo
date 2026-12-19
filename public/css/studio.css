@@ -52,7 +52,7 @@
 
 /* Início */
 .studio-hero { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 12px; padding: 48px 20px 30px; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; background: var(--surface); text-align: center; }
-.studio-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(60% 90% at 15% 110%, rgba(255, 106, 0, .34), transparent 70%), radial-gradient(55% 80% at 85% 115%, rgba(214, 58, 120, .24), transparent 70%), radial-gradient(50% 70% at 50% 120%, rgba(47, 111, 237, .22), transparent 70%); }
+.studio-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(60% 90% at 15% 110%, rgba(227, 68, 0, .34), transparent 70%), radial-gradient(55% 80% at 85% 115%, rgba(214, 58, 120, .24), transparent 70%), radial-gradient(50% 70% at 50% 120%, rgba(47, 111, 237, .22), transparent 70%); }
 .studio-hero h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 800; }
 .studio-hero > p { color: var(--text-2); }
 .studio-hero .composer { width: 100%; max-width: 680px; text-align: left; margin-top: 8px; }
@@ -186,7 +186,7 @@ input.switch:disabled { opacity: .5; cursor: default; }
 .md-img { display: block; width: min(280px, 100%); border-radius: 16px; margin: 4px 0 8px; }
 
 /* Suporte */
-.support-hero { display: grid; justify-items: center; gap: 12px; padding: 36px 20px; border: 1px solid var(--line); border-radius: 28px; text-align: center; background: radial-gradient(70% 100% at 50% 120%, rgba(47, 111, 237, .25), transparent 70%), radial-gradient(50% 80% at 10% 110%, rgba(255, 106, 0, .25), transparent 70%), var(--surface); }
+.support-hero { display: grid; justify-items: center; gap: 12px; padding: 36px 20px; border: 1px solid var(--line); border-radius: 28px; text-align: center; background: radial-gradient(70% 100% at 50% 120%, rgba(47, 111, 237, .25), transparent 70%), radial-gradient(50% 80% at 10% 110%, rgba(227, 68, 0, .25), transparent 70%), var(--surface); }
 .support-hero h1 { font-size: clamp(24px, 4vw, 34px); } .row-line.center { justify-content: center; }
 .video-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 14px; align-items: start; }
 .tutorial { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #000; }

@@ -134,7 +134,7 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .ni-mark { display: block; width: 26px; height: 26px; flex: none; overflow: visible; --s1: #ffffff; --s2: #8d8c9b; --s3: #5d5c68; --sh: #ffffff; }
 [data-theme="light"] .ni-mark { --s1: #0e0e0c; --s2: #1c1c22; --s3: #6b6a76; --sh: #ffc27a; }
 .ni-s1 { stop-color: var(--s1); } .ni-s2 { stop-color: var(--s2); } .ni-s3 { stop-color: var(--s3); } .ni-sh { stop-color: var(--sh); }
-.ni-o1 { stop-color: #ffb347; } .ni-o2 { stop-color: #ff6a00; } .ni-o3 { stop-color: #d63a00; }
+.ni-o1 { stop-color: #ffb347; } .ni-o2 { stop-color: #e34400; } .ni-o3 { stop-color: #d63a00; }
 @media (prefers-reduced-motion: reduce) { .ni-mark * { animation: none !important; } }
 
 /* ---------- Etapas do carregando (grade 3x3) ---------- */
@@ -281,10 +281,10 @@ summary.nav-title .icon { width: 14px; height: 14px; transition: transform .2s; 
 .nairbo-voice-controls .icon{width:23px!important;height:23px!important;stroke-width:1.8!important}
 .ai-page .feed{scrollbar-width:thin;scrollbar-color:#414141 transparent}
 .ai-page .composer{border-color:#343434}
-.ai-page .composer:focus-within{border-color:#a94b1b;box-shadow:0 0 0 1px rgba(255,112,28,.12)}
-.ai-page .send:not(.voice-action){background:#f07822!important;color:#111!important}
+.ai-page .composer:focus-within{border-color:#b83600;box-shadow:0 0 0 1px rgba(227,68,0,.12)}
+.ai-page .send:not(.voice-action){background:#e34400!important;color:#111!important}
 .ai-page .model-picker-menu{border-color:#343434;box-shadow:0 16px 44px rgba(0,0,0,.42)}
-.ai-page .model-option.selected{background:rgba(255,112,28,.10)}
+.ai-page .model-option.selected{background:rgba(227,68,0,.10)}
 .ai-page .model-option.selected .icon{color:#ff8a3d}
 @media(max-width:600px){
  .nairbo-voice-screen{padding-left:18px!important;padding-right:18px!important}

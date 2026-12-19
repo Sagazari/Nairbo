@@ -1,0 +1,65 @@
+/* Visual inspirado no Gemini: fundo claro e limpo, brilho colorido que respira, barra de pergunta em pílula e superfícies tonais sem bordas pesadas. */
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap');
+:root {
+  --font: "Google Sans Flex", "Google Sans", "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-head: "Google Sans Flex", "Google Sans", "Manrope", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --r-sm: 12px; --r: 18px; --r-lg: 28px;
+  --glow-a: rgba(227, 68, 0, .30); --glow-b: rgba(230, 70, 150, .20); --glow-c: rgba(90, 120, 255, .20);
+  --spark: linear-gradient(100deg, #e34400 0%, #ff6a3d 28%, #d946a8 58%, #5b7cfa 100%);
+}
+[data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f0f4f9; --surface-3: #e3e9f1;
+  --text: #1f1f1f; --text-2: #444746; --text-3: #5f6368; --line: rgba(31, 31, 31, .09); --line-strong: rgba(31, 31, 31, .2);
+  --shadow: 0 1px 2px rgba(31, 31, 31, .05), 0 8px 24px rgba(31, 31, 31, .07);
+}
+[data-theme="dark"] {
+  --bg: #0b0b0c; --surface: #151516; --surface-2: #1e1f20; --surface-3: #2a2b2d;
+  --text: #e8eaed; --text-2: #c4c7c5; --text-3: #8e918f; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .22);
+  --glow-a: rgba(227, 68, 0, .38); --glow-b: rgba(230, 70, 150, .22); --glow-c: rgba(90, 120, 255, .26);
+}
+body { font-weight: 400; letter-spacing: 0; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -.015em; }
+
+/* Início: sem caixa, o próprio fundo brilha e respira */
+.studio-hero { border: 0; background: transparent; border-radius: 0; overflow: visible; padding: 52px 16px 22px; gap: 14px; }
+.studio-hero::before { inset: -60px -40px 0; border-radius: 0; background:
+  radial-gradient(55% 70% at 18% 20%, var(--glow-a), transparent 70%),
+  radial-gradient(50% 65% at 82% 12%, var(--glow-b), transparent 70%),
+  radial-gradient(60% 70% at 50% 85%, var(--glow-c), transparent 72%);
+  filter: blur(34px); opacity: .85; animation: gemBreathe 9s ease-in-out infinite alternate; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+@keyframes gemBreathe { from { transform: scale(1) translateY(0); opacity: .7; } to { transform: scale(1.08) translateY(10px); opacity: 1; } }
+.studio-hero h1 { font-size: clamp(32px, 7vw, 54px); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; background: var(--spark); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; padding-bottom: .08em; }
+.studio-hero > p { font-size: clamp(18px, 3.4vw, 24px); color: var(--text-3); font-weight: 400; margin-top: -4px; }
+.studio-hero .composer { max-width: 720px; margin-top: 18px; }
+.gem-spark { width: 46px; height: 46px; }
+
+/* Barra de pergunta: pílula tonal flutuante */
+.composer { background: var(--surface-2); border: 1px solid transparent; border-radius: 32px; box-shadow: 0 2px 6px rgba(0, 0, 0, .06), 0 12px 32px rgba(0, 0, 0, .06); padding: 12px 12px 10px; }
+.composer:focus-within, .composer.drag { border-color: transparent; box-shadow: 0 0 0 2px color-mix(in srgb, var(--orange) 55%, transparent), 0 14px 38px rgba(0, 0, 0, .1); }
+.composer-input { font-size: 17px; padding: 8px 12px; }
+.round { border: 0; background: transparent; color: var(--text-2); }
+.round:hover { background: var(--surface-3); }
+.send { background: var(--orange); color: #fff; }
+.model-chip { background: transparent; color: var(--text-2); font-weight: 600; }
+.model-chip:hover { background: var(--surface-3); }
+[data-theme="dark"] .composer { box-shadow: none; border-color: var(--line); }
+.ai-page .composer { border-color: transparent; }
+.ai-page .composer:focus-within { border-color: transparent; box-shadow: 0 0 0 2px color-mix(in srgb, var(--orange) 55%, transparent); }
+.ai-page .send:not(.voice-action) { background: var(--orange) !important; color: #fff !important; }
+
+/* Sugestões e atalhos: pílulas tonais, sem borda */
+.idea-row { gap: 8px; }
+.idea { background: var(--surface-2); border: 0; border-radius: 999px; padding: 10px 16px; font-weight: 500; color: var(--text); }
+.idea:hover { background: var(--surface-3); }
+.idea .icon, .idea svg { color: var(--orange); }
+.shortcut { background: var(--surface-2); border: 0; border-radius: 24px; box-shadow: none; }
+.shortcut:hover { background: var(--surface-3); }
+.room-card { border: 0; background: var(--surface-2); border-radius: 22px; }
+
+/* Resposta da IA: a metade de cima da tela brilha em vez de um carregador girando */
+body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 46vh; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .6s ease;
+  background: radial-gradient(60% 100% at 20% 0, var(--glow-a), transparent 70%), radial-gradient(60% 100% at 80% 0, var(--glow-c), transparent 70%), radial-gradient(50% 90% at 50% 0, var(--glow-b), transparent 70%);
+  filter: blur(18px); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+body[data-streaming]::before { opacity: .9; animation: gemGlow 3.2s ease-in-out infinite alternate; }
+@keyframes gemGlow { from { filter: blur(18px) hue-rotate(0deg); transform: translateY(-6px); } to { filter: blur(22px) hue-rotate(40deg); transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .studio-hero::before, body[data-streaming]::before { animation: none; } }

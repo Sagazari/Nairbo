@@ -287,6 +287,24 @@ public class MainActivity extends Activity {
     private void onMessage(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
         switch (message.optString("type")) {
             case "google": signInWithGoogle(message.getString("clientId"), message.getString("nonce"), reply); break;
+            case "call": {
+                Intent service = new Intent(this, CallService.class).putExtra("title", message.optString("title", "Chamada"));
+                try {
+                    if (message.optBoolean("on")) startForegroundService(service); else stopService(service);
+                } catch (RuntimeException ignored) {
+                    // sem permissão de microfone ou app em segundo plano: a chamada segue só enquanto o app estiver aberto
+                }
+                break;
+            }
+            case "call": {
+                Intent service = new Intent(this, CallService.class).putExtra("title", message.optString("title", "Chamada"));
+                try {
+                    if (message.optBoolean("on")) startForegroundService(service); else stopService(service);
+                } catch (RuntimeException ignored) {
+                    // sem permissão de microfone ou app em segundo plano: a chamada segue só enquanto o app estiver aberto
+                }
+                break;
+            }
             case "save": save(message.getString("name"), message.optString("mime", "text/plain"), message.getString("data")); break;
             case "print":
                 ((PrintManager) getSystemService(Context.PRINT_SERVICE)).print("Nairbo", web.createPrintDocumentAdapter("Nairbo"), new PrintAttributes.Builder().build());
@@ -417,6 +435,12 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopService(new Intent(this, CallService.class));
+        super.onDestroy();
     }
 
     @Override
