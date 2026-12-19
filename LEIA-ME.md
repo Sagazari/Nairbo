@@ -20,7 +20,7 @@ Modelos Nairbo: **Atrium 1** usa Gemini 4 Hydrogen com raciocínio baixo para pr
 ## O que funciona
 
 - **Modelos Nairbo**: seletor Atrium 1, Moud 1 e Fathic 0.1, com níveis de raciocínio distintos.
-- **Voz**: transcrição ElevenLabs com filtro adaptativo de ruído, turnos sem sobreposição e síntese ElevenLabs Flash otimizada para latência.
+- **Voz**: síntese Murf Gen3 com a voz Benedict (inglês britânico), chave protegida no servidor; reconhecimento de fala usa Groq Whisper, com alternativas Gemini/ElevenLabs.
 - **IA**: conversa em fluxo, anexos (imagem, PDF, texto), criação de arquivos, e criação de salas, canais, publicações, tarefas, notas, lançamentos, metas, contas e registros. Não apaga nada.
 - **Salas**: canais de chat, anúncios, imagens, arquivos e tarefas.
 - **Módulos**: equipe, departamentos, projetos, calendário, aprovações, CRM, fornecedores, estoque, filiais, políticas, auditoria, análises, backup.
