@@ -78,7 +78,7 @@ async function groqTranscribe({ key, wav, model = 'whisper-large-v3-turbo', fetc
 }
 
 
-async function murfSynthesize({ key, text, voiceId = 'Benedict', locale = 'en-UK', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
+async function murfSynthesize({ key, text, voiceId = 'Silvio', locale = 'pt-BR', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
   if (!key) throw new Error('Configure MURF_API_KEY no Render.');
   const clean = cleanSpeechText(text, 3000);
   if (!clean) throw new Error('Digite um texto para transformar em voz.');
