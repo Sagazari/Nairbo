@@ -174,17 +174,36 @@
   async function toggleShare() {
     if (!lk) return; const lp = lk.localParticipant;
     if (lp.isScreenShareEnabled) return stopShare();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { notify('Celulares (Android e iPhone) não deixam sites compartilharem a tela. No computador, em Chrome, Edge ou Firefox, funciona.', true); return; }
-    try { await lp.setScreenShareEnabled(true, { audio: true, resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: 'detail' }); }
-    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível compartilhar a tela.', true); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { notify('O compartilhamento de tela não é compatível com este navegador. Atualize o Chrome ou use um navegador compatível.', true); return; }
+    try {
+      const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      await lp.setScreenShareEnabled(true, { audio: !mobile, resolution: { width: 1280, height: 720, frameRate: 15 }, contentHint: 'detail' });
+      notify('Selecione Compartilhar tela na janela do sistema para iniciar.');
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') notify('Compartilhamento cancelado ou bloqueado. Autorize a captura de tela na janela do sistema.', true);
+      else if (e && e.name === 'AbortError') notify('Compartilhamento cancelado.');
+      else notify('Falha ao iniciar o compartilhamento: ' + (e && e.message ? e.message : 'verifique o suporte do navegador.'), true);
+    }
     syncAll();
   }
   async function stopShare() { if (!lk) return; try { await lk.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } syncAll(); }
   async function pickSpeaker() {
+    if (!lk) return;
     try {
-      if (navigator.mediaDevices.selectAudioOutput) { const d = await navigator.mediaDevices.selectAudioOutput(); await lk.switchActiveDevice('audiooutput', d.deviceId); }
-      else { const outs = await window.LivekitClient.Room.getLocalDevices('audiooutput'); const i = outs.findIndex((o) => o.deviceId === lk.getActiveDevice('audiooutput')); const n = outs[(i + 1) % outs.length]; if (n) { await lk.switchActiveDevice('audiooutput', n.deviceId); notify('Saída de áudio: ' + (n.label || 'outra')); } }
-    } catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível trocar a saída de áudio.', true); }
+      if (navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput && typeof lk.switchActiveDevice === 'function') {
+        const d = await navigator.mediaDevices.selectAudioOutput();
+        await lk.switchActiveDevice('audiooutput', d.deviceId);
+        notify('Saída de áudio alterada para ' + (d.label || 'dispositivo selecionado') + '.');
+      } else if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype.setSinkId) {
+        const outs = await window.LivekitClient.Room.getLocalDevices('audiooutput');
+        const i = outs.findIndex((o) => o.deviceId === lk.getActiveDevice('audiooutput'));
+        const n = outs[(i + 1) % outs.length];
+        if (n) { await lk.switchActiveDevice('audiooutput', n.deviceId); notify('Saída de áudio: ' + (n.label || 'outra')); }
+        else notify('Nenhuma saída de áudio alternativa foi encontrada.');
+      } else {
+        notify('Para ativar o viva-voz neste celular, abra o painel de volume do Android e selecione Saída de mídia ou Alto-falante. O navegador não permite forçar essa rota neste aparelho.');
+      }
+    } catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível trocar a saída de áudio: ' + (e.message || 'erro desconhecido'), true); }
   }
 
   // ---- minimizar / expandir ----
@@ -220,7 +239,7 @@
     const share = ctl('share', 'Compartilhar tela', toggleShare), spk = ctl('spk', 'Saída de áudio', pickSpeaker);
     const hang = ctl('leave', 'Sair da chamada', leave, 'danger'); hang.replaceChildren(icon('hangup', 'nbc-i hang'));
     cam.replaceChildren(icon('videoOff')); share.replaceChildren(icon('screen')); spk.replaceChildren(icon('speaker'));
-    if (!(typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype.setSinkId)) spk.hidden = true;
+    spk.setAttribute('aria-label', 'Viva-voz / saída de áudio'); spk.title = 'Viva-voz / saída de áudio';
     controls.append(mic, cam, flip, share, spk, hang);
     const root = h('section', { class: 'nbc', 'aria-label': 'Nairbo Calls', role: 'dialog' }, top, status, stage, controls);
     // minimizado: barra flutuante
@@ -266,7 +285,7 @@
       const resync = () => syncAll();
       for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackUnsubscribed, RoomEvent.ParticipantMetadataChanged, RoomEvent.TrackPublished]) lk.on(ev, resync);
       lk.on(RoomEvent.TrackSubscribed, (track, pub, p) => {
-        if (track.kind === 'audio') { const el = track.attach(); el.dataset.id = p.identity; S.audioBox.append(el); }
+        if (track.kind === 'audio') { const el = track.attach(); el.dataset.id = p.identity; el.autoplay = true; el.playsInline = true; el.volume = 1; el.muted = false; S.audioBox.append(el); el.play().catch(() => { S.status.textContent = 'Toque na tela para ativar o áudio'; S.status.hidden = false; }); }
         syncAll();
       });
       lk.on(RoomEvent.TrackUnsubscribed, (track) => { if (track.kind === 'audio') track.detach().forEach((el) => el.remove()); });
