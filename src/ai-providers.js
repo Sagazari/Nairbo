@@ -28,7 +28,7 @@ function geminiToMessages(body) {
           const fr = p.functionResponse;
           messages.push({
             role: 'tool',
-            tool_call_id: fr.id || \`call_\${fr.name}\`,
+            tool_call_id: fr.id || `call_${fr.name}`,
             content: JSON.stringify(fr.response ?? {})
           });
         }
@@ -43,7 +43,7 @@ function geminiToMessages(body) {
       if (p.inlineData && /^image\/(png|jpeg|webp|gif)$/i.test(p.inlineData.mimeType || '')) {
         content.push({
           type: 'image_url',
-          image_url: { url: \`data:\${p.inlineData.mimeType};base64,\${p.inlineData.data}\` }
+          image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` }
         });
       }
       if (p.inlineData && p.inlineData.mimeType === 'application/pdf') {
@@ -52,7 +52,7 @@ function geminiToMessages(body) {
       if (p.functionCall) {
         const c = p.functionCall;
         toolCalls.push({
-          id: c.id || \`call_\${c.name}\`,
+          id: c.id || `call_${c.name}`,
           type: 'function',
           function: { name: c.name, arguments: JSON.stringify(c.args || {}) }
         });
@@ -97,11 +97,11 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
   const timeout = setTimeout(() => controller.abort(), 15000);
   let response;
   try {
-    response = await fetch(\`\${baseUrl.replace(/\\/+$/, '')}/chat/completions\`, {
+    response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: \`Bearer \${key}\`
+        Authorization: `Bearer ${key}`
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.any([signal, controller.signal])
@@ -132,7 +132,7 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
         try { event = JSON.parse(raw); } catch { continue; }
         const delta = event.choices?.[0]?.delta || {};
         if (typeof delta.content === 'string' && delta.content) {
-          yield encoder.encode(\`data: \${JSON.stringify({ candidates: [{ content: { parts: [{ text: delta.content }] } }] })}\n\n\`);
+          yield encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: delta.content }] } }] })}\n\n`);
         }
         for (const tc of delta.tool_calls || []) {
           const index = Number.isInteger(tc.index) ? tc.index : calls.size;
@@ -147,8 +147,8 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
     for (const [, call] of [...calls.entries()].sort((a, b) => a[0] - b[0])) {
       let args = {};
       try { args = JSON.parse(call.arguments || '{}'); } catch { args = { _invalid_arguments: call.arguments }; }
-      const part = { functionCall: { id: call.id || \`call_\${call.name}\`, name: call.name, args } };
-      yield encoder.encode(\`data: \${JSON.stringify({ candidates: [{ content: { parts: [part] } }] })}\n\n\`);
+      const part = { functionCall: { id: call.id || `call_${call.name}`, name: call.name, args } };
+      yield encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [part] } }] })}\n\n`);
     }
   })();
   return { ok: true, status: 200, body: streamBody, provider };
