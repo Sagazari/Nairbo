@@ -57,12 +57,24 @@
   }
   function setStatus(text){ if(statusEl) statusEl.textContent=text; }
   async function setSpeaker() {
-    speakerOn=!speakerOn;
-    if(audioEl && typeof audioEl.setSinkId==='function') {
-      try { await audioEl.setSinkId(speakerOn?'':'communications'); }
-      catch { speakerOn=!speakerOn; notify('Este navegador não permite alternar a saída de áudio por aqui.',true); }
-    } else notify('A saída de áudio é controlada pelo aparelho neste navegador.');
-    const b=modal?.querySelector('[data-control="speaker"]'); if(b) b.classList.toggle('active',speakerOn);
+    if (!audioEl || typeof audioEl.setSinkId !== 'function') {
+      notify('Neste aparelho, a saída de áudio é controlada pelo sistema. Use o seletor de áudio do Android para escolher o viva-voz.');
+      return;
+    }
+    try {
+      if (typeof navigator.mediaDevices?.selectAudioOutput === 'function') {
+        const device = await navigator.mediaDevices.selectAudioOutput();
+        await audioEl.setSinkId(device.deviceId);
+        speakerOn = true;
+      } else {
+        await audioEl.setSinkId('');
+        speakerOn = true;
+        notify('Saída de áudio padrão selecionada. O navegador controla se o som sai pelo alto-falante.');
+      }
+      const b=modal?.querySelector('[data-control="speaker"]'); if(b) b.classList.toggle('active',speakerOn);
+    } catch (e) {
+      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível alterar a saída de áudio.',true);
+    }
   }
   async function toggleMute() {
     if(!lkRoom) return;
