@@ -258,3 +258,11 @@ body.voice-screen-open{overflow:hidden}
  .api-keys-page .row-line{align-items:flex-start;flex-direction:column}
  .api-keys-page .row-end{justify-content:flex-start}
 }
+
+/* Room identity and integration directory */
+.room-ico { overflow:hidden; }
+.room-ico img { width:100%; height:100%; object-fit:cover; display:block; }
+.room-photo-preview { width:80px; height:80px; object-fit:cover; border-radius:16px; margin-bottom:12px; }
+.integration-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+.integration-row:last-child { border-bottom:0; }
+.integration-row p { margin:4px 0 0; }
