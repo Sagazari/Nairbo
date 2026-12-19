@@ -203,6 +203,9 @@
     ['organize', /organiz|planej|estrutur|orden|agrup|plan|structur|outlin/i],
     ['build', /cri|constru|mont|escrev|gera|adicion|public|registr|prepar|creat|build|draft|writ|generat|design/i],
   ];
+  const EN_FIXED = { 'Raciocínio rápido': 'Thinking', 'Analisando': 'Analyzing', 'Raciocínio profundo': 'Thinking deeply', 'Finalizando': 'Finishing', 'Trabalhando': 'Working', 'Pesquisando': 'Searching' };
+  const EN_STAGE = { think: 'Thinking', recover: 'Retrying', finish: 'Finishing', test: 'Checking', search: 'Searching', organize: 'Planning', build: 'Creating' };
+  const shimmerEn = (text) => { const t = String(text || '').replace(/[.…]+$/, '').trim(); if (EN_FIXED[t]) return EN_FIXED[t]; if (t && /^[\x20-\x7e]+$/.test(t)) return t; return EN_STAGE[stageOf(t)] || 'Thinking'; };
   const stageOf = (text) => (STAGES.find(([, re]) => re.test(text)) || ['think'])[0];
 
   // ---------- Página ----------
@@ -255,7 +258,7 @@
     const releaseMic = () => { if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null; };
     const transcribeChunks = async (chunks, mime) => {
       if (!chunks.length || voiceBusy) return;
-      voiceBusy = true; voiceStatus.textContent = 'Pensando…';
+      voiceBusy = true; voiceStatus.textContent = 'Thinking…';
       let audioContext = null;
       try {
         const blob = new Blob(chunks, { type: mime || 'audio/webm' });
@@ -289,9 +292,9 @@
             if (STOP_WORK.test(transcript)) voiceStopWork(); else { voiceQueued = (voiceQueued + ' ' + transcript).trim(); voiceStatus.textContent = 'Já te respondo, só termino aqui.'; }
             return;
           }
-          voiceStatus.textContent = 'Pensando…';
+          voiceStatus.textContent = 'Thinking…';
           await send(transcript, [], selectedModel);
-          while (voiceQueued && voiceMode) { const next = voiceQueued; voiceQueued = ''; voiceStatus.textContent = 'Pensando…'; await send(next, [], selectedModel); }
+          while (voiceQueued && voiceMode) { const next = voiceQueued; voiceQueued = ''; voiceStatus.textContent = 'Thinking…'; await send(next, [], selectedModel); }
         } else voiceStatus.textContent = 'Não identifiquei uma fala. Pode repetir.';
       } catch (e) {
         voiceStatus.textContent = e.message || 'Não consegui entender. Pode repetir.';
@@ -380,7 +383,7 @@
           h('div',{class:'nairbo-voice-action nairbo-voice-action-stop'},workStop,h('span',{text:'Parar'})),
           h('div',{class:'nairbo-voice-action'},h('button',{class:'nairbo-voice-end',type:'button',onclick:closeVoice,'aria-label':'Encerrar conversa'},icon('x')),h('span',{text:'Encerrar'}))));
       // O estado (ouvindo, pensando, falando) vem do texto e muda o brilho da tela.
-      const paintState = () => { if (!voiceScreen) return; const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
+      const paintState = () => { if (!voiceScreen) return; const t = voiceStatus.textContent; voiceScreen.dataset.state = muted ? 'muted' : /Pensando|Thinking/.test(t) ? 'thinking' : /Falando/.test(t) ? 'speaking' : /ouvindo|falar|Ajustando|Conectando/i.test(t) ? 'listening' : 'idle'; };
       new MutationObserver(paintState).observe(voiceStatus, { childList: true, characterData: true, subtree: true }); paintState();
       document.body.append(voiceScreen);document.body.classList.add('voice-screen-open');startListening();
     };
@@ -415,7 +418,7 @@
         }
       }
       c.clearRect(0,0,w,hg);
-      const t=now*.001, txt=voiceStatus.textContent, thinking=/Pensando/.test(txt), speaking=!!(currentAudio&&!currentAudio.paused);
+      const t=now*.001, txt=voiceStatus.textContent, thinking=/Pensando|Thinking/.test(txt), speaking=!!(currentAudio&&!currentAudio.paused);
       let spec=0; for(let i=0;i<Math.min(40,bins.length);i++)spec+=bins[i]; spec=spec/Math.min(40,bins.length)/255;
       const target=muted?0:speaking?(currentAudio.synthetic?.3+.22*Math.sin(t*9)*Math.sin(t*3.1):Math.min(1,spec*2.2)):Math.min(1,rms*7);
       voiceEnergy+=(target-voiceEnergy)*(target>voiceEnergy?.35:.08);
@@ -525,7 +528,7 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock(model = selectedModel) {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Raciocínio profundo…' : model === 'moud' ? 'Analisando…' : 'Raciocínio rápido…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Thinking deeply…' : model === 'moud' ? 'Analyzing…' : 'Thinking…'), translate: 'no' }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');
@@ -615,7 +618,7 @@
       let queue = [], timer = 0;
       const show = () => {
         const next = queue.shift(); if (!next) { timer = 0; return; }
-        b.thinking.dataset.stage = next.kind; b.thinkingText.textContent = next.text.replace(/[.…]+$/, '') + '…'; if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: next.text }), h('pre', { text: 'Etapa de processamento' }))));
+        b.thinking.dataset.stage = next.kind; b.thinkingText.textContent = shimmerEn(next.text) + '…'; if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: next.text }), h('pre', { text: 'Etapa de processamento' }))));
         if (!b.thinking.isConnected) b.tools.before(b.thinking);
         timer = setTimeout(show, 1100);
       };

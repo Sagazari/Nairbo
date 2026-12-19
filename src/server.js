@@ -5,6 +5,7 @@ const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe } = require('./voice');
 const { createPiper } = require('./piper');
+const i18n = require('./i18n');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
 const { createMailer } = require('./mailer');
@@ -42,13 +43,15 @@ function createServer(cfg) {
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
-  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
+  const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), i18n: createLimiter({ max: 40, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
   const piper = cfg.env.NODE_ENV === 'test' || cfg.env.NAIRBO_LOCAL_VOICE === '0' ? null
     : createPiper({ voiceDir: path.resolve(cfg.env.VOICE_DIR || path.join(__dirname, '..', '.voice')), log, setupScript: path.join(__dirname, '..', 'tools', 'voz-setup.js') });
   if (piper) setTimeout(() => piper.ensure({ installOnly: true }), 1500).unref(); // só instala; a voz é carregada quando alguém abre o modo de voz
+  const geminiKeysList = () => [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])].filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim());
+  const translator = i18n.createTranslator({ keys: geminiKeysList, models: [...new Set([String(cfg.env.NAIRBO_I18N_MODEL || '').trim(), 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean))], base: (cfg.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '') });
   let elevenPausedUntil = 0; // após bloqueio/cota da ElevenLabs, usa a voz local por 10 min sem tentar de novo
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
   hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
@@ -385,6 +388,19 @@ function createServer(cfg) {
       const message = lastStatus === 429 ? 'A cota de geração de imagens do Gemini foi atingida. Tente novamente mais tarde ou use uma chave de outro projeto.' : [400,401,403].includes(lastStatus) ? 'A chave Gemini ou a configuração do modelo de imagem foi recusada.' : lastStatus === 0 ? 'Não consegui conectar ao gerador de imagens.' : 'O gerador não conseguiu criar a imagem. Tente ajustar a descrição.';
       return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
+
+    if (pathname === '/api/i18n/translate' && m === 'POST') {
+      if (!L.i18n.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas traduções seguidas. Aguarde um instante.' });
+      const b = await readJson(req, res, 64 * 1024); if (!b) return;
+      const lang = String(b.lang || '');
+      if (!i18n.CODE.test(lang) || !i18n.languageName(lang)) return sendJson(res, 400, { error: 'Idioma não suportado.' });
+      const strings = i18n.cleanStrings(b.strings);
+      if (!strings.length) return sendJson(res, 200, { translations: {} });
+      if (!geminiKeysList().length) return sendJson(res, 503, { error: 'A tradução precisa de GEMINI_API_KEY no servidor.' });
+      try { return sendJson(res, 200, { translations: await translator.translate(lang, strings) }); }
+      catch (err) { log({ level: 'warn', event: 'i18n_failed', lang, message: String(err && err.message) }); return sendJson(res, 502, { error: 'Não consegui traduzir agora. Tente de novo em instantes.' }); }
+    }
+    if (pathname === '/api/i18n/languages' && m === 'GET') return sendJson(res, 200, { languages: Object.keys(i18n.LANGUAGES).map((code) => ({ code, name: i18n.LANGUAGES[code], rtl: i18n.RTL.has(code) })) });
 
     if (pathname === '/api/voice/warm' && m === 'POST') { if (piper) piper.ensure(); return sendJson(res, 200, { ok: true, state: piper ? piper.status().state : 'off' }); }
 

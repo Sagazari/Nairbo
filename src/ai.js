@@ -16,7 +16,7 @@ const MAX_STEPS = 8;
 const str = (description) => ({ type: 'STRING', description });
 const int = (description) => ({ type: 'INTEGER', description });
 const pick = (values, description) => ({ type: 'STRING', enum: values, description });
-const fn = (name, description, properties, required = []) => ({ name, description, parameters: { type: 'OBJECT', properties: { status: str('Frase curta no gerúndio sobre o que esta chamada está fazendo'), ...properties }, required: ['status', ...required] } });
+const fn = (name, description, properties, required = []) => ({ name, description, parameters: { type: 'OBJECT', properties: { status: str('Short phrase in English, in the gerund (for example "Creating the file" or "Checking your balance"), about what this call is doing. Always English, whatever language the user writes in'), ...properties }, required: ['status', ...required] } });
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);

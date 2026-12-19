@@ -11,7 +11,7 @@
 
   P['api-keys'] = async () => {
     const root = h('div', { class: 'page narrow-page api-keys-page' });
-    const header = h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'API Keys' }), h('p', { class: 'muted', text: 'Conecte lojas, aplicativos e sistemas externos à sua conta Nairbo.' })));
+    const header = h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Chaves API' }), h('p', { class: 'muted', text: 'Conecte lojas, aplicativos e sistemas externos à sua conta Nairbo.' })));
     const notice = h('div', { class: 'callout', text: 'Sua chave dá acesso para criar lançamentos financeiros na sua conta. Nunca compartilhe a chave no navegador ou em repositórios públicos.' });
     const name = h('input', { class: 'input', type: 'text', maxlength: 50, minlength: 2, required: true, placeholder: 'Ex.: Minha loja virtual', autocomplete: 'off' });
     const createButton = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus'), ' Criar API Key');

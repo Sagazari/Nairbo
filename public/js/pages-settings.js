@@ -67,6 +67,11 @@
     for(const [value,label] of regions)region.append(h('option',{value,text:label}));
     region.value=S.data.prefs.voiceRegion||'neutro';
     region.addEventListener('change',()=>{S.setPref('voiceRegion',region.value);toast('Preferência regional salva.');});
+    const ui18n = h('select', { class: 'input', 'aria-label': 'Idioma da interface', translate: 'no' });
+    for (const o of I18N.options()) ui18n.append(h('option', { value: o.code, text: o.label }));
+    ui18n.value = I18N.lang;
+    ui18n.addEventListener('change', () => I18N.setLang(ui18n.value));
+    root.append(section('Tradução da interface', 'Traduza menus, botões e textos da Nairbo para qualquer idioma. A página recarrega ao trocar.', h('div', { class: 'field' }, h('span', { class: 'label', text: 'Idioma da interface' }), ui18n), h('p', { class: 'muted', text: 'As mensagens da IA, as conversas e o que você escreve não são traduzidos. O texto animado de "pensando" da IA fica sempre em inglês.' })));
     root.append(section('Idioma e voz','Escolha o idioma das respostas e o jeito de conversar da Nairbo.',h('div',{class:'field'},h('span',{class:'label',text:'Idioma'}),language),h('div',{class:'field'},h('span',{class:'label',text:'Variante regional do português brasileiro'}),region),h('p',{class:'muted',text:'O nome Nairbo não muda. A variante regional orienta as expressões e o vocabulário; a pronúncia também depende da voz escolhida na ElevenLabs.'})));
     
     // Segurança

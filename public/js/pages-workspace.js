@@ -37,7 +37,7 @@
     S.upsert('records', clean({ ...base, type: m.type, ...v })); return true;
   }
   P.m = (ctx) => {
-    const m = MODULES[ctx.param]; if (!m) return SPECIAL[ctx.param] ? SPECIAL[ctx.param](ctx) : P.salas(ctx);
+    const m = MODULES[ctx.param]; if (!m && ctx.param === 'api-keys' && P['api-keys']) return P['api-keys'](ctx); if (!m) return SPECIAL[ctx.param] ? SPECIAL[ctx.param](ctx) : P.salas(ctx);
     const all = S.data.records.filter((r) => r.type === m.type).reverse();
     const add = async () => { if (await recordForm(m)) ctx.rerender(); };
     const search = h('input', { class: 'input', type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar' }); const list = h('div');
