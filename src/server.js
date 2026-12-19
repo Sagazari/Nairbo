@@ -69,8 +69,8 @@ function createServer(cfg) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
@@ -296,6 +296,34 @@ function createServer(cfg) {
     // ---------- com login ----------
     const user = currentUser(req, res);
     if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
+
+
+    // Token curto e assinado para uma chamada LiveKit. A chave secreta nunca sai do servidor.
+    if (pathname === '/api/calls/token' && m === 'POST') {
+      const b = await readJson(req, res, 2048); if (!b) return;
+      const roomId = String(b.roomId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) return sendJson(res, 400, { error: 'Sala inválida.' });
+      const livekitUrl = String(cfg.env.LIVEKIT_URL || '').trim();
+      const livekitKey = String(cfg.env.LIVEKIT_API_KEY || '').trim();
+      const livekitSecret = String(cfg.env.LIVEKIT_API_SECRET || '').trim();
+      if (!livekitUrl || !livekitKey || !livekitSecret) return sendJson(res, 503, { error: 'Chamadas ainda não configuradas. Adicione LIVEKIT_URL, LIVEKIT_API_KEY e LIVEKIT_API_SECRET no Render.' });
+      try {
+        const { AccessToken } = require('livekit-server-sdk');
+        const verified = admin.isVerified(user);
+        const identity = String(user.id);
+        const token = new AccessToken(livekitKey, livekitSecret, {
+          identity,
+          name: cleanName(user.name || 'Usuário'),
+          metadata: JSON.stringify({ name: cleanName(user.name || 'Usuário'), verified })
+        });
+        token.addGrant({ roomJoin: true, room: 'nairbo-' + roomId, canPublish: true, canSubscribe: true, canPublishData: true });
+        const jwt = await token.toJwt();
+        return sendJson(res, 200, { url: livekitUrl, token: jwt });
+      } catch (err) {
+        log({ level: 'error', event: 'livekit_token_failed', message: err.message });
+        return sendJson(res, 503, { error: 'Não foi possível preparar a chamada. Confira as credenciais do LiveKit.' });
+      }
+    }
 
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
 
