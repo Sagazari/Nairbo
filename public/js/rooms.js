@@ -37,7 +37,7 @@
     }
     return el;
   }
-  const roomIcon = (room, size = 'md') => { const el = h('span', { class: `room-ico ava-${size}`, 'aria-hidden': 'true', text: room.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() }); el.style.background = S.COLORS[room.color] || S.COLORS.orange; return el; };
+  const roomIcon = (room, size = 'md') => { const el = h('span', { class: `room-ico ava-${size}`, 'aria-hidden': 'true', text: room.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() }); el.style.background = S.COLORS[room.color] || S.COLORS.orange; if (room.image) { el.textContent = ''; el.append(h('img', { src: room.image, alt: '' })); } return el; };
 
   async function newRoom(go) {
     const v = await L.formModal({ title: 'Criar sala', submit: 'Criar sala', fields: [{ name: 'name', label: 'Nome da sala', required: true, max: 40, placeholder: 'Ex.: Time de vendas' }, { name: 'desc', label: 'Descrição', max: 200 }, { name: 'template', label: 'Modelo de canais', type: 'select', value: 'geral', options: TEMPLATES }, { name: 'color', label: 'Cor', type: 'select', value: 'orange', options: COLORS }] });
@@ -200,9 +200,19 @@
         geral() {
           const can = room.perms.manageRoom;
           const name = h('input', { class: 'input', maxlength: 40, value: room.name, disabled: !can }), desc = h('input', { class: 'input', maxlength: 200, value: room.desc, disabled: !can });
+          let image = room.image || '';
+          const preview = h('img', { alt: 'Foto da sala', class: 'room-photo-preview' });
+          if (image) preview.src = image; else preview.hidden = true;
+          const upload = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', disabled: !can, class: 'input' });
+          upload.addEventListener('change', () => {
+            const file = upload.files[0]; if (!file) return;
+            if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 1024 * 1024) { upload.value = ''; toast('Use PNG, JPG ou WEBP de até 1 MB.', { error: true }); return; }
+            const reader = new FileReader(); reader.onload = () => { image = String(reader.result); preview.src = image; preview.hidden = false; }; reader.readAsDataURL(file);
+          });
+          const remove = L.btn('Remover foto', { kind: 'ghost', onclick: () => { image = ''; preview.hidden = true; upload.value = ''; } });
           const color = h('select', { class: 'select', disabled: !can }, COLORS.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (v === room.color) o.selected = true; return o; }));
-          return [field('Nome da sala', name), field('Descrição', desc), field('Cor', color),
-            can ? L.btn('Salvar alterações', { kind: 'primary', onclick: () => after(() => api('POST', base, { name: name.value, desc: desc.value, color: color.value }), 'Sala atualizada.') }) : h('p', { class: 'hint', text: 'Sua função não altera os dados da sala.' }),
+          return [field('Nome da sala', name), field('Descrição', desc), field('Cor do ícone', color), can ? h('div', {}, preview, field('Foto da sala (até 1 MB)', upload), remove) : null,
+            can ? L.btn('Salvar alterações', { kind: 'primary', onclick: () => after(() => api('POST', base, { name: name.value, desc: desc.value, color: color.value, image }), 'Sala atualizada.') }) : h('p', { class: 'hint', text: 'Sua função não altera os dados da sala.' }),
             h('hr'), owner
               ? L.btn('Excluir sala', { kind: 'danger', ico: 'trash', onclick: async () => { if (!(await confirmBox('Excluir sala', `Excluir "${room.name}" com todos os canais e conteúdos, para todos os membros?`, 'Excluir', true))) return; try { await api('DELETE', base); close(null); await R.load(); ctx.go('salas'); } catch (e) { oops(e); } } })
               : L.btn('Sair da sala', { kind: 'danger', ico: 'logout', onclick: async () => { if (!(await confirmBox('Sair da sala', `Sair de "${room.name}"? Para voltar você precisa de um novo convite.`, 'Sair', true))) return; try { await api('DELETE', `${base}/members/${S.user.id}`); close(null); await R.load(); ctx.go('salas'); } catch (e) { oops(e); } } })];
