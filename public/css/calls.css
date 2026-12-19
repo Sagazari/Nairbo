@@ -8,7 +8,7 @@
 .nb-call-participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;min-height:190px;align-content:center}
 .nb-call-person{min-height:150px;border:1px solid var(--line,#333);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:14px;background:var(--surface-2,#222)}
 .nb-call-avatar{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:#343434;color:white;font-size:24px;font-weight:650}
-.nb-call-person-name{display:flex;align-items:center;gap:6px;font-weight:600;text-align:center}.nb-call-verify{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#1677ef;color:white;font-size:12px;font-weight:800}
+.nb-call-person-name{display:flex;align-items:center;gap:6px;font-weight:600;text-align:center}.nb-call-verify{display:inline-grid;place-items:center;width:24px;height:24px;flex:none;clip-path:polygon(50% 0%,61% 7%,74% 2%,82% 13%,96% 18%,94% 33%,100% 50%,93% 63%,97% 78%,82% 84%,75% 98%,60% 93%,50% 100%,39% 93%,24% 98%,17% 84%,3% 78%,7% 63%,0% 50%,7% 36%,3% 21%,18% 15%,25% 2%,40% 7%);background:#1677ef;color:white;font-size:17px;line-height:1;font-weight:850}
 .nb-call-speaking{color:var(--text-3,#999)}.nb-call-status{margin:0;text-align:center}
 .nb-call-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;padding-top:8px;border-top:1px solid var(--line,#333)}
 .nb-call-control{min-width:76px;min-height:62px;padding:9px 12px;border:1px solid var(--line,#333);border-radius:14px;background:var(--surface-2,#222);color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:11px;cursor:pointer}
