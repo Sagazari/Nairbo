@@ -1,4 +1,4 @@
-/* Nairbo Image Studio — geração de imagens com Gemini. */
+/* Nairbo Image Studio — Gemini principal com Cloudflare como fallback automático. */
 (function () {
   const { h, icon, toast, api } = UI;
   const P = (window.Pages = window.Pages || {});
@@ -33,12 +33,12 @@
       actions.replaceChildren(); status.textContent = 'Preparando a criação…';
       setBusy(true);
       try {
-        status.textContent = 'Gerando imagem. Isso pode levar alguns instantes…';
+        status.textContent = 'Tentando Gemini; se a cota acabar, o Cloudflare assume automaticamente…';
         const result = await api('POST', '/api/ai/image', { prompt: text, aspectRatio: ratio.value });
         const binary = atob(result.image); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); const blob = new Blob([bytes], { type: result.mimeType });
         currentUrl = URL.createObjectURL(blob);
         const image = h('img', { class: 'imagegen-result', src: currentUrl, alt: text });
-        image.addEventListener('load', () => { stage.classList.remove('is-loading'); stage.classList.add('has-image'); status.textContent = result.description || 'Imagem criada.'; }, { once: true });
+        image.addEventListener('load', () => { stage.classList.remove('is-loading'); stage.classList.add('has-image'); status.textContent = result.description || ('Imagem criada' + (result.provider ? ' com ' + result.provider : '') + '.'); }, { once: true });
         stage.replaceChildren(image);
         const download = h('a', { class: 'btn btn-secondary', href: currentUrl, download: 'nairbo-imagem.' + (result.mimeType === 'image/jpeg' ? 'jpg' : result.mimeType === 'image/webp' ? 'webp' : 'png') }, icon('download'), 'Baixar imagem');
         const again = h('button', { type: 'button', class: 'btn btn-ghost', onclick: run }, icon('spark'), 'Gerar outra');
