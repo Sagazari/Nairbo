@@ -165,13 +165,13 @@
     showNotification();
   }
   async function toggleMic() { if (!lk) return; try { await lk.localParticipant.setMicrophoneEnabled(!lk.localParticipant.isMicrophoneEnabled); } catch (e) { notify(micMsg(e), true); } syncAll(); }
-  const micMsg = (e) => (e && e.name === 'NotAllowedError' ? 'Permita o microfone nas configurações do navegador.' : 'Não foi possível usar o microfone.');
+  const micMsg = (e) => UI.mediaError(e, 'o microfone');
   async function toggleCam() {
     if (!lk) return; const lp = lk.localParticipant;
     try {
       if (lp.isCameraEnabled) await lp.setCameraEnabled(false);
       else { try { await lp.setCameraEnabled(true, { facingMode: S.facing, resolution: { width: 1280, height: 720, frameRate: 24 } }); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; await lp.setCameraEnabled(true); } }
-    } catch (e) { notify(e && e.name === 'NotAllowedError' ? 'Permita a câmera nas configurações do navegador (cadeado ao lado do endereço).' : e && e.name === 'NotFoundError' ? 'Nenhuma câmera encontrada neste aparelho.' : 'Não foi possível ligar a câmera.', true); }
+    } catch (e) { notify(UI.mediaError(e, 'a câmera'), true); }
     syncAll();
   }
   async function flipCam() {
