@@ -1,9 +1,10 @@
 'use strict';
-// Nairbo IA: conversa com o Gemini pelo servidor (as chaves nunca vão ao navegador), com ferramentas e resposta em fluxo.
+// Nairbo IA: provedores Gemini e OpenAI-compatible no servidor, com ferramentas e resposta em fluxo.
 const path = require('node:path');
 const { sendJson, readJson, newId, writeJsonAtomic, readJsonFile, ensureDir, createLimiter } = require('./util');
 const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
 const { buildSystemPrompt } = require('./ai-prompt');
+const { openCompatibleStream } = require('./ai-providers');
 
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
@@ -43,6 +44,9 @@ const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZo
 
 function createAI({ env, dataDir, store, files, social }) {
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+  const zaiKey = String(env.ZAI_API_KEY || '').trim();
+  const hfToken = String(env.HF_TOKEN || '').trim();
+  const hfModel = String(env.HF_MODEL || '').trim();
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
   const modelList = (profile) => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : profile.models;
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
@@ -203,9 +207,47 @@ function createAI({ env, dataDir, store, files, social }) {
         if (res.status === 404 || res.status === 410) break;
       }
     }
+    // Provedores OpenAI-compatible entram como fallback após as tentativas Gemini.
+    const alternatives = [];
+    if (zaiKey) alternatives.push({
+      provider: 'Z.AI',
+      key: zaiKey,
+      model: env.ZAI_MODEL || 'glm-4.7-flash',
+      baseUrl: env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4'
+    });
+    if (hfToken && hfModel) alternatives.push({
+      provider: 'Hugging Face',
+      key: hfToken,
+      model: hfModel,
+      baseUrl: env.HF_BASE_URL || 'https://router.huggingface.co/v1'
+    });
+    for (const alternative of alternatives) {
+      if (signal.aborted) throw new Error('Geração cancelada.');
+      onRetry(`Alternando para ${alternative.provider}`);
+      logs.push({ label: `Trying ${alternative.provider}`, detail: `Model: ${alternative.model}` });
+      try {
+        const result = await openCompatibleStream({ ...alternative, body, signal, profile });
+        if (result.ok) {
+          if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'info', event: 'ai_fallback', provider: alternative.provider, model: alternative.model }));
+          return result;
+        }
+        last = { status: result.status, tried: true, detail: result.detail };
+        logs.push({ label: `${alternative.provider} rejected the request · HTTP ${result.status}`, detail: result.detail });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        last = { status: 0, tried: true, detail: error.message };
+        logs.push({ label: `${alternative.provider} connection failed`, detail: error.message });
+      }
+    }
     goodModel[profile.key] = 0;
-    if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
-    const why = last.status === 429 ? 'Cota da API Gemini esgotada neste projeto. Verifique o limite do Google AI Studio ou ative um plano com faturamento; trocar apenas a chave do mesmo projeto não libera a cota.' : [400, 401, 403].includes(last.status) ? 'Invalid API Key or request configuration' : last.status === 404 || last.status === 410 ? 'AI model unavailable' : 'Error connecting to the AI API';
+    if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'ai_providers', status: last.status, detail: last.detail }));
+    const why = last.status === 429
+      ? 'Os limites de uso dos provedores de IA disponíveis foram atingidos. Tente novamente mais tarde ou configure outro provedor.'
+      : [400, 401, 403].includes(last.status)
+        ? 'Uma chave de API ou configuração de provedor é inválida. Confira as variáveis de ambiente do servidor.'
+        : last.status === 404 || last.status === 410
+          ? 'O modelo configurado não está disponível no provedor.'
+          : 'Não foi possível conectar a nenhum provedor de IA configurado.';
     logs.push({ label: 'Request failed', detail: why });
     throw Object.assign(new Error(why), { logs });
   }
@@ -255,7 +297,7 @@ function createAI({ env, dataDir, store, files, social }) {
     const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey] };
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
-    if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure pelo menos uma chave de API no servidor.' });
+    if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
     if (jobs.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
 
@@ -360,7 +402,7 @@ function createAI({ env, dataDir, store, files, social }) {
     removeAll(uid) { cancel(uid, '', true); try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
-      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0, keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
       const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop)$/);
       if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
       if (act && act[2] === 'stop' && m === 'POST') return sendJson(res, 200, { ok: cancel(user.id, act[1], false) });
