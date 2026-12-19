@@ -24,6 +24,7 @@ import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -67,7 +68,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Uri server;
     private ValueCallback<Uri[]> fileCallback;
-    private WebChromeClient.PermissionRequest pendingWebPermission;
+    private PermissionRequest pendingWebPermission;
     private static final int PERMISSION_MEDIA = 20;
     private static final int PERMISSION_NOTIFICATIONS = 21;
 
