@@ -5,7 +5,7 @@
   const CATS_OUT = ['Alimentação', 'Moradia', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Compras', 'Contas e serviços', 'Assinaturas', 'Outros'];
   const CATS_IN = ['Salário', 'Renda extra', 'Investimentos', 'Presentes', 'Outros'];
   const WALLET_KINDS = { conta: 'Conta corrente', poupanca: 'Poupança', dinheiro: 'Dinheiro', cartao: 'Cartão de crédito', investimento: 'Investimento' };
-  const COLORS = { orange: '#ff7416', ink: '#3a3a36', green: '#1f9d55', blue: '#2f6fed', purple: '#8a4fd6', red: '#d64545', teal: '#139a9a', gold: '#c99a14' };
+  const COLORS = { orange: '#e34400', ink: '#3a3a36', green: '#1f9d55', blue: '#2f6fed', purple: '#8a4fd6', red: '#d64545', teal: '#139a9a', gold: '#c99a14' };
   const empty = () => ({ v: 1, ...Object.fromEntries(COLLS.map((k) => [k, []])), prefs: { theme: 'system', hide: false }, setup: {}, deleted: {} });
 
   const S = {
