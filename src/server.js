@@ -302,7 +302,7 @@ function createServer(cfg) {
     // Links de checkout configurados no servidor; nunca aceitar URLs do navegador.
     if (pathname === '/api/kiwify/checkout' && m === 'GET') {
       const plan = url.searchParams.get('plan');
-      const keys = { personal: 'KIWIFY_CHECKOUT_PERSONAL', business: 'KIWIFY_CHECKOUT_BUSINESS' };
+      const keys = { personal: 'KIWIFY_CHECKOUT_PERSONAL', business: 'KIWIFY_CHECKOUT_BUSINESS', enterprise: 'KIWIFY_CHECKOUT_ENTERPRISE' };
       if (!Object.hasOwn(keys, plan)) return sendJson(res, 400, { error: 'Plano inválido.' });
       let checkout;
       try { checkout = new URL(String(cfg.env[keys[plan]] || '').trim()); } catch { /* não configurado */ }
