@@ -436,7 +436,7 @@ function createServer(cfg) {
       try {
         const audio = await murfSynthesize({
           key: String(cfg.env.MURF_API_KEY || '').trim(), text,
-          voiceId: String(cfg.env.MURF_VOICE_ID || 'Silvio').trim(),
+          voiceId: String(cfg.env.MURF_VOICE_ID || 'pt-BR-heitor').trim(),
           locale: String(cfg.env.MURF_LOCALE || 'pt-BR').trim(),
         });
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'murf-falcon-2.1' });
