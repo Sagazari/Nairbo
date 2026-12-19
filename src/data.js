@@ -17,7 +17,7 @@ const stamp = () => s.number({ integer: true, min: 0, max: 4e12 });
 
 const long = (max) => s.string({ max, multiline: true, trim: false });
 const RECORD_TYPES = ['membro', 'departamento', 'projeto', 'evento', 'aprovacao', 'cliente', 'fornecedor', 'produto', 'automacao', 'webhook', 'filial', 'permissao', 'politica'];
-const CHANNEL_KINDS = ['chat', 'anuncios', 'imagens', 'arquivos', 'tarefas'];
+const CHANNEL_KINDS = ['chat', 'anuncios', 'imagens', 'arquivos', 'tarefas', 'voz'];
 const fileRef = () => s.string({ max: 40, pattern: /^[a-f0-9]{0,32}$/ });
 
 const COLLECTIONS = {
