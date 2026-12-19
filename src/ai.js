@@ -290,7 +290,7 @@ function createAI({ env, dataDir, store, files, social }) {
       const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
+        body: JSON.stringify({ prompt, steps: 6 }),
         signal,
       });
       if (!response.ok) {

@@ -197,8 +197,10 @@
     syncAll();
   }
   async function stopShare() { if (!lk) return; try { await lk.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } syncAll(); }
+  const native = (m) => { try { if (window.NairboNative) { window.NairboNative.postMessage(JSON.stringify(m)); return true; } } catch { /* fora do app */ } return false; };
   async function pickSpeaker() {
     if (!lk) return;
+    if (window.NairboNative) { S.speaker = !S.speaker; native({ type: 'audio', speaker: S.speaker }); if (S.spk) S.spk.classList.toggle('on', S.speaker); notify(S.speaker ? 'Viva-voz ligado.' : 'Áudio no ouvido (chamada normal).'); return; }
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput && typeof lk.switchActiveDevice === 'function') {
         const d = await navigator.mediaDevices.selectAudioOutput();
@@ -288,7 +290,7 @@
     const s = S; if (!s) return; S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
     navigator.serviceWorker && navigator.serviceWorker.removeEventListener('message', onWorker);
     try { if (s.wake) await s.wake.release(); } catch { /* ok */ }
-    keepAlive(false);
+    keepAlive(false); native({ type: 'audio', end: true });
     const room = lk; lk = null;
     if (room) { try { await room.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } try { room.disconnect(); } catch { /* ok */ } }
     for (const t of s.tiles.values()) { try { t.audio && t.audio.src.disconnect(); } catch { /* ok */ } }
@@ -308,12 +310,14 @@
     const AC = window.AudioContext || window.webkitAudioContext; try { S.ctx = AC ? new AC() : null; if (S.ctx && S.ctx.state === 'suspended') S.ctx.resume(); } catch { S.ctx = null; }
     S.tick = setInterval(() => { const t = clock(Date.now() - S.start); S.timer.textContent = t; S.pillTimer.textContent = t; }, 1000);
     // Permissão de notificação: pedida já no toque do usuário.
-    try { if ('Notification' in window) { if (Notification.permission === 'default') await Notification.requestPermission(); S.notifyOk = Notification.permission === 'granted'; } } catch { S.notifyOk = false; }
+    try { if ('Notification' in window) { if (Notification.permission === 'default') await Promise.race([Notification.requestPermission(), new Promise((r) => setTimeout(r, 1500))]); S.notifyOk = Notification.permission === 'granted'; } } catch { S.notifyOk = false; }
     try { S.wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { S.wake = null; }
     navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', onWorker);
     const mine = S;
     try {
       const token = await apiToken(roomKey); if (S !== mine) return;
+      S.speaker = true; native({ type: 'audio', speaker: true });
+      if (/^[a-f0-9]{16}(-[a-f0-9]{12})?$/.test(roomKey)) fetch('/api/calls/ring', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ key: roomKey, title }) }).catch(() => {});
       const { Room, RoomEvent, Track } = LK;
       lk = new Room({ adaptiveStream: true, dynacast: true, audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       const resync = () => syncAll();
@@ -326,7 +330,7 @@
       lk.on(RoomEvent.AudioPlaybackStatusChanged, () => { if (lk && !lk.canPlaybackAudio) { S.status.textContent = 'Toque na tela para ativar o som'; S.status.hidden = false; } });
       lk.on(RoomEvent.Reconnecting, () => { S.status.textContent = 'Reconectando…'; S.status.hidden = false; });
       lk.on(RoomEvent.Reconnected, () => { S.status.hidden = true; });
-      lk.on(RoomEvent.MediaDevicesError, (e) => notify(e && e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone/câmera no navegador.' : 'Problema com o microfone ou a câmera.', true));
+      lk.on(RoomEvent.MediaDevicesError, (e) => notify(UI.mediaError(e, 'o microfone ou a câmera'), true));
       lk.on(RoomEvent.Disconnected, () => { if (S === mine) { notify('A chamada foi encerrada.'); leave(); } });
       S.root.addEventListener('click', () => { if (!lk) return; lk.startAudio().catch(() => {}); if (lk.canPlaybackAudio && S && S.status.textContent.startsWith('Toque')) S.status.hidden = true; });
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }

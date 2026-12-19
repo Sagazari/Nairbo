@@ -555,12 +555,15 @@
     function addGeneratedImage(b, image) {
       if (!image || !image.id) return;
       const pending = b.imageOutput.querySelector('.ai-image-pending');
-      if (pending) pending.remove();
       const url = '/api/files/' + encodeURIComponent(image.id);
       const card = h('figure', { class: 'ai-image-card' },
         h('a', { class: 'ai-image-open', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Abrir imagem gerada' }, h('img', { class: 'ai-image-result', src: url, alt: image.name || 'Imagem criada pelo Scup', loading: 'lazy' })),
         h('figcaption', {}, h('span', { text: 'Imagem criada' }), h('a', { href: url + '?baixar', download: image.name || 'scup-imagem.png' }, icon('download'), 'Baixar')));
-      b.imageOutput.append(card);
+      const img = card.querySelector('img'); card.classList.add('is-revealing');
+      const show = () => { if (pending) pending.remove(); b.imageOutput.append(card); requestAnimationFrame(() => card.classList.add('is-revealed')); setTimeout(() => card.classList.remove('is-revealing', 'is-revealed'), 1800); };
+      let done = false; const once = () => { if (!done) { done = true; show(); } };
+      img.addEventListener('load', once); img.addEventListener('error', once); img.loading = 'eager'; setTimeout(once, 8000);
+      if (!pending) b.imageOutput.append(card);
     }
     const step = (b, label, ok) => { b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label }))); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: label }), h('pre', { text: ok ? 'Concluído' : 'Etapa com falha' })))); };
     const shortError = (value) => {
@@ -638,7 +641,7 @@
         else if (ev.t === 'step') { step(b, ev.label, ev.ok); if (voiceWorking) workStep.textContent = ev.label; }
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); if (voiceMode) { if (!streamedVoice) { vsBegin(); streamedVoice = true; } vsFeed(ev.v); } answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
-        else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending' }, h('span', { class: 'ai-image-shimmer' }), h('span', { class: 'ai-image-pending-copy' }, h('b', { text: 'Criando sua imagem' }), h('small', { text: 'O Scup está preparando os detalhes…' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
+        else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending', role: 'status' }, h('div', { class: 'ai-image-pending-copy' }, h('span', { class: 'ai-sparkdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', { class: 'ai-shine-text', text: 'Criando sua imagem' })), h('div', { class: 'ai-aurora', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('span', { class: 'ai-aurora-sweep' }), h('span', { class: 'ai-aurora-grain' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { safeEqual, ensureDir } = require('./util');
 
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 365;
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 
 function scryptAsync(password, salt, params) {

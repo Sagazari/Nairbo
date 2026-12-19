@@ -26,7 +26,7 @@ test('cadastro por nome e senha, sessão por cookie seguro e leitura de /api/me'
     const r = await call(s.base, 'POST', '/api/auth/register', { name: 'Ana Lúcia', password: 'Segredo123' });
     assert.equal(r.status, 201);
     const setCookie = r.headers.getSetCookie().find((x) => x.startsWith('nb_session='));
-    assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/); assert.match(setCookie, /Max-Age=2592000/);
+    assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/); assert.match(setCookie, /Max-Age=31536000/);
     const me = await (await call(s.base, 'GET', '/api/me', undefined, cookieOf(r))).json();
     assert.equal(me.user.name, 'Ana Lúcia'); assert.equal(me.user.email, ''); assert.equal(me.user.hasPassword, true);
     assert.equal('password' in me.user, false);

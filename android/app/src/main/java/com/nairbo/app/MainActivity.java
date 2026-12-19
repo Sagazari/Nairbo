@@ -11,7 +11,10 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Environment;
@@ -134,6 +137,27 @@ public class MainActivity extends Activity {
                     pendingWebPermission = request;
                     requestPermissions(needed.toArray(new String[0]), PERMISSION_MEDIA);
                 });
+            }
+
+            private View customView;
+            private CustomViewCallback customCallback;
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) { callback.onCustomViewHidden(); return; }
+                customView = view; customCallback = callback;
+                view.setBackgroundColor(Color.BLACK);
+                ((FrameLayout) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(-1, -1));
+                web.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                if (customView == null) return;
+                ((FrameLayout) getWindow().getDecorView()).removeView(customView);
+                customView = null; web.setVisibility(View.VISIBLE);
+                if (customCallback != null) customCallback.onCustomViewHidden();
+                customCallback = null;
             }
 
             @Override
@@ -296,11 +320,36 @@ public class MainActivity extends Activity {
                 }
                 break;
             }
+            case "audio": setSpeaker(message.optBoolean("end") ? null : message.optBoolean("speaker", true)); break;
             case "save": save(message.getString("name"), message.optString("mime", "text/plain"), message.getString("data")); break;
             case "print":
                 ((PrintManager) getSystemService(Context.PRINT_SERVICE)).print("Nairbo", web.createPrintDocumentAdapter("Nairbo"), new PrintAttributes.Builder().build());
                 break;
             default: break;
+        }
+    }
+
+    /** Viva-voz (true), fone de ouvido do aparelho (false) ou volta ao normal (null) durante uma chamada. */
+    private void setSpeaker(Boolean speaker) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (speaker == null) {
+                if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else am.setSpeakerphoneOn(false);
+                am.setMode(AudioManager.MODE_NORMAL);
+                return;
+            }
+            am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            if (Build.VERSION.SDK_INT >= 31) {
+                int want = speaker ? AudioDeviceInfo.TYPE_BUILTIN_SPEAKER : AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
+                for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                    if (d.getType() == want) { am.setCommunicationDevice(d); return; }
+                }
+                am.clearCommunicationDevice();
+            } else {
+                am.setSpeakerphoneOn(speaker);
+            }
+        } catch (RuntimeException ignored) {
+            // aparelho sem essa rota de áudio
         }
     }
 
@@ -393,7 +442,15 @@ public class MainActivity extends Activity {
             boolean allGranted = grantResults.length > 0;
             for (int result : grantResults) allGranted &= result == android.content.pm.PackageManager.PERMISSION_GRANTED;
             if (allGranted) pendingWebPermission.grant(pendingWebPermission.getResources());
-            else pendingWebPermission.deny();
+            else {
+                pendingWebPermission.deny();
+                boolean blocked = false;
+                for (String perm : permissions) blocked |= !shouldShowRequestPermissionRationale(perm);
+                if (blocked) {
+                    toast("Permita o microfone/câmera em Configurações > Apps > Nairbo > Permissões.");
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException ignored) { /* sem tela de ajustes */ }
+                }
+            }
             pendingWebPermission = null;
         }
     }
