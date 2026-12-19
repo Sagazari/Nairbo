@@ -317,7 +317,7 @@
           noiseCalibrationTimer = 0;
           if (voiceMode && !muted && micStream) { noiseFloor = Math.max(noiseFloor, .008); voiceStatus.textContent = 'Pode falar. Estou ouvindo.'; startRecorder(); }
         }, 500);
-      } catch (e) { voiceStatus.textContent = e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone.' : 'Não consegui acessar o microfone.'; }
+      } catch (e) { voiceStatus.textContent = UI.mediaError(e); }
     };
     const voiceLabel = h('span', { text: 'Mutar' });
     const voiceButton = h('button',{type:'button',class:'nairbo-voice-mute', 'aria-label':'Mutar microfone',onclick:()=>{
