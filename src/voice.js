@@ -102,7 +102,7 @@ async function murfSynthesize({ key, text, voiceId = 'Benicio', locale = 'pt-BR'
   // Accept saved aliases such as "pt-BR-benicio", then match the exact catalog entry.
   const normalizeVoiceName = (value) => String(value || '')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('en-US')
     .trim()
     .replace(/^pt-br-/, '');
