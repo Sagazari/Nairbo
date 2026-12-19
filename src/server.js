@@ -392,53 +392,30 @@ function createServer(cfg) {
       if (!L.image.take(user.id).ok) return sendJson(res, 429, { error: 'Você já gerou imagens recentemente. Aguarde alguns minutos.' });
       const b = await readJson(req, res, 12 * 1024); if (!b) return;
       const prompt = typeof b.prompt === 'string' ? b.prompt.trim().slice(0, 2500) : '';
-      const aspectRatio = ['1:1','3:2','2:3','3:2','2:3','4:3','3:4','16:9','9:16'].includes(b.aspectRatio) ? b.aspectRatio : '1:1';
       if (!prompt) return sendJson(res, 400, { error: 'Descreva a imagem que deseja criar.' });
-      const keys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])].filter((k) => typeof k === 'string' && k.trim()).map((k) => k.trim());
-      if (!keys.length) return sendJson(res, 503, { error: 'Configure pelo menos uma GEMINI_API_KEY no servidor.' });
-      const configured = String(cfg.env.NAIRBO_IMAGE_MODEL || 'gemini-3.1-flash-image').trim();
-      const models = [...new Set([configured, 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'])];
-      let lastStatus = 0, lastDetail = '';
-      for (const model of models) {
-        for (let i = 0; i < keys.length; i++) {
-          try {
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[i] },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: 'Crie uma imagem original. Gere a imagem solicitada, não apenas uma descrição. Instruções visuais: ' + prompt }] }],
-                generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio } },
-              }),
-              signal: AbortSignal.timeout(120000),
-            });
-            if (!response.ok) {
-              lastStatus = response.status;
-              lastDetail = (await response.text().catch(() => '')).slice(0, 1200);
-              if (response.status === 429) continue;
-              if ([400, 401, 403].includes(response.status)) break;
-              if ([404, 410].includes(response.status)) break;
-              continue;
-            }
-            const data = await response.json();
-            const parts = data.candidates?.[0]?.content?.parts || [];
-            const generated = parts.find((p) => p.inlineData?.data && /^image\/(png|jpeg|webp)$/i.test(p.inlineData.mimeType || ''));
-            const description = parts.filter((p) => p.text).map((p) => p.text).join('\n').slice(0, 800);
-            if (!generated) {
-              lastStatus = 502;
-              lastDetail = data.promptFeedback?.blockReason || 'O modelo não retornou uma imagem.';
-              break;
-            }
-            return sendJson(res, 200, { image: generated.inlineData.data, mimeType: generated.inlineData.mimeType, description, model });
-          } catch (error) {
-            lastStatus = 0; lastDetail = String(error?.message || error);
-            if (error?.name === 'AbortError' || error?.name === 'TimeoutError') break;
-          }
+      const accountId = String(cfg.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+      const token = String(cfg.env.CLOUDFLARE_API_TOKEN || '').trim();
+      if (!accountId || !token) return sendJson(res, 503, { error: 'Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.' });
+      const dimensions = { '1:1':[1024,1024], '16:9':[1024,576], '9:16':[576,1024], '3:2':[1024,682], '2:3':[682,1024], '4:3':[1024,768], '3:4':[768,1024] };
+      const [width,height] = dimensions[b.aspectRatio] || dimensions['1:1'];
+      try {
+        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt, width, height }),
+          signal: AbortSignal.timeout(120000),
+        });
+        if (!response.ok) {
+          const detail = (await response.text().catch(() => '')).slice(0, 900);
+          const message = response.status === 401 || response.status === 403 ? 'Token ou permissões do Cloudflare Workers AI inválidos.' : response.status === 429 ? 'Limite do Cloudflare Workers AI atingido. Tente novamente mais tarde.' : 'Cloudflare Workers AI respondeu HTTP ' + response.status + (detail ? ': ' + detail : '.');
+          return sendJson(res, response.status === 429 ? 429 : 502, { error: message });
         }
-        if (lastStatus && ![404,410,429].includes(lastStatus) && lastStatus < 500) break;
+        const data = await response.json();
+        if (!data.success || typeof data.result?.image !== 'string') return sendJson(res, 502, { error: 'O modelo não retornou uma imagem válida.' });
+        return sendJson(res, 200, { image: data.result.image, mimeType: 'image/png', model: '@cf/black-forest-labs/flux-1-schnell' });
+      } catch (error) {
+        return sendJson(res, 502, { error: error.message || 'Não consegui conectar ao Cloudflare Workers AI.' });
       }
-      log({ level: 'warn', event: 'image_generation_failed', status: lastStatus, detail: lastDetail.slice(0, 300) });
-      const message = lastStatus === 429 ? 'A cota de geração de imagens do Gemini foi atingida. Tente novamente mais tarde ou use uma chave de outro projeto.' : [400,401,403].includes(lastStatus) ? 'A chave Gemini ou a configuração do modelo de imagem foi recusada.' : lastStatus === 0 ? 'Não consegui conectar ao gerador de imagens.' : 'O gerador não conseguiu criar a imagem. Tente ajustar a descrição.';
-      return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
 
     if (pathname === '/api/voice/warm' && m === 'POST') return sendJson(res, 200, { ok: true, state: cfg.env.MURF_API_KEY ? 'ready' : 'off', provider: 'murf' });
