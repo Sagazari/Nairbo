@@ -160,5 +160,13 @@
   }
   function hideSplash() { const s = document.querySelector('.splash'); if (s) { s.classList.add('done'); setTimeout(() => s.remove(), 400); } }
 
-  window.UI = { native, nativeCall, h, svg, icon, loader, skeleton, busy, toast, modal, confirmBox, field, passwordField, api, setTheme, currentTheme, themeButton, hideSplash, append };
+  // Texto claro para falhas de microfone e câmera, com o motivo que o navegador deu.
+  function mediaError(e, what = 'o microfone') {
+    const n = e && e.name, why = e && e.message ? ' (' + n + ': ' + e.message + ')' : '';
+    if (n === 'NotAllowedError' || n === 'SecurityError') return (native ? 'O Android não liberou ' + what + '. Abra Configurações > Apps > Nairbo > Permissões e permita; depois feche e abra o app.' : 'Permita ' + what + ' no cadeado ao lado do endereço do site.') + why;
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não encontrei ' + what + ' neste aparelho.' + why;
+    if (n === 'NotReadableError') return 'Outro app está usando ' + what + '. Feche-o e tente de novo.' + why;
+    return 'Não consegui acessar ' + what + '.' + why;
+  }
+  window.UI = { mediaError, native, nativeCall, h, svg, icon, loader, skeleton, busy, toast, modal, confirmBox, field, passwordField, api, setTheme, currentTheme, themeButton, hideSplash, append };
 })();

@@ -165,13 +165,13 @@
     showNotification();
   }
   async function toggleMic() { if (!lk) return; try { await lk.localParticipant.setMicrophoneEnabled(!lk.localParticipant.isMicrophoneEnabled); } catch (e) { notify(micMsg(e), true); } syncAll(); }
-  const micMsg = (e) => (e && e.name === 'NotAllowedError' ? 'Permita o microfone nas configurações do navegador.' : 'Não foi possível usar o microfone.');
+  const micMsg = (e) => UI.mediaError(e, 'o microfone');
   async function toggleCam() {
     if (!lk) return; const lp = lk.localParticipant;
     try {
       if (lp.isCameraEnabled) await lp.setCameraEnabled(false);
       else { try { await lp.setCameraEnabled(true, { facingMode: S.facing, resolution: { width: 1280, height: 720, frameRate: 24 } }); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; await lp.setCameraEnabled(true); } }
-    } catch (e) { notify(e && e.name === 'NotAllowedError' ? 'Permita a câmera nas configurações do navegador (cadeado ao lado do endereço).' : e && e.name === 'NotFoundError' ? 'Nenhuma câmera encontrada neste aparelho.' : 'Não foi possível ligar a câmera.', true); }
+    } catch (e) { notify(UI.mediaError(e, 'a câmera'), true); }
     syncAll();
   }
   async function flipCam() {
@@ -326,7 +326,7 @@
       lk.on(RoomEvent.AudioPlaybackStatusChanged, () => { if (lk && !lk.canPlaybackAudio) { S.status.textContent = 'Toque na tela para ativar o som'; S.status.hidden = false; } });
       lk.on(RoomEvent.Reconnecting, () => { S.status.textContent = 'Reconectando…'; S.status.hidden = false; });
       lk.on(RoomEvent.Reconnected, () => { S.status.hidden = true; });
-      lk.on(RoomEvent.MediaDevicesError, (e) => notify(e && e.name === 'NotAllowedError' ? 'Permita o acesso ao microfone/câmera no navegador.' : 'Problema com o microfone ou a câmera.', true));
+      lk.on(RoomEvent.MediaDevicesError, (e) => notify(UI.mediaError(e, 'o microfone ou a câmera'), true));
       lk.on(RoomEvent.Disconnected, () => { if (S === mine) { notify('A chamada foi encerrada.'); leave(); } });
       S.root.addEventListener('click', () => { if (!lk) return; lk.startAudio().catch(() => {}); if (lk.canPlaybackAudio && S && S.status.textContent.startsWith('Toque')) S.status.hidden = true; });
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
