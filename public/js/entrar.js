@@ -41,7 +41,10 @@
           if (r.cancelled) return;
           if (!r.idToken) return say(r.error || 'O Google não confirmou o login. Tente de novo.');
           await api('POST', '/api/auth/google/native', { idToken: r.idToken });
-          location.href = '/app'; await new Promise(() => {});
+          const accountData = await api('GET', '/api/data');
+          const firstSetup = !accountData.data?.setup?.done;
+          location.replace(firstSetup ? '/app#/setup' : '/app');
+          await new Promise(() => {});
         } catch (err) { say(err.message); }
       });
     });
