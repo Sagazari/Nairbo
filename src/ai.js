@@ -21,6 +21,7 @@ const fn = (name, description, properties, required = []) => ({ name, descriptio
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
+const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa quando a pessoa pedir para criar, desenhar, gerar ou ilustrar uma imagem. Não use para apenas explicar imagens.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
 
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
@@ -278,6 +279,40 @@ function createAI({ env, dataDir, store, files, social }) {
     return { query, total: results.length, results: results.map(x => ({ title: x.title, url: x.url, content: String(x.content || '').slice(0, 4500), published_date: x.published_date || null })) };
   }
 
+  async function generateImage(args, signal, send, reply, uid) {
+    const accountId = String(env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    const token = String(env.CLOUDFLARE_API_TOKEN || '').trim();
+    const prompt = String(args.prompt || '').trim().slice(0, 2500);
+    if (!prompt) return { erro: 'Descreva a imagem que deseja criar.' };
+    if (!accountId || !token) return { erro: 'A geração de imagens ainda não está configurada. Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.' };
+    send({ t: 'image', phase: 'start', prompt });
+    try {
+      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
+        signal,
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 900);
+        throw new Error(response.status === 401 || response.status === 403 ? 'O token ou as permissões do Cloudflare Workers AI foram recusados.' : response.status === 429 ? 'O limite de geração de imagens do Cloudflare foi atingido. Tente novamente mais tarde.' : 'Cloudflare Workers AI respondeu HTTP ' + response.status + (detail ? ': ' + detail : '.'));
+      }
+      const data = await response.json();
+      const encoded = data?.result?.image;
+      if (!data.success || typeof encoded !== 'string' || !encoded) throw new Error('O modelo não retornou uma imagem válida.');
+      const buffer = Buffer.from(encoded, 'base64');
+      const saved = files.add(uid, 'scup-imagem-' + Date.now() + '.png', buffer);
+      if (!saved.ok) throw new Error(saved.error || 'Não consegui salvar a imagem gerada.');
+      const image = { id: saved.file.id, name: saved.file.name, mime: saved.file.mime, size: saved.file.size };
+      reply.images.push(image);
+      send({ t: 'image', phase: 'done', image });
+      return { ok: true, imagem_criada: true, arquivo: image.name };
+    } catch (error) {
+      send({ t: 'image', phase: 'error', error: error.message || 'Falha ao gerar imagem.' });
+      throw error;
+    }
+  }
+
   async function* sse(res) {
     const dec = new TextDecoder(); let buf = '';
     for await (const chunk of res.body) {
@@ -332,14 +367,14 @@ function createAI({ env, dataDir, store, files, social }) {
   async function generate({ user, job, conv, history, text, attached, send, modelProfile }) {
     const { abort } = job;
     const timer = setTimeout(() => abort.abort(), 300_000);
-    const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], webSources: [] };
+    const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], images: [], webSources: [] };
     let changed = false;
     try {
       const { data } = store.read(user.id);
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
-      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
+      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, IMAGE_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
@@ -359,7 +394,7 @@ function createAI({ env, dataDir, store, files, social }) {
           const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
           send({ t: 'status', text: label });
           let result;
-          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
+          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : c.name === 'gerar_imagem' ? await generateImage(args, abort.signal, send, reply, user.id) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
           const okStep = !result.erro;
           reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
           if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
