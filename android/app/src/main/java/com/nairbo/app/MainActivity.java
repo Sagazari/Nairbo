@@ -1,6 +1,8 @@
 package com.nairbo.app;
 
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
@@ -28,6 +30,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.credentials.Credential;
@@ -64,10 +67,14 @@ public class MainActivity extends Activity {
     private WebView web;
     private Uri server;
     private ValueCallback<Uri[]> fileCallback;
+    private WebChromeClient.PermissionRequest pendingWebPermission;
+    private static final int PERMISSION_MEDIA = 20;
+    private static final int PERMISSION_NOTIFICATIONS = 21;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        try {
         enableImmersiveFullscreen();
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
@@ -110,6 +117,21 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(WebChromeClient.PermissionRequest request) {
+                runOnUiThread(() -> {
+                    java.util.ArrayList<String> needed = new java.util.ArrayList<>();
+                    for (String resource : request.getResources()) {
+                        if (WebChromeClient.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO);
+                        if (WebChromeClient.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.CAMERA);
+                    }
+                    if (needed.isEmpty()) { request.grant(request.getResources()); return; }
+                    if (pendingWebPermission != null) pendingWebPermission.deny();
+                    pendingWebPermission = request;
+                    requestPermissions(needed.toArray(new String[0]), PERMISSION_MEDIA);
+                });
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
@@ -145,6 +167,37 @@ public class MainActivity extends Activity {
         }
 
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
+        setupNotificationChannel();
+        requestNotificationPermissionIfNeeded();
+        } catch (Exception error) {
+            showStartupError(error);
+        }
+    }
+
+    private void showStartupError(Exception error) {
+        String detail = error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
+        TextView message = new TextView(this);
+        message.setText("Não foi possível iniciar a Nairbo.\\n\\n" + detail + "\\n\\nAtualize o Android System WebView e tente novamente.");
+        message.setTextSize(16);
+        message.setPadding(40, 60, 40, 40);
+        message.setTextColor(Color.WHITE);
+        message.setBackgroundColor(Color.rgb(18, 18, 18));
+        setContentView(message);
+    }
+
+    private void setupNotificationChannel() {
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel("nairbo_general", "Notificações da Nairbo", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Avisos, mensagens e atualizações da Nairbo");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, PERMISSION_NOTIFICATIONS);
+        }
     }
 
     /** Esconde status e navegação para uma experiência realmente em tela cheia. */
@@ -278,6 +331,18 @@ public class MainActivity extends Activity {
 
     private void toast(String text) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSION_MEDIA && pendingWebPermission != null) {
+            boolean allGranted = grantResults.length > 0;
+            for (int result : grantResults) allGranted &= result == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (allGranted) pendingWebPermission.grant(pendingWebPermission.getResources());
+            else pendingWebPermission.deny();
+            pendingWebPermission = null;
+        }
     }
 
     @Override
