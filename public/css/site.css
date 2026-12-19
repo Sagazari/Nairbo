@@ -142,3 +142,8 @@ form[hidden], [hidden] { display: none; }
 .h-gap { margin: 12px 0 14px; font-size: clamp(28px, 3.4vw, 42px); font-weight: 800; }
 .gap-top { margin-top: 20px; }
 .center-lead { margin: 0 auto; }
+
+/* Nairbo: superfície corporativa, limpa e sem efeitos luminosos. */
+.auth-brand { background: #202124; }
+.auth-brand::before, .auth-brand::after { display: none; }
+[data-theme="light"] { --bg:#f8f9fa; --surface:#fff; --surface-2:#f1f3f4; --surface-3:#e8eaed; --text:#202124; --text-2:#44474d; --text-3:#62666d; --line:rgba(32,33,36,.12); --line-strong:rgba(32,33,36,.23); --shadow:0 1px 3px rgba(32,33,36,.08),0 4px 12px rgba(32,33,36,.04); }
