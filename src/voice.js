@@ -84,7 +84,7 @@ async function murfSynthesize({ key, text, voiceId = 'Benedict', locale = 'en-UK
   if (!clean) throw new Error('Digite um texto para transformar em voz.');
   const response = await fetchImpl(`${base}/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'api-key': key, 'Accept': 'audio/mpeg' },
+    headers: { 'Content-Type': 'application/json', 'api-key': key },
     body: JSON.stringify({ text: clean, voiceId, locale, model: 'falcon-2.1', format: 'MP3' }),
     signal: AbortSignal.timeout(60000),
   });
