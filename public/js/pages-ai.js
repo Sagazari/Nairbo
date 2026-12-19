@@ -157,7 +157,7 @@
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { location.hash = '#/imagens'; } }, icon('camera')),
+      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, icon('camera')),
       modelWrap, sendBtn, picker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
