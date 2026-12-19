@@ -65,7 +65,17 @@
       finally { createButton.disabled = false; }
     });
 
-    root.append(header, notice, form, secretBox, listBox, docs);
+    const catalog = h('section', { class: 'panel integration-catalog' },
+      h('div', { class: 'set-head' }, h('h2', { text: 'Integrações' }), h('p', { class: 'muted', text: 'Explore opções de conexão. A disponibilidade depende da integração de cada serviço.' })));
+    const services = [
+      ['Bancos e Open Finance', 'Conexão bancária via provedor autorizado', 'Planejado'],
+      ['Kiwify', 'Checkout de assinaturas', 'Checkout disponível'],
+      ['Google', 'Serviços Google e Gemini', 'Planejado'],
+      ['Mercado Pago', 'Pagamentos e vendas', 'Planejado'],
+      ['Webhooks e API', 'Integre sistemas externos com lançamentos', 'API disponível']
+    ];
+    for (const [name, desc, state] of services) catalog.append(h('div', { class: 'integration-row' }, h('div', { class: 'grow' }, h('b', { text: name }), h('p', { class: 'muted', text: desc })), h('span', { class: 'tag', text: state })));
+    root.append(header, catalog, notice, form, secretBox, listBox, docs);
     try { await refreshList(); } catch (error) { listBox.textContent = error.message || 'Não consegui carregar suas chaves.'; }
     return root;
   };
