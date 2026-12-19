@@ -96,7 +96,7 @@ async function murfSynthesize({ key, text, voiceId = 'Benedict', locale = 'en-UK
   if (data.encodedAudio) return Buffer.from(data.encodedAudio, 'base64');
   if (!data.audioFile) throw new Error('A Murf não retornou o arquivo de áudio.');
   const audioUrl = new URL(data.audioFile);
-  if (audioUrl.protocol !== 'https:' || !audioUrl.hostname.endsWith('murf.ai')) throw new Error('A Murf retornou um endereço de áudio inválido.');
+  if (audioUrl.protocol !== 'https:' || !(audioUrl.hostname === 'murf.ai' || audioUrl.hostname.endsWith('.murf.ai'))) throw new Error('A Murf retornou um endereço de áudio inválido.');
   const audioResponse = await fetchImpl(audioUrl, { signal: AbortSignal.timeout(60000) });
   if (!audioResponse.ok) throw new Error(`Não consegui baixar o áudio da Murf: HTTP ${audioResponse.status}`);
   return Buffer.from(await audioResponse.arrayBuffer());
