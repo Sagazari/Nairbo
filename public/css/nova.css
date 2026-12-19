@@ -357,3 +357,10 @@ body.voice-working #app, body.voice-working main { padding-bottom: 190px; }
 .api-code { margin: 0; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .api-key-list .row-line { align-items: center; gap: 12px; }
 @media (max-width: 560px) { .api-key-list .row-line { align-items: flex-start; flex-direction: column; } .api-key-list .row-end { width: 100%; justify-content: space-between; } }
+
+/* Scup: animated cat mascot in chat and voice */
+.scup-mark { display:block; width:26px; height:26px; object-fit:contain; flex:none; }
+.bot-ico .scup-mark { width:34px; height:34px; }
+.ai-hero > .scup-mark { width:140px; height:140px; }
+.model-chip .scup-mark { width:22px; height:22px; }
+.nairbo-voice-mark .scup-mark { width:32px; height:32px; }
