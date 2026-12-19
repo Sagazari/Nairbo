@@ -408,7 +408,7 @@
         const main=strand===2;
         const grad=c.createLinearGradient(0,0,w,0);
         const a=main?1:.5-Math.abs(strand-2)*.14;
-        grad.addColorStop(0,'rgba(255,110,20,0)'); grad.addColorStop(.18,`rgba(255,120,30,${a*.7})`); grad.addColorStop(.5,`rgba(255,190,110,${a})`); grad.addColorStop(.82,`rgba(255,120,30,${a*.7})`); grad.addColorStop(1,'rgba(255,110,20,0)');
+        grad.addColorStop(0,'rgba(227,68,0,0)'); grad.addColorStop(.18,`rgba(227,68,0,${a*.7})`); grad.addColorStop(.5,`rgba(255,125,48,${a})`); grad.addColorStop(.82,`rgba(227,68,0,${a*.7})`); grad.addColorStop(1,'rgba(227,68,0,0)');
         const pts=[];
         for(let x=0;x<=w;x+=9){
           const d=(x-center)/(w/2), ad=Math.abs(d);
