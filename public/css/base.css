@@ -147,3 +147,6 @@ img { max-width: 100%; display: block; }
 }
 .btn-primary, .btn-primary:hover { color:#fff; }
 .btn-primary::after { display:none; }
+
+/* Marca da Nairbo: símbolo em seta no laranja oficial da interface. */
+.logo-mark { filter: invert(43%) sepia(96%) saturate(1970%) hue-rotate(2deg) brightness(101%) contrast(103%); }
