@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
-const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe } = require('./voice');
+const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize } = require('./voice');
 const { createPiper } = require('./piper');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
@@ -45,11 +45,9 @@ function createServer(cfg) {
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
-  // Voz local grátis (Piper pt-BR). Desligue com NAIRBO_LOCAL_VOICE=0. Nos testes fica desligada.
-  const piper = cfg.env.NODE_ENV === 'test' || cfg.env.NAIRBO_LOCAL_VOICE === '0' ? null
-    : createPiper({ voiceDir: path.resolve(cfg.env.VOICE_DIR || path.join(__dirname, '..', '.voice')), log, setupScript: path.join(__dirname, '..', 'tools', 'voz-setup.js') });
-  if (piper) setTimeout(() => piper.ensure({ installOnly: true }), 1500).unref(); // só instala; a voz é carregada quando alguém abre o modo de voz
-  let elevenPausedUntil = 0; // após bloqueio/cota da ElevenLabs, usa a voz local por 10 min sem tentar de novo
+  // Síntese de voz Murf Gen3; Piper desativado para evitar downloads no Render.
+  const piper = null;
+  let elevenPausedUntil = 0; // pausa apenas a transcrição ElevenLabs após erro
   let dummyHash = null; // para igualar o tempo de resposta quando o nome não existe
   hashPassword('nairbo-dummy-1').then((h) => { dummyHash = h; });
 
@@ -386,7 +384,7 @@ function createServer(cfg) {
       return sendJson(res, lastStatus === 429 ? 429 : 502, { error: message });
     }
 
-    if (pathname === '/api/voice/warm' && m === 'POST') { if (piper) piper.ensure(); return sendJson(res, 200, { ok: true, state: piper ? piper.status().state : 'off' }); }
+    if (pathname === '/api/voice/warm' && m === 'POST') return sendJson(res, 200, { ok: true, state: cfg.env.MURF_API_KEY ? 'ready' : 'off', provider: 'murf' });
 
     if (pathname === '/api/voice/transcribe' && m === 'POST') {
       if (!L.voice.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de enviar outra fala.' });
@@ -433,18 +431,23 @@ function createServer(cfg) {
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.speech.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
-      const text = cleanSpeechText(b.text);
+      const text = cleanSpeechText(b.text, 3000);
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
-      // Voz única: Razo (Piper), processada no servidor. Sem voz do navegador e sem troca silenciosa.
       try {
-        if (!piper) throw new Error('A voz Razo está desativada no servidor.');
-        await piper.waitReady(45000);
-        const wav = await piper.synthesize(text, { speed: 1.08 });
-        res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'piper-razo' });
-        return res.end(wav);
+        const audio = await murfSynthesize({
+          key: String(cfg.env.MURF_API_KEY || '').trim(), text,
+          voiceId: String(cfg.env.MURF_VOICE_ID || 'Benedict').trim(),
+          locale: String(cfg.env.MURF_LOCALE || 'en-UK').trim(),
+        });
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'murf-gen3' });
+        return res.end(audio);
       } catch (err) {
-        log({ level: 'warn', event: 'razo_voice_failed', message: String(err && err.message) });
-        return sendJson(res, 503, { error: err.message || 'A voz Razo não está disponível no momento.' });
+        log({ level: 'warn', event: 'murf_voice_failed', status: err.status || 0, message: String(err && err.message), detail: String(err && err.detail || '').slice(0, 300) });
+        const status = err.status === 401 || err.status === 403 ? 502 : err.status === 429 ? 429 : 503;
+        const message = err.status === 401 || err.status === 403 ? 'A chave Murf foi recusada. Confira MURF_API_KEY no Render.'
+          : err.status === 429 ? 'O limite da Murf foi atingido. Aguarde e tente novamente.'
+          : err.message || 'A voz Benedict não está disponível no momento.';
+        return sendJson(res, status, { error: message });
       }
     }
 
