@@ -46,16 +46,16 @@ test('Groq: ignora alucinação de silêncio e propaga o status de erro', async 
   await assert.rejects(() => groqTranscribe({ key: 'k', wav: Buffer.from('x'), fetchImpl: async () => ({ ok: false, status: 429 }) }), (e) => e.status === 429);
 });
 
-test('Murf Gen3: envia voz Benedict e baixa o MP3 retornado', async () => {
-  const calls = [];
+
+test('Murf Falcon 2.1: envia Benedict e recebe áudio MP3 em streaming', async () => {
+  let call;
   const fetchImpl = async (url, init = {}) => {
-    calls.push({ url: String(url), headers: init.headers, body: init.body });
-    if (calls.length === 1) return { ok: true, json: async () => ({ audioFile: 'https://cdn.murf.ai/audio.mp3' }) };
+    call = { url: String(url), headers: init.headers, body: init.body };
     return { ok: true, arrayBuffer: async () => Uint8Array.from([1, 2, 3]).buffer };
   };
   const audio = await murfSynthesize({ key: 'secret', text: 'Olá 😊', fetchImpl });
   assert.deepEqual([...audio], [1, 2, 3]);
-  assert.equal(calls[0].url, 'https://api.murf.ai/v1/speech/generate');
-  assert.equal(calls[0].headers['api-key'], 'secret');
-  assert.deepEqual(JSON.parse(calls[0].body), { text: 'Olá', voiceId: 'Benedict', locale: 'en-UK', format: 'MP3', modelVersion: 'GEN3', wordTimestamps: false });
+  assert.equal(call.url, 'https://global.api.murf.ai/v1/speech/stream');
+  assert.equal(call.headers['api-key'], 'secret');
+  assert.deepEqual(JSON.parse(call.body), { text: 'Olá', voiceId: 'Benedict', locale: 'en-UK', model: 'falcon-2.1', format: 'MP3' });
 });
