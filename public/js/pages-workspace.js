@@ -94,8 +94,7 @@
     const join = h('section', { class: 'panel join-card', id: 'entrar-membro' }, h('div', { class: 'join-head' }, h('span', { class: 'join-ico' }, icon('user-plus')), h('div', { class: 'grow' }, h('h2', { text: 'Entrar como Membro' }), h('p', { class: 'muted', text: 'Foi chamado para uma sala? Entre sem escolher plano: basta aceitar o convite.' })),
       L.btn(P._join ? 'Esconder convites' : `Ver convites (${window.Rooms.invites.length})`, { kind: 'primary', onclick: async () => { P._join = !P._join; if (P._join) await window.Rooms.notifications(true).catch(() => {}); ctx.rerender(); } })), P._join ? window.People.inviteList(ctx.go, ctx.rerender) : null);
     return page('Planos', 'Conheça os planos e escolha como contratar.', [], join, h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
-      L.btn(id === 'enterprise' ? 'Falar com suporte' : 'Assinar ' + name, { kind: 'primary', onclick: async () => {
-        if (id === 'enterprise') { ctx.go('suporte'); return; }
+      L.btn('Assinar ' + name, { kind: 'primary', onclick: async () => {
         try {
           const result = await api('GET', '/api/kiwify/checkout?plan=' + encodeURIComponent(id));
           if (!result.url) throw new Error('Checkout indisponível.');
