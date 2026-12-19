@@ -43,6 +43,8 @@
   const shortName = (n) => { const first = String(n || 'Participante').trim().split(/\s+/)[0]; return first.length > 12 ? first.slice(0, 11) + '…' : first; };
   const initials = (n) => String(n || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?';
   const meta = (p) => { try { return JSON.parse(p.metadata || '{}'); } catch { return {}; } };
+  // Sons da chamada: os nomes foram mantidos conforme enviados, mesmo com a associação invertida.
+  const playCallSound = (file) => { try { const audio = new Audio('/assets/' + file + '.mp3'); audio.preload = 'auto'; audio.volume = 0.8; audio.play().catch(() => {}); } catch { /* áudio opcional */ } };
   const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : String(mm)) + ':' + String(ss).padStart(2, '0'); };
 
   async function apiToken(roomKey) {
@@ -233,7 +235,7 @@
   }
 
   async function leave() {
-    const s = S; if (!s) return; S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
+    const s = S; if (!s) return; if (s.connected) playCallSound('JoinCall'); S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
     navigator.serviceWorker && navigator.serviceWorker.removeEventListener('message', onWorker);
     try { if (s.wake) await s.wake.release(); } catch { /* ok */ }
     const room = lk; lk = null;
@@ -277,6 +279,7 @@
       lk.on(RoomEvent.Disconnected, () => { if (S === mine) { notify('A chamada foi encerrada.'); leave(); } });
       S.root.addEventListener('click', () => { if (!lk) return; lk.startAudio().catch(() => {}); if (lk.canPlaybackAudio && S && S.status.textContent.startsWith('Toque')) S.status.hidden = true; });
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
+      S.connected = true; playCallSound('ExitCall');
       S.status.hidden = true;
       try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
       syncAll(); S.raf = requestAnimationFrame(loop);
