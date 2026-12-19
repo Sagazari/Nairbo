@@ -1,6 +1,6 @@
 /* Nairbo Calls: tela cheia, preto de verdade, aconchegante. */
-.nbc[hidden],.nbc-mini[hidden],.nbc [hidden],.nbc-audio[hidden]{display:none!important}
-.nbc{--nbc-bg:#000;--nbc-card:#0c0c0c;--nbc-line:rgba(255,255,255,.08);--nbc-btn:#1b1b1b;--nbc-text:#f6f4ef;--nbc-dim:#9a978d;--nbc-accent:var(--accent,#ff7a1a);position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:var(--nbc-bg);color:var(--nbc-text);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:nbcIn .28s cubic-bezier(.2,.8,.2,1);font-family:inherit}
+.nbc[hidden],.nbc-bub[hidden],.nbc [hidden],.nbc-audio[hidden]{display:none!important}
+.nbc{--nbc-bg:#000;--nbc-card:#0c0c0c;--nbc-line:rgba(255,255,255,.08);--nbc-btn:#1b1b1b;--nbc-text:#f6f4ef;--nbc-dim:#9a978d;--nbc-accent:var(--accent,#e34400);position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:var(--nbc-bg);color:var(--nbc-text);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:nbcIn .28s cubic-bezier(.2,.8,.2,1);font-family:inherit}
 .nbc.mini{display:none}
 @keyframes nbcIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
 .nbc-i{width:24px;height:24px;flex:none}.nbc-i.sm{width:15px;height:15px}.nbc-i.big{width:44px;height:44px;color:var(--nbc-accent)}.nbc-i.hang{transform:rotate(135deg)}
@@ -56,13 +56,16 @@
 .nbc-btn:active{transform:scale(.92)}.nbc-btn.on{background:#fff;color:#000}.nbc-btn.danger{background:#e5333f;color:#fff;width:68px;border-radius:30px}
 .nbc-btn:focus-visible,.nbc-round:focus-visible,.nbc-pill-btn:focus-visible{outline:2px solid var(--nbc-accent);outline-offset:2px}
 @media(max-width:400px){.nbc-controls{gap:8px}.nbc-btn{width:50px;height:50px}.nbc-btn.danger{width:58px}}
-/* minimizado: barra flutuante, o site continua navegável */
-.nbc-mini{position:fixed;z-index:9998;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:11px;padding:7px 8px 7px 16px;border-radius:999px;background:#000;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 34px rgba(0,0,0,.55);color:#f6f4ef;cursor:pointer;max-width:calc(100vw - 20px);animation:nbcIn .25s}
-.nbc-mini-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}.nbc-mini-t b{font-size:13px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nbc-mini-t .nbc-timer{font-size:12px;color:#35d07f}
-.nbc-mini.sharing{border-color:#35d07f}.nbc-expand{color:#9a978d;display:grid}
-.nbc-mini .nbc-round{background:#1b1b1b}.nbc-mini .nbc-round.on{background:#fff;color:#000}.nbc-mini .nbc-round.danger{background:#e5333f}
-@media(max-width:720px){.nbc-mini{bottom:calc(74px + env(safe-area-inset-bottom))}}
-@media(prefers-reduced-motion:reduce){.nbc,.nbc-mini,.nbc-live,.nbc-tile.speaking .nbc-ava{animation:none}.nbc-eq i{transition:none}}
+/* minimizado: bolinha que dá pra mover, o site continua navegável */
+.nbc-bub{position:fixed;z-index:9998;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;animation:nbcIn .25s;--c:#35d07f}
+.nbc-bub.snap{transition:left .24s cubic-bezier(.2,.8,.2,1),top .24s cubic-bezier(.2,.8,.2,1)}.nbc-bub.drag{cursor:grabbing;transform:scale(1.07)}
+.nbc-bub-orb{position:relative;width:58px;height:58px;border-radius:50%;background:#000;box-shadow:0 0 0 2.5px var(--c),0 8px 24px rgba(0,0,0,.5);display:grid;place-items:center;transition:box-shadow .15s}
+.nbc-bub.speaking .nbc-bub-orb{animation:nbcRing 1.1s ease-in-out infinite}
+.nbc-bub-ava{width:50px;height:50px;border-radius:50%;overflow:hidden;display:grid;place-items:center;color:#fff;font-weight:650;font-size:17px;background:#161616}.nbc-bub-ava img{width:100%;height:100%;object-fit:cover;pointer-events:none}.nbc-bub-ava .nbc-i{width:24px;height:24px}
+.nbc-bub-mic{position:absolute;right:-3px;top:-3px;width:22px;height:22px;border-radius:50%;background:#e5333f;color:#fff;display:grid;place-items:center;border:2px solid #000}.nbc-bub-mic[hidden]{display:none}.nbc-bub-mic .nbc-i{width:12px;height:12px}
+.nbc-bub-time{padding:1px 8px;border-radius:999px;background:#000;color:#35d07f;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.nbc-bub:focus-visible .nbc-bub-orb{outline:2px solid var(--nbc-accent,#e34400);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.nbc,.nbc-bub,.nbc-live,.nbc-tile.speaking .nbc-ava{animation:none}.nbc-eq i{transition:none}}
 /* selo de verificado e quem está na chamada (embaixo do canal de voz) */
 .verify-badge{display:inline-block;width:16px;height:16px;margin-left:4px;flex:none;vertical-align:-3px}
 .d-voice-people{display:flex;flex-direction:column;gap:1px;margin:0 0 6px 30px}

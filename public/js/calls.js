@@ -76,7 +76,17 @@
       } else if (!off && t.p.audioLevel > 0.02) { speaking = true; levels = levels.map(() => Math.min(1, t.p.audioLevel * 2.2)); }
       t.bars.forEach((bar, i) => bar.style.setProperty('--h', Math.round(14 + Math.min(1, levels[i] * 1.7) * 86) + '%'));
       t.el.classList.toggle('speaking', speaking);
+      if (speaking && !t.p.isLocal) S.talker = t;
     }
+    if (S.root.classList.contains('mini') && S.frame % 10 === 0) paintBubble();
+  }
+
+  function paintBubble() {
+    const t = S.talker && S.tiles.get(S.talker.p.identity) || [...S.tiles.values()].find((x) => !x.p.isLocal);
+    const id = t ? t.p.identity : ''; if (S.bubId === id) { S.pill.classList.toggle('speaking', Boolean(t && t.el.classList.contains('speaking'))); return; } S.bubId = id;
+    S.bubAva.replaceChildren(); S.bubAva.style.background = '';
+    const img = t && t.ava.querySelector('img'); if (img) S.bubAva.append(h('img', { src: img.src, alt: '', draggable: 'false' })); else if (t) { S.bubAva.textContent = initials(t.name); S.bubAva.style.background = 'hsl(' + hue(id) + ' 45% 30%)'; } else S.bubAva.append(icon('users', 'nbc-i'));
+    S.pill.style.setProperty('--c', t ? 'hsl(' + hue(id) + ' 85% 62%)' : '#35d07f');
   }
 
   // ---- tiles ----
@@ -150,7 +160,7 @@
     setBtn('share', lp.isScreenShareEnabled ? 'stop' : 'screen', lp.isScreenShareEnabled ? 'Parar de compartilhar' : 'Compartilhar tela', lp.isScreenShareEnabled);
     S.root.querySelector('[data-ctl="flip"]').hidden = !lp.isCameraEnabled;
     S.count.textContent = String(everyone().length);
-    S.pillMic.replaceChildren(icon(lp.isMicrophoneEnabled ? 'mic' : 'micOff')); S.pillMic.classList.toggle('on', !lp.isMicrophoneEnabled);
+    S.pillMic.hidden = lp.isMicrophoneEnabled;
     S.pill.classList.toggle('sharing', lp.isScreenShareEnabled);
     showNotification();
   }
@@ -206,8 +216,28 @@
     } catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') notify('Não foi possível trocar a saída de áudio: ' + (e.message || 'erro desconhecido'), true); }
   }
 
+  // ---- bolinha flutuante: arrasta pra qualquer lugar, encaixa na borda e lembra onde ficou ----
+  function dragBubble(el, onTap) {
+    const KEY = 'nb_call_bubble', M = 10; let st = null, moved = false;
+    const size = () => ({ w: el.offsetWidth || 64, h: el.offsetHeight || 80 });
+    const clampPos = (x, y) => { const { w, h } = size(), top = (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + M; return [Math.min(Math.max(M, x), innerWidth - w - M), Math.min(Math.max(top, y), innerHeight - h - M)]; };
+    const put = (x, y) => { [x, y] = clampPos(x, y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.dataset.x = x; el.dataset.y = y; };
+    const home = () => { let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* sem armazenamento */ } const { w, h } = size(); const right = !saved || saved.side !== 'l'; put(right ? innerWidth - w - M : M, saved ? saved.y * innerHeight : innerHeight * 0.55); };
+    el.home = home; addEventListener('resize', () => { if (!el.hidden) home(); });
+    el.addEventListener('pointerdown', (e) => { if (e.button) return; st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: +el.dataset.x, oy: +el.dataset.y }; moved = false; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => { if (!st || e.pointerId !== st.id) return; const dx = e.clientX - st.sx, dy = e.clientY - st.sy; if (!moved && Math.hypot(dx, dy) < 7) return; if (!moved) { moved = true; el.classList.add('drag'); } put(st.ox + dx, st.oy + dy); });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return; st = null; el.classList.remove('drag');
+      if (!moved) { onTap(); return; }
+      const { w } = size(), x = +el.dataset.x, left = x + w / 2 < innerWidth / 2; el.classList.add('snap'); put(left ? M : innerWidth - w - M, +el.dataset.y); setTimeout(() => el.classList.remove('snap'), 260);
+      try { localStorage.setItem(KEY, JSON.stringify({ side: left ? 'l' : 'r', y: +el.dataset.y / innerHeight })); } catch { /* ok */ }
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } });
+  }
+
   // ---- minimizar / expandir ----
-  function setMini(on) { S.root.classList.toggle('mini', on); S.pill.hidden = !on; document.documentElement.classList.toggle('in-call-mini', on); if (!on) { S.root.querySelector('.nbc-controls .nbc-btn').focus({ preventScroll: true }); } }
+  function setMini(on) { S.root.classList.toggle('mini', on); S.pill.hidden = !on; if (on && S.pill.home) S.pill.home(); document.documentElement.classList.toggle('in-call-mini', on); if (!on) { S.root.querySelector('.nbc-controls .nbc-btn').focus({ preventScroll: true }); } }
 
   // ---- notificação com botões (mutar, parar de compartilhar, sair) ----
   async function registration() { try { if (!('serviceWorker' in navigator)) return null; await navigator.serviceWorker.register('/sw.js'); return await navigator.serviceWorker.ready; } catch { return null; } }
@@ -217,7 +247,7 @@
       try {
         const reg = S && (S.reg || (S.reg = await registration())); if (!reg || !lk) return; const lp = lk.localParticipant;
         const actions = [{ action: 'mute', title: lp.isMicrophoneEnabled ? 'Mutar' : 'Ativar mic' }]; if (lp.isScreenShareEnabled) actions.push({ action: 'stopshare', title: 'Parar tela' }); actions.push({ action: 'leave', title: 'Sair' });
-        await reg.showNotification('Nairbo Calls · ' + S.title, { body: (lp.isMicrophoneEnabled ? 'Microfone ligado' : 'Microfone mutado') + (lp.isScreenShareEnabled ? ' · compartilhando a tela' : '') + ' · toque para voltar', tag: 'nb-call', renotify: false, requireInteraction: true, silent: true, icon: '/assets/mark-paper.png', actions });
+        await reg.showNotification('Nairbo Calls · ' + S.title, { body: (lp.isMicrophoneEnabled ? 'Microfone ligado' : 'Microfone mutado') + (lp.isScreenShareEnabled ? ' · compartilhando a tela' : '') + ' · toque para voltar', tag: 'nb-call', renotify: false, requireInteraction: true, silent: true, icon: '/assets/mark-paper.png?v=orange2', actions });
       } catch { /* notificação é opcional */ }
     }, 250);
   }
@@ -243,18 +273,22 @@
     controls.append(mic, cam, flip, share, spk, hang);
     const root = h('section', { class: 'nbc', 'aria-label': 'Nairbo Calls', role: 'dialog' }, top, status, stage, controls);
     // minimizado: barra flutuante
-    const pillTimer = h('span', { class: 'nbc-timer', text: '0:00' });
-    const pillMic = h('button', { type: 'button', class: 'nbc-round sm', 'aria-label': 'Mutar ou ativar microfone', onclick: (e) => { e.stopPropagation(); toggleMic(); } }, icon('mic'));
-    const pillLeave = h('button', { type: 'button', class: 'nbc-round sm danger', 'aria-label': 'Sair da chamada', onclick: (e) => { e.stopPropagation(); leave(); } }, icon('hangup', 'nbc-i hang'));
-    const pill = h('div', { class: 'nbc-mini', hidden: true, role: 'button', tabindex: '0', 'aria-label': 'Voltar para a chamada', onclick: () => setMini(false), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMini(false); } } }, h('span', { class: 'nbc-live' }), h('div', { class: 'nbc-mini-t' }, h('b', { text: title }), pillTimer), h('span', { class: 'nbc-expand' }, icon('expand', 'nbc-i sm')), pillMic, pillLeave);
+    const pillTimer = h('span', { class: 'nbc-bub-time', text: '0:00' });
+    const pillMic = h('span', { class: 'nbc-bub-mic', 'aria-hidden': 'true' }, icon('micOff'));
+    const bubAva = h('span', { class: 'nbc-bub-ava' }, icon('users', 'nbc-i'));
+    const pill = h('div', { class: 'nbc-bub', hidden: true, role: 'button', tabindex: '0', 'aria-label': 'Voltar para a chamada: ' + title, title: 'Toque para voltar à chamada. Arraste para mover.' }, h('span', { class: 'nbc-bub-orb' }, bubAva, pillMic), pillTimer);
+    dragBubble(pill, () => setMini(false));
     document.body.append(root, pill);
-    return { root, stage, grid, shareBox, status, timer, pillTimer, pill, pillMic, count };
+    return { root, stage, grid, shareBox, status, timer, pillTimer, pill, pillMic, bubAva, count };
   }
 
+  // No app Android, um serviço em primeiro plano mantém o microfone vivo fora do app.
+  const keepAlive = (on, title) => { try { if (window.NairboNative) window.NairboNative.postMessage(JSON.stringify({ type: 'call', on, title })); } catch { /* fora do app */ } };
   async function leave() {
     const s = S; if (!s) return; S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
     navigator.serviceWorker && navigator.serviceWorker.removeEventListener('message', onWorker);
     try { if (s.wake) await s.wake.release(); } catch { /* ok */ }
+    keepAlive(false);
     const room = lk; lk = null;
     if (room) { try { await room.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } try { room.disconnect(); } catch { /* ok */ } }
     for (const t of s.tiles.values()) { try { t.audio && t.audio.src.disconnect(); } catch { /* ok */ } }
@@ -298,6 +332,7 @@
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
       S.status.hidden = true;
       try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
+      keepAlive(true, title);
       syncAll(); S.raf = requestAnimationFrame(loop);
       try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Nairbo Calls', artist: title }); navigator.mediaSession.setActionHandler('hangup', leave); navigator.mediaSession.setActionHandler('togglemicrophone', toggleMic); navigator.mediaSession.setActionHandler('togglecamera', toggleCam); } } catch { /* ok */ }
       document.dispatchEvent(new CustomEvent('nb:call', { detail: { active: true, key: roomKey } }));

@@ -141,7 +141,7 @@
     const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
     const box = AI.composer({ placeholder: 'Pergunte ou peça qualquer coisa', onSend: send });
     const hour = new Date().getHours(); const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    const hero = h('section', { class: 'studio-hero' }, h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
+    const hero = h('section', { class: 'studio-hero' }, AI.spark('gem-spark'), h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
       h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))));
     const shortcuts = h('nav', { class: 'shortcuts', 'aria-label': 'Atalhos' }, SHORTCUTS.map(([r, t, ic, color]) => { const b = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic)); b.style.setProperty('--tone', S.COLORS[color]); return h('a', { class: 'shortcut rip-host', href: '#/' + r }, b, h('span', { text: t })); }));
     const R = window.Rooms;
