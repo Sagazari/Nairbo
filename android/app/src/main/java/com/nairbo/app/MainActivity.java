@@ -8,6 +8,9 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -54,6 +57,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.security.MessageDigest;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -301,7 +305,11 @@ public class MainActivity extends Activity {
                     public void onResult(GetCredentialResponse response) {
                         Credential credential = response.getCredential();
                         if (credential instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-                            answer(reply, "idToken", GoogleIdTokenCredential.createFrom(((CustomCredential) credential).getData()).getIdToken());
+                            try {
+                                answer(reply, "idToken", GoogleIdTokenCredential.createFrom(((CustomCredential) credential).getData()).getIdToken());
+                            } catch (RuntimeException e) {
+                                answerError(reply, "error", "O Google devolveu uma conta que o app não conseguiu ler.", e.getClass().getSimpleName(), e.getMessage());
+                            }
                         } else {
                             answer(reply, "error", "O Google não devolveu uma conta.");
                         }
@@ -309,10 +317,36 @@ public class MainActivity extends Activity {
 
                     @Override
                     public void onError(GetCredentialException e) {
-                        if (e instanceof GetCredentialCancellationException) answer(reply, "cancelled", true);
-                        else answer(reply, "error", "Não consegui abrir o login do Google neste aparelho.");
+                        // Mostra o motivo real e o SHA-1 do app: quando o Google recusa o certificado, a escolha de conta fecha sem nenhum aviso.
+                        if (e instanceof GetCredentialCancellationException) answerError(reply, "cancelled", "", e.getType(), e.getMessage());
+                        else answerError(reply, "error", "Não consegui abrir o login do Google neste aparelho.", e.getType(), e.getMessage());
                     }
                 });
+    }
+
+    private void answerError(JavaScriptReplyProxy reply, String key, String text, String type, String detail) {
+        try {
+            JSONObject out = new JSONObject().put("type", "google").put("package", getPackageName()).put("sha1", signingSha1())
+                    .put("errorType", type == null ? "" : type).put("detail", detail == null ? "" : detail);
+            out.put(key, "cancelled".equals(key) ? (Object) Boolean.TRUE : (Object) text);
+            reply.postMessage(out.toString());
+        } catch (JSONException ignored) {
+            // não acontece com texto
+        }
+    }
+
+    /** SHA-1 do certificado que assinou este app, o mesmo que o Google Cloud precisa conhecer. */
+    private String signingSha1() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            Signature[] signers = info.signingInfo.getApkContentsSigners();
+            byte[] digest = MessageDigest.getInstance("SHA-1").digest(signers[0].toByteArray());
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < digest.length; i++) hex.append(i == 0 ? "" : ":").append(String.format("%02X", digest[i]));
+            return hex.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void answer(JavaScriptReplyProxy reply, String key, Object value) {
