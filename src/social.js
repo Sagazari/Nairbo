@@ -23,7 +23,7 @@ const TEMPLATES = {
   suporte: [['incidentes', 'anuncios', 'Informações'], ['atendimento', 'chat', 'Conversas'], ['fila', 'tarefas', 'Trabalho']],
   vazia: [],
 };
-const MAX_MEMBERS = 100, MAX_OWNED = 30, MAX_CHANNELS = 50, MAX_POSTS = 500, MAX_AVATAR = 1024 * 1024;
+const MAX_MEMBERS = 100, MAX_OWNED = 30, MAX_CHANNELS = 50, MAX_POSTS = 500, MAX_AVATAR = 2 * 1024 * 1024;
 const CATEGORIES = ['Dúvida', 'Problema', 'Sugestão', 'Conta e acesso', 'Cobrança'];
 
 const clip = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
@@ -31,7 +31,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const fail = (error, status = 400) => ({ error, status });
 const rank = (role) => ROLES.indexOf(role);
 
-function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerified = () => false }) {
+function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerified = () => false, isPremium = () => false }) {
   const roomDir = path.join(dataDir, 'rooms'), avatarDir = path.join(dataDir, 'avatars'), supportDir = path.join(dataDir, 'support');
   ensureDir(roomDir); ensureDir(avatarDir); ensureDir(supportDir);
   const inviteFile = path.join(dataDir, 'invites.json');
@@ -41,6 +41,38 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
   let invites = readJsonFile(inviteFile, []);
   const save = (room) => { room.rev = (room.rev || 0) + 1; rooms.set(room.id, room); writeJsonAtomic(path.join(roomDir, `${room.id}.json`), room); return room; };
   const drop = (room) => { rooms.delete(room.id); fs.rmSync(path.join(roomDir, `${room.id}.json`), { force: true }); setInvites(invites.filter((i) => i.room !== room.id)); };
+  // ----- caixa de avisos: menções e chamadas tocando -----
+  const inboxFile = path.join(dataDir, 'inbox.json');
+  let inbox = readJsonFile(inboxFile, {}); const rings = new Map();
+  const saveInbox = () => writeJsonAtomic(inboxFile, inbox);
+  function mentionTargets(room, uid, text) {
+    const hit = []; const low = ' ' + text.toLowerCase() + ' ';
+    for (const mid of Object.keys(room.members)) {
+      if (mid === uid) continue; const u = users.get(mid); if (!u || !u.name) continue;
+      const tag = '@' + u.name.toLowerCase(); let i = low.indexOf(tag);
+      while (i >= 0) { const next = low[i + tag.length]; if (!next || !/[\p{L}\p{N}_]/u.test(next)) { hit.push(mid); break; } i = low.indexOf(tag, i + 1); }
+    }
+    return hit;
+  }
+  function notifyMentions(room, c, uid, text, ids) {
+    if (!ids.length) return; const from = users.get(uid); const now = Date.now();
+    for (const t of ids) {
+      const list = (inbox[t] || []).filter((n) => now - n.ts < 7 * 86400_000);
+      list.push({ id: newId(6), kind: 'mention', room: room.id, roomName: room.name, channel: c.id, channelName: c.name, from: from ? person(from) : { name: '?' }, text: text.slice(0, 200), ts: now });
+      inbox[t] = list.slice(-40);
+    }
+    saveInbox();
+  }
+  const myInbox = (uid) => (inbox[uid] || []);
+  const activeRings = (uid) => [...rings.values()].filter((r) => Date.now() - r.ts < 45_000 && r.to.has(uid) && !r.gone.has(uid)).map((r) => ({ key: r.key, title: r.title, from: r.from, ts: r.ts }));
+  function ring(uid, key, title) {
+    const acc = callAccess(uid, key); if (!acc) return fail('Sem acesso a esta chamada.', 403);
+    const old = rings.get(key); if (old && Date.now() - old.ts < 60_000) return { ok: true, repeated: true };
+    const to = new Set(Object.keys(acc.room.members).filter((x) => x !== uid));
+    rings.set(key, { key, title: String(title || acc.label).slice(0, 80), from: person(users.get(uid)), ts: Date.now(), to, gone: new Set() });
+    for (const [k, r] of rings) if (Date.now() - r.ts > 120_000) rings.delete(k);
+    return { ok: true };
+  }
   function setInvites(list) { invites = list; writeJsonAtomic(inviteFile, invites); }
 
   const L = { search: createLimiter({ max: 60, windowMs: 60_000 }), post: createLimiter({ max: 60, windowMs: 60_000 }), invite: createLimiter({ max: 40, windowMs: 3_600_000 }), ticket: createLimiter({ max: 8, windowMs: 3_600_000 }) };
@@ -48,7 +80,11 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
   // ----- pessoas -----
   // Fotos salvas pela versão anterior ficaram como data URL na própria conta: continuam valendo.
   const avatarUrl = (u) => (!u || !u.avatar ? '' : typeof u.avatar === 'string' ? u.avatar : `/api/avatar/${u.id}?v=${u.avatar.v}`);
-  const person = (u) => ({ id: u.id, name: u.name, avatar: avatarUrl(u), verified: Boolean(isVerified(u)) });
+  const bannerUrl = (u) => (u && u.banner ? `/api/banner/${u.id}?v=${u.banner.v}` : '');
+  const prem = (u) => Boolean(u && isPremium(u));
+  const person = (u) => ({ id: u.id, name: u.name, avatar: avatarUrl(u), verified: Boolean(isVerified(u)), premium: prem(u), pronouns: (u.pronouns || '').slice(0, 24), color1: prem(u) ? (u.color1 || '') : '', color2: prem(u) ? (u.color2 || '') : '' });
+  const fullProfile = (u) => ({ ...person(u), banner: bannerUrl(u), bio: u.bio || '', createdAt: u.createdAt });
+  const HEX = /^#[0-9a-fA-F]{6}$/;
   function search(uid, q) {
     const key = loginKey(q);
     if (key.length < 2) return [];
@@ -85,7 +121,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const { room } = r;
     const members = Object.entries(room.members).map(([mid, m]) => { const u = users.get(mid); return u ? { ...person(u), role: m.role } : null; }).filter(Boolean).sort((a, b) => rank(b.role) - rank(a.role) || a.name.localeCompare(b.name));
     const channel = room.channels.find((c) => c.id === channelId) || room.channels[0];
-    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, author: p.bot ? 'Nairbo IA' : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
+    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, author: p.bot ? 'Nairbo IA' : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), premium: Boolean(!p.bot && prem(u)), pronouns: !p.bot && u ? (u.pronouns || '') : '', file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
     const pending = can(room, uid, 'invite') ? invites.filter((i) => i.room === id).map((i) => { const u = users.get(i.to); return u ? { id: i.id, ts: i.ts, user: person(u) } : null; }).filter(Boolean) : [];
     return { ...summary(room, uid), channel: channel ? channel.id : '', memberList: members, posts, invites: pending, rolePerms: room.perms };
   }
@@ -100,7 +136,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
         const match = typeof b.image === 'string' && /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(b.image);
         if (!match) return fail('Use uma imagem PNG, JPG ou WEBP.');
         const buf = Buffer.from(match[2], 'base64');
-        if (buf.length > MAX_AVATAR || imageType(buf) !== match[1]) return fail('Imagem inválida ou maior que 1 MB.');
+        if (buf.length > MAX_AVATAR || imageType(buf) !== match[1]) return fail('Imagem inválida ou grande demais.');
         r.room.image = b.image;
       }
     }
@@ -152,7 +188,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     room.posts.push(p);
     const inChannel = room.posts.filter((x) => x.channel === c.id);
     if (inChannel.length > MAX_POSTS) { const old = inChannel.find((x) => !x.pinned) || inChannel[0]; room.posts.splice(room.posts.indexOf(old), 1); }
-    save(room); return { ok: true, id: p.id };
+    save(room); if (!bot) notifyMentions(room, c, uid, text, mentionTargets(room, uid, text)); return { ok: true, id: p.id };
   }
   function updatePost(uid, id, postId, b) {
     const r = need(uid, id); if (r.error) return r;
@@ -245,14 +281,33 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
   }
 
   // ----- foto de perfil -----
-  const imageType = (b) => (b.length > 8 && b.readUInt32BE(0) === 0x89504e47 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : '');
+  const imageType = (b) => (b.length > 8 && b.readUInt32BE(0) === 0x89504e47 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : b.toString('latin1', 0, 3) === 'GIF' ? 'image/gif' : '');
   function setAvatar(user, buf) {
-    if (buf.length > MAX_AVATAR) return fail('A foto passa de 1 MB.');
+    if (buf.length > MAX_AVATAR) return fail('A foto passa de 2 MB.');
     const mime = imageType(buf); if (!mime) return fail('Use uma imagem PNG, JPG ou WEBP.');
+    if (mime === 'image/gif' && !prem(user)) return fail('GIF na foto é um benefício Premium.', 403);
     fs.writeFileSync(path.join(avatarDir, user.id), buf, { mode: 0o600 });
     user.avatar = { v: Date.now(), mime }; users.save(user); return { ok: true };
   }
   function removeAvatar(user) { fs.rmSync(path.join(avatarDir, user.id), { force: true }); delete user.avatar; users.save(user); return { ok: true }; }
+  function setBanner(user, buf) {
+    if (buf.length > 3 * 1024 * 1024) return fail('O banner passa de 3 MB.');
+    const mime = imageType(buf); if (!mime) return fail('Use uma imagem PNG, JPG, WEBP ou GIF.');
+    if (mime === 'image/gif' && !prem(user)) return fail('GIF no banner é um benefício Premium.', 403);
+    fs.writeFileSync(path.join(avatarDir, user.id + '.banner'), buf, { mode: 0o600 });
+    user.banner = { v: Date.now(), mime }; users.save(user); return { ok: true };
+  }
+  function removeBanner(user) { fs.rmSync(path.join(avatarDir, user.id + '.banner'), { force: true }); delete user.banner; users.save(user); return { ok: true }; }
+  function serveBanner(id, res) {
+    const u = users.get(id); if (!u || !u.banner) return sendJson(res, 404, { error: 'Sem banner.' });
+    let buf; try { buf = fs.readFileSync(path.join(avatarDir, u.id + '.banner')); } catch { return sendJson(res, 404, { error: 'Sem banner.' }); }
+    res.writeHead(200, { 'Content-Type': u.banner.mime, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=86400' }); res.end(buf);
+  }
+  function setExtra(user, b) {
+    user.pronouns = clip(b.pronouns, 24); user.bio = clip(b.bio, 300);
+    if (prem(user)) { user.color1 = HEX.test(b.color1) ? b.color1 : ''; user.color2 = HEX.test(b.color2) ? b.color2 : ''; }
+    users.save(user); return { ok: true };
+  }
   function serveAvatar(id, res) {
     const u = users.get(id); if (!u || !u.avatar) return sendJson(res, 404, { error: 'Sem foto.' });
     let buf; try { buf = fs.readFileSync(path.join(avatarDir, u.id)); } catch { return sendJson(res, 404, { error: 'Sem foto.' }); }
@@ -315,12 +370,20 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     let x;
 
     if (pathname === '/api/users/search' && m === 'GET') { if (limited(L.search)) return; return sendJson(res, 200, { users: search(uid, url.searchParams.get('q') || '') }); }
-    if (pathname === '/api/avatar' && m === 'POST') { const b = await body(1.5 * 1024 * 1024); if (!b) return; return send(setAvatar(user, Buffer.from(String(b.data || ''), 'base64'))); }
+    if (pathname === '/api/avatar' && m === 'POST') { const b = await body(3.2 * 1024 * 1024); if (!b) return; return send(setAvatar(user, Buffer.from(String(b.data || ''), 'base64'))); }
     if (pathname === '/api/avatar' && m === 'DELETE') return send(removeAvatar(user));
+    if (pathname === '/api/banner' && m === 'POST') { const b = await body(4.5 * 1024 * 1024); if (!b) return; return send(setBanner(user, Buffer.from(String(b.data || ''), 'base64'))); }
+    if (pathname === '/api/banner' && m === 'DELETE') return send(removeBanner(user));
+    if ((x = pathname.match(/^\/api\/banner\/([a-f0-9]{16})$/)) && m === 'GET') return serveBanner(x[1], res);
+    if (pathname === '/api/profile/extra' && m === 'POST') { const b = await body(2048); if (!b) return; return send(setExtra(user, b)); }
+    if ((x = pathname.match(/^\/api\/users\/([a-f0-9]{16})\/profile$/)) && m === 'GET') { const u = users.get(x[1]); return u ? sendJson(res, 200, { profile: fullProfile(u) }) : sendJson(res, 404, { error: 'Conta não encontrada.' }); }
     if ((x = pathname.match(/^\/api\/avatar\/([a-f0-9]{16})$/)) && m === 'GET') return serveAvatar(x[1], res);
     if (pathname === '/api/discoverable' && m === 'POST') { const b = await body(1024); if (!b) return; user.hidden = !b.on; users.save(user); return sendJson(res, 200, { ok: true }); }
 
-    if (pathname === '/api/notifications' && m === 'GET') { const s = listTickets(user); return sendJson(res, 200, { invites: myInvites(uid), support: s.tickets.filter((t) => t.unread).length }); }
+    if (pathname === '/api/notifications' && m === 'GET') { const s = listTickets(user); return sendJson(res, 200, { invites: myInvites(uid), support: s.tickets.filter((t) => t.unread).length, mentions: myInbox(uid), calls: activeRings(uid) }); }
+    if (pathname === '/api/notifications/seen' && m === 'POST') { const b = await body(2048); if (!b) return; const ids = new Set((Array.isArray(b.ids) ? b.ids : []).map(String)); if (inbox[uid]) { inbox[uid] = inbox[uid].filter((n) => !ids.has(n.id)); saveInbox(); } return sendJson(res, 200, { ok: true }); }
+    if (pathname === '/api/calls/ring' && m === 'POST') { const b = await body(1024); if (!b) return; return send(ring(uid, b.key, b.title)); }
+    if (pathname === '/api/calls/ring/dismiss' && m === 'POST') { const b = await body(1024); if (!b) return; const r = rings.get(String(b.key)); if (r) r.gone.add(uid); return sendJson(res, 200, { ok: true }); }
     if (pathname === '/api/invites' && m === 'GET') return sendJson(res, 200, { invites: myInvites(uid) });
     if ((x = pathname.match(/^\/api\/invites\/([a-f0-9]{16})$/)) && m === 'POST') { const b = await body(1024); if (!b) return; return send(answerInvite(uid, x[1], b.accept === true)); }
 
@@ -368,7 +431,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     return sendJson(res, 404, { error: 'Não encontrado.' });
   }
 
-  const matches = (p) => /^\/api\/(users|avatar|discoverable|notifications|invites|rooms|support)(\/|$)/.test(p);
+  const matches = (p) => /^\/api\/(users|avatar|banner|profile\/extra|calls\/ring|discoverable|notifications|invites|rooms|support)(\/|$)/.test(p);
 
   // Atalhos usados pela Nairbo IA (mesmas regras de permissão da tela).
   const ai = {

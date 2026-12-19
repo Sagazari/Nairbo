@@ -18,7 +18,7 @@
     },
     async notifications(silent) {
       const n = await api('GET', '/api/notifications');
-      const before = `${R.invites.length}|${R.support}`; R.invites = n.invites; R.support = n.support;
+      const before = `${R.invites.length}|${R.support}`; R.invites = n.invites; R.support = n.support; if (window.Notifier) window.Notifier.update(n);
       if (!silent && before !== `${R.invites.length}|${R.support}`) changed();
     },
     create: newRoom, answer,
@@ -130,7 +130,7 @@
     }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role }, avatar(m, 'sm'), h('span', {}, m.name, m.verified ? badge() : null), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
@@ -140,7 +140,9 @@
     const view = (p) => modal({ title: p.fileName, body: h('img', { class: 'lightbox', src: p.file, alt: p.fileName }), actions: [() => h('a', { class: 'btn btn-primary', href: p.file + '?baixar', download: p.fileName, text: 'Baixar' })] });
     const del = async (p) => { if (await confirmBox('Excluir', 'Excluir este item?', 'Excluir', true)) run(() => api('DELETE', `${base}/posts/${p.id}`)); };
     const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
-    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : avatar({ name: p.author, avatar: p.avatar }), h('div', { class: 'grow' }, h('header', {}, h('b', {}, p.author, p.verified ? badge() : null), p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+    let composer = null;
+    const mention = (name) => { if (!composer) return; const v = composer.value; composer.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + name + ' '; composer.focus(); composer.dispatchEvent(new Event('input')); };
+    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
       isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
 
     function paintStream() {
@@ -173,6 +175,7 @@
       picker.addEventListener('change', async () => { const list = [...picker.files].slice(0, 6); picker.value = ''; toast('Enviando…'); for (const f of list) await run(async () => { const up = await AI.upload(f); await api('POST', url(), { file: up.id }); }); });
       if (onlyFiles) return foot.replaceChildren(h('button', { type: 'button', class: 'dropzone', onclick: () => picker.click() }, icon('upload'), h('b', { text: c.kind === 'imagens' ? 'Enviar imagens' : 'Enviar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), picker);
       const input = h('textarea', { class: 'd-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
+      composer = input;
       const submit = async () => { const text = input.value.trim(); if (!text) return input.focus(); input.value = ''; input.style.height = 'auto'; try { await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight; } catch (e) { input.value = text; oops(e); } };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
       input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
@@ -274,7 +277,7 @@
   };
 
   // Verifica convites e respostas do suporte de tempos em tempos.
-  setInterval(() => { if (R.loaded && !document.hidden) R.notifications().catch(() => {}); }, 20000);
+  setInterval(() => { if (R.loaded && !document.hidden) R.notifications().catch(() => {}); }, 6000);
 
   window.Rooms = R;
   window.People = { avatar, roomIcon, inviteList, KINDS, ROLES };

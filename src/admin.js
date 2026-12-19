@@ -27,7 +27,7 @@ function createAdminStore(dataDir, users) {
     if (!isAdmin(u)) return { allowed: false };
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
-      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),
+      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),
       admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
@@ -55,6 +55,11 @@ function createAdminStore(dataDir, users) {
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       state.users[target] ||= {}; state.users[target].verified=action==='verify'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
     }
+    if(action==='premium'||action==='unpremium'){
+      if(!can(actor,'users.verify')) return {status:403,error:'Sem permissão para conceder Premium.'};
+      const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
+      state.users[target] ||= {}; state.users[target].premium=action==='premium'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
+    }
     if(action==='grant_admin'||action==='revoke_admin'){
       if(!isSuper(actor)) return {status:403,error:'Somente o Super Admin pode autorizar ou remover administradores.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
@@ -79,6 +84,6 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), audit };
+  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium), audit };
 }
 module.exports={createAdminStore,PERMISSIONS,SUPER_ADMIN_EMAIL};

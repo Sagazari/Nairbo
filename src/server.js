@@ -38,7 +38,7 @@ function createServer(cfg) {
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
   const files = createFileStore(cfg.dataDir);
-  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u) });
+  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u) });
   const presenceCache = new Map();
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
@@ -354,7 +354,7 @@ function createServer(cfg) {
       return sendJson(res, 200, { calls: out });
     }
 
-    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
+    if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), premium: admin.isPremium(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
 
     if (pathname === '/api/keys' && m === 'GET') return sendJson(res, 200, { keys: apiKeys.list(user) });
     if (pathname === '/api/keys' && m === 'POST') {

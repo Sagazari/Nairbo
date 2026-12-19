@@ -14,11 +14,13 @@
     const anchor = (el, id) => { el.id = 'set-' + id; return el; };
 
     // Foto de perfil: recorta o centro em um quadrado e reduz antes de enviar.
-    const photo = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Foto de perfil' }); const fm = msg();
+    const b64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(f); });
+    const photo = h('input', { type: 'file', accept: u.premium ? 'image/png,image/jpeg,image/webp,image/gif' : 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Foto de perfil' }); const fm = msg();
     const refreshMe = async () => { S.user = (await api('GET', '/api/me')).user; document.dispatchEvent(new CustomEvent('nb:user')); ctx.rerender(); };
     photo.addEventListener('change', async () => {
       const f = photo.files[0]; photo.value = ''; if (!f) return;
       try {
+        if (f.type === 'image/gif') { if (!u.premium) throw new Error('GIF na foto é um benefício Premium.'); await api('POST', '/api/avatar', { data: await b64(f) }); toast('Foto atualizada.'); return await refreshMe(); }
         const bmp = await createImageBitmap(f); const side = Math.min(bmp.width, bmp.height);
         const c = h('canvas', { width: 320, height: 320 }); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
         await api('POST', '/api/avatar', { data: c.toDataURL('image/jpeg', 0.88).split(',')[1] }); toast('Foto atualizada.'); await refreshMe();
@@ -28,10 +30,32 @@
     found.addEventListener('change', async () => { try { await api('POST', '/api/discoverable', { on: found.checked }); S.user.discoverable = found.checked; } catch (err) { toast(err.message, { error: true }); } });
     const photoRow = h('div', { class: 'photo-row' }, window.People.avatar(u, 'xl'), h('div', {}, h('div', { class: 'row-line gap wrap' }, L.btn(u.avatar ? 'Trocar foto' : 'Enviar foto', { kind: 'primary', ico: 'camera', onclick: () => photo.click() }), u.avatar ? L.btn('Remover', { onclick: async () => { try { await api('DELETE', '/api/avatar'); await refreshMe(); } catch (err) { say(fm, err.message, true); } } }) : null), h('p', { class: 'hint', text: 'PNG, JPG ou WEBP. Aparece nas salas e nos convites.' }), fm), photo);
 
+
+    // Banner, pronomes, bio e cores (cores e GIF são Premium).
+    const bm = msg(); const banIn = h('input', { type: 'file', accept: u.premium ? 'image/png,image/jpeg,image/webp,image/gif' : 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Banner' });
+    const banPrev = h('div', { class: 'set-prof-banner' }); if (u.banner) banPrev.style.setProperty('background-image', `url("${u.banner}")`);
+    banIn.addEventListener('change', async () => {
+      const f = banIn.files[0]; banIn.value = ''; if (!f) return;
+      try {
+        if (f.type === 'image/gif') { if (!u.premium) throw new Error('GIF no banner é um benefício Premium.'); await api('POST', '/api/banner', { data: await b64(f) }); }
+        else { const bmp = await createImageBitmap(f); const c = h('canvas', { width: 960, height: 320 }); const g = c.getContext('2d'); const k = Math.max(960 / bmp.width, 320 / bmp.height); const w = bmp.width * k, hh = bmp.height * k; g.drawImage(bmp, (960 - w) / 2, (320 - hh) / 2, w, hh); await api('POST', '/api/banner', { data: c.toDataURL('image/jpeg', 0.86).split(',')[1] }); }
+        toast('Banner atualizado.'); await refreshMe();
+      } catch (err) { say(bm, err.message || 'Não consegui ler essa imagem.', true); }
+    });
+    const pron = h('input', { class: 'input', type: 'text', maxlength: 24, value: u.pronouns || '', placeholder: 'ele/dele, ela/dela…' });
+    const bio = h('textarea', { class: 'input', rows: 3, maxlength: 300, placeholder: 'Conte um pouco sobre você' }); bio.value = u.bio || '';
+    const c1 = h('input', { type: 'color', value: u.color1 || '#E34400', disabled: !u.premium, 'aria-label': 'Cor 1 do perfil' }); const c2 = h('input', { type: 'color', value: u.color2 || '#7a2300', disabled: !u.premium, 'aria-label': 'Cor 2 do perfil' });
+    const extra = h('div', { class: 'stack' }, h('div', { class: 'field-label', text: 'Banner' }), banPrev,
+      h('div', { class: 'row-line gap wrap' }, L.btn(u.banner ? 'Trocar banner' : 'Enviar banner', { ico: 'image', onclick: () => banIn.click() }), u.banner ? L.btn('Remover', { onclick: async () => { try { await api('DELETE', '/api/banner'); await refreshMe(); } catch (err) { say(bm, err.message, true); } } }) : null), banIn,
+      UI.field('Pronomes', pron), UI.field('Descrição', bio),
+      h('div', { class: 'row-line gap wrap' }, h('span', { text: 'Cores do perfil (degradê)' }), c1, c2, u.premium ? null : h('span', { class: 'prem-note', text: 'Premium: GIF na foto e no banner, cores e degradê.' })),
+      L.btn('Salvar perfil', { kind: 'primary', onclick: (e) => busy(e.currentTarget, async () => { try { await api('POST', '/api/profile/extra', { pronouns: pron.value, bio: bio.value, color1: u.premium ? c1.value : '', color2: u.premium ? c2.value : '' }); say(bm, 'Perfil salvo.'); await refreshMe(); } catch (err) { say(bm, err.message, true); } }) }), bm);
+
     // Perfil
     const nameIn = h('input', { class: 'input', type: 'text', value: u.name, maxlength: 40, autocomplete: 'name' }); const pm = msg();
     root.append(anchor(section('Perfil', 'Como você aparece no app.', photoRow, UI.field('Nome', nameIn, u.hasPassword ? 'É também o nome que você usa para entrar.' : 'Sua conta entra pelo Google.'),
       h('div', {}, L.btn('Salvar nome', { kind: 'primary', onclick: (e) => busy(e.currentTarget, async () => { try { const r = await api('POST', '/api/profile', { name: nameIn.value }); S.user = r.user; say(pm, 'Nome atualizado.'); document.dispatchEvent(new CustomEvent('nb:user')); } catch (err) { say(pm, err.message, true); } }) })), pm,
+      extra,
       h('label', { class: 'check' }, found, h('span', { text: 'Aparecer na busca quando alguém procurar meu nome para convidar' }))), 'perfil'));
 
     // Convites recebidos para salas
