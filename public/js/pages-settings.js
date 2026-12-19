@@ -65,7 +65,7 @@
     for(const [value,label] of regions)region.append(h('option',{value,text:label}));
     region.value=S.data.prefs.voiceRegion||'neutro';
     region.addEventListener('change',()=>{S.setPref('voiceRegion',region.value);toast('Preferência regional salva.');});
-    root.append(section('Idioma e voz','Escolha o idioma da interface e o jeito de conversar da Nairbo.',h('div',{class:'field'},h('span',{class:'label',text:'Idioma'}),language),h('div',{class:'field'},h('span',{class:'label',text:'Variante regional do português brasileiro'}),region),h('p',{class:'muted',text:'O nome Nairbo não muda. A variante regional orienta as expressões e o vocabulário; a pronúncia também depende da voz escolhida na ElevenLabs.'})));
+    root.append(section('Idioma e voz','Escolha o idioma da interface e o jeito de conversar da Nairbo.',h('div',{class:'field'},h('span',{class:'label',text:'Idioma'}),language),h('div',{class:'field'},h('span',{class:'label',text:'Variante regional do português brasileiro'}),region),h('p',{class:'muted',text:'O nome Nairbo não muda. A variante regional orienta as expressões e o vocabulário; a pronúncia depende da voz Benedict da Murf, configurada no servidor.'})));
     
     // Segurança
     if (u.hasPassword) {
