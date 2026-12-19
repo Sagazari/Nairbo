@@ -397,12 +397,11 @@ function createServer(cfg) {
       const token = String(cfg.env.CLOUDFLARE_API_TOKEN || '').trim();
       if (!accountId || !token) return sendJson(res, 503, { error: 'Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.' });
       const dimensions = { '1:1':[1024,1024], '16:9':[1024,576], '9:16':[576,1024], '3:2':[1024,682], '2:3':[682,1024], '4:3':[1024,768], '3:4':[768,1024] };
-      const [width,height] = dimensions[b.aspectRatio] || dimensions['1:1'];
       try {
         const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, width, height }),
+          body: JSON.stringify({ prompt: `${prompt}${b.aspectRatio && b.aspectRatio !== '1:1' && dimensions[b.aspectRatio] ? `, composition in ${b.aspectRatio} aspect ratio` : ''}`, steps: 6 }),
           signal: AbortSignal.timeout(120000),
         });
         if (!response.ok) {
