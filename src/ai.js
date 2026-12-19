@@ -1,5 +1,5 @@
 'use strict';
-// Nairbo IA: conversa com o Gemini pelo servidor (as chaves nunca vão ao navegador), com ferramentas e resposta em fluxo.
+// Nairbo IA: provedores Gemini e OpenAI-compatible no servidor, com ferramentas e resposta em fluxo.
 const path = require('node:path');
 const { sendJson, readJson, newId, writeJsonAtomic, readJsonFile, ensureDir, createLimiter } = require('./util');
 const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
