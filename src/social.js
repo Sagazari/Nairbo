@@ -79,7 +79,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const room = { id: newId(8), name, desc: clip(b.desc, 200), color: COLORS.includes(b.color) ? b.color : 'orange', owner: uid, createdAt: Date.now(), rev: 0, members: { [uid]: { role: 'owner', at: Date.now() } }, perms: defaultPerms(), channels: list.slice(0, MAX_CHANNELS).map((c) => channelOf(c)), posts: [] };
     return { room: save(room) };
   }
-  const summary = (room, uid) => ({ id: room.id, name: room.name, desc: room.desc, color: room.color, role: roleOf(room, uid), perms: permsOf(room, uid), members: Object.keys(room.members).length, channels: room.channels, rev: room.rev });
+  const summary = (room, uid) => ({ id: room.id, name: room.name, desc: room.desc, color: room.color, image: room.image || '', role: roleOf(room, uid), perms: permsOf(room, uid), members: Object.keys(room.members).length, channels: room.channels, rev: room.rev });
   function view(uid, id, channelId) {
     const r = need(uid, id); if (r.error) return r;
     const { room } = r;
@@ -94,6 +94,16 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     if (b.name !== undefined) { const n = clip(b.name, 40); if (!n) return fail('Dê um nome para a sala.'); r.room.name = n; }
     if (b.desc !== undefined) r.room.desc = clip(b.desc, 200);
     if (COLORS.includes(b.color)) r.room.color = b.color;
+    if (b.image !== undefined) {
+      if (b.image === '') r.room.image = '';
+      else {
+        const match = typeof b.image === 'string' && /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(b.image);
+        if (!match) return fail('Use uma imagem PNG, JPG ou WEBP.');
+        const buf = Buffer.from(match[2], 'base64');
+        if (buf.length > MAX_AVATAR || imageType(buf) !== match[1]) return fail('Imagem inválida ou maior que 1 MB.');
+        r.room.image = b.image;
+      }
+    }
     save(r.room); return { ok: true };
   }
   function removeRoom(uid, id) {
@@ -321,7 +331,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
       const id = x[1], rest = x[2] || ''; let y;
       if (!rest) {
         if (m === 'GET') { const r = need(uid, id); if (r.error) return send(r); if (Number(url.searchParams.get('rev')) === r.room.rev && url.searchParams.get('channel')) return sendJson(res, 200, { unchanged: true }); return send(view(uid, id, url.searchParams.get('channel'))); }
-        if (m === 'POST') { const b = await body(4096); if (!b) return; return send(updateRoom(uid, id, b)); }
+        if (m === 'POST') { const b = await body(1.5 * 1024 * 1024); if (!b) return; return send(updateRoom(uid, id, b)); }
         if (m === 'DELETE') return send(removeRoom(uid, id));
       }
       if ((y = rest.match(/^files\/([a-f0-9]{16})$/)) && (m === 'GET' || m === 'HEAD')) {
