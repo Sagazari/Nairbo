@@ -82,10 +82,45 @@ async function murfSynthesize({ key, text, voiceId = 'Silvio', locale = 'pt-BR',
   if (!key) throw new Error('Configure MURF_API_KEY no Render.');
   const clean = cleanSpeechText(text, 3000);
   if (!clean) throw new Error('Digite um texto para transformar em voz.');
+  // Resolve the exact Falcon 2.1 voice ID from this API key's own catalog.
+  // The catalog is model-specific; do not assume a Gen3 ID is valid for Falcon.
+  const catalogResponse = await fetchImpl('https://api.murf.ai/v1/speech/voices?model=falcon-2.1', {
+    method: 'GET',
+    headers: { 'api-key': key },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!catalogResponse.ok) {
+    const detail = await catalogResponse.text().catch(() => '');
+    const error = new Error(`Murf voice catalog failed: HTTP ${catalogResponse.status}${detail ? ' — ' + detail.slice(0, 250) : ''}`);
+    error.status = catalogResponse.status;
+    error.detail = detail.slice(0, 500);
+    throw error;
+  }
+  const catalog = await catalogResponse.json().catch(() => []);
+  const voices = Array.isArray(catalog) ? catalog : (Array.isArray(catalog.voices) ? catalog.voices : []);
+  const selected = voices.find((voice) =>
+    String(voice.voiceId || '').toLowerCase() === String(voiceId).toLowerCase() ||
+    String(voice.displayName || '').toLowerCase() === String(voiceId).toLowerCase()
+  );
+  if (!selected) {
+    const available = voices
+      .filter((voice) => voice.locale === 'pt-BR' || voice.supportedLocales?.['pt-BR'])
+      .map((voice) => voice.voiceId || voice.displayName)
+      .filter(Boolean);
+    const error = new Error(`A voz "${voiceId}" não aparece no catálogo Falcon 2.1 desta chave Murf. Vozes pt-BR disponíveis: ${available.join(', ') || 'nenhuma retornada'}.`);
+    error.status = 400;
+    throw error;
+  }
+  const supported = selected.supportedLocales && Object.keys(selected.supportedLocales);
+  if (locale && supported?.length && !supported.includes(locale) && selected.locale !== locale) {
+    const error = new Error(`A voz ${selected.voiceId} não oferece o idioma ${locale}. Idiomas disponíveis: ${supported.join(', ')}.`);
+    error.status = 400;
+    throw error;
+  }
   const response = await fetchImpl(`${base}/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'api-key': key },
-    body: JSON.stringify({ text: clean, voiceId, locale, model: 'falcon-2.1', format: 'MP3' }),
+    body: JSON.stringify({ text: clean, voiceId: selected.voiceId || voiceId, locale, model: 'falcon-2.1', format: 'MP3' }),
     signal: AbortSignal.timeout(60000),
   });
   if (!response.ok) {
