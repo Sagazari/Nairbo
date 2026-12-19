@@ -2,7 +2,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --orange: #ff8a00; --orange-600: #e97800; --orange-soft: rgba(255, 138, 0, .12);
+  --orange: #e34400; --orange-600: #c43b00; --orange-soft: rgba(227, 68, 0, .10);
   --ink: #0e0e0c; --paper: #f6f4ef;
   --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-head: "Manrope", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
