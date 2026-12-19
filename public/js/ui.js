@@ -133,8 +133,24 @@
   // Ponte com o app Android (só existe dentro do APK).
   const native = window.NairboNative || null;
   const waiting = {};
-  if (native) native.onmessage = (e) => { const m = JSON.parse(e.data); const done = waiting[m.type]; delete waiting[m.type]; if (done) done(m); };
-  const nativeCall = (msg) => new Promise((resolve) => { waiting[msg.type] = resolve; native.postMessage(JSON.stringify(msg)); });
+  if (native) {
+    const receive = (e) => {
+      try {
+        const m = JSON.parse(e.data);
+        const done = waiting[m.type];
+        if (done) { clearTimeout(done.timer); delete waiting[m.type]; done.resolve(m); }
+      } catch { /* resposta nativa inválida */ }
+    };
+    if (typeof native.addEventListener === 'function') native.addEventListener('message', receive);
+    else native.onmessage = receive;
+  }
+  const nativeCall = (msg) => new Promise((resolve, reject) => {
+    if (!native) return reject(new Error('O login nativo não está disponível neste aplicativo.'));
+    const timer = setTimeout(() => { delete waiting[msg.type]; reject(new Error('O Android não respondeu ao login do Google. Feche e abra o app e tente novamente.')); }, 30000);
+    waiting[msg.type] = { resolve, reject, timer };
+    try { native.postMessage(JSON.stringify(msg)); }
+    catch (err) { clearTimeout(timer); delete waiting[msg.type]; reject(err); }
+  });
   function setTheme(t) { try { localStorage.setItem('nb.theme', t); } catch { /* sem armazenamento */ } document.documentElement.setAttribute('data-theme', t); }
   const currentTheme = () => document.documentElement.getAttribute('data-theme');
   function themeButton() {
