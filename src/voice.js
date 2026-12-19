@@ -78,7 +78,7 @@ async function groqTranscribe({ key, wav, model = 'whisper-large-v3-turbo', fetc
 }
 
 
-async function murfSynthesize({ key, text, voiceId = 'pt-BR-benício', locale = 'pt-BR', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
+async function murfSynthesize({ key, text, voiceId = 'Benicio', locale = 'pt-BR', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
   if (!key) throw new Error('Configure MURF_API_KEY no Render.');
   const clean = cleanSpeechText(text, 3000);
   if (!clean) throw new Error('Digite um texto para transformar em voz.');
@@ -98,9 +98,17 @@ async function murfSynthesize({ key, text, voiceId = 'pt-BR-benício', locale = 
   }
   const catalog = await catalogResponse.json().catch(() => []);
   const voices = Array.isArray(catalog) ? catalog : (Array.isArray(catalog.voices) ? catalog.voices : []);
+  // Compare names without accents, but always send the exact ID returned by Murf.
+  const normalizeVoiceName = (value) => String(value || '')
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLocaleLowerCase('en-US')
+    .trim();
+  const wantedVoice = normalizeVoiceName(voiceId);
   const selected = voices.find((voice) =>
-    String(voice.voiceId || '').toLowerCase() === String(voiceId).toLowerCase() ||
-    String(voice.displayName || '').toLowerCase() === String(voiceId).toLowerCase()
+    normalizeVoiceName(voice.voiceId) === wantedVoice ||
+    normalizeVoiceName(voice.displayName) === wantedVoice ||
+    normalizeVoiceName(String(voice.voiceId || '').split('-').pop()) === wantedVoice
   );
   if (!selected) {
     const available = voices
