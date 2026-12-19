@@ -1,30 +1,10 @@
-/* Nairbo AI: conversas, anexos, arquivos criados e prévia segura de HTML. */
+/* Scup: conversas, anexos, arquivos criados e prévia segura de HTML. */
 (function () {
   const { h, svg, icon, toast, api, modal } = UI; const F = NB; const S = window.Store; const P = (window.Pages = window.Pages || {});
 
-  // Símbolo da Nairbo AI: estrela com órbita, vetorial e sem fundo. Cores e animação ficam em nova.css.
-  const MARK = {
-    white: 'M305 556C480 520 612 425 627 268C630 310 640 335 640 372C640 472 570 555 452 561C545 562 625 625 625 715L617 719C565 620 450 550 305 556Z',
-    orange: 'M655 380C685 455 745 515 870 535L830 574C735 600 665 640 638 708C642 630 700 565 783 561C705 555 652 480 655 380Z',
-    ring: 'M385 574C300 640 221 725 221 795C221 838 260 859 315 859C470 857 690 765 850 645C965 557 1039 470 1039 405C1039 357 1000 334 942 334C870 334 780 360 716 388C780 372 825 357 875 357C925 358 953 378 953 412C953 478 862 568 745 648C625 730 475 794 370 794C320 794 291 768 291 732C291 680 335 620 393 575Z',
-  };
-  let marks = 0;
+  // Mascote animado da Scup, compartilhado entre chat e voz.
   function spark(cls) {
-    const n = 'ni' + (++marks);
-    const grad = (name, x1, y1, x2, y2, stops) => svg('linearGradient', { id: n + name, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, stops.map(([offset, c]) => svg('stop', { offset, class: 'ni-' + c })));
-    const part = (kind, d, g) => svg('path', { class: 'ni-' + kind, d, fill: `url(#${n}${g})` });
-    // CSS não anima o gradiente em si, então o laranja e o brilho usam animação do próprio SVG.
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const star = grad('s', 450, 545, 830, 545, [[0, 's1'], [0.4, 's1'], [0.52, 'o1'], [0.7, 'o2'], [1, 'o3']]);
-    const shine = svg('linearGradient', { id: n + 'h', gradientUnits: 'userSpaceOnUse', x1: 40, y1: 920, x2: 300, y2: 800 }, [[0, 0], [0.5, 1], [1, 0]].map(([offset, o]) => svg('stop', { offset, class: 'ni-sh', 'stop-opacity': o })));
-    // O brilho só se move no ícone da resposta que está sendo gerada.
-    if (!still && cls === 'is-processing') shine.append(svg('animateTransform', { attributeName: 'gradientTransform', type: 'translate', from: '0 0', to: '1150 -540', dur: '1.4s', repeatCount: 'indefinite' }));
-    return svg('svg', { class: 'ni-mark ' + (cls || ''), viewBox: '190 107 896 896', role: 'img', 'aria-label': 'Nairbo AI', focusable: 'false' },
-      svg('defs', {}, star,
-        grad('r', 250, 850, 1010, 350, [[0, 's2'], [0.3, 's2'], [0.5, 's1'], [0.75, 'o2'], [1, 'o1']]),
-        shine),
-      svg('g', { class: 'ni-star' }, part('white', MARK.white, 's'), part('orange', MARK.orange, 's')),
-      svg('g', { class: 'ni-orbit' }, part('ring', MARK.ring, 'r'), still ? null : part('shine', MARK.ring, 'h')));
+    return h('img', { class: 'scup-mark ' + (cls || ''), src: '/assets/scup-cat.svg', alt: 'Scup', draggable: 'false' });
   }
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
@@ -128,9 +108,9 @@
     { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
     { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
   ];
-  function composer({ onSend, onStop, onVoice, onModelChange, model = 'atrium', placeholder = 'Pergunte à Nairbo', attach = true }) {
+  function composer({ onSend, onStop, onVoice, onModelChange, model = 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
     let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
-    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo da Nairbo' });
+    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo do Scup' });
     const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
     const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
     const paintModelPicker = () => {
@@ -224,7 +204,7 @@
     let selectedModel = conv && conv.model ? conv.model : 'atrium';
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
-    node.dataset.title = 'Nairbo AI';
+    node.dataset.title = 'Scup';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
     const voiceCanvas = h('canvas', { class: 'nairbo-voice-canvas', width: 900, height: 300, 'aria-label': 'Visualizador de áudio' });
     const voiceStatus = h('p', { class: 'nairbo-voice-status', role: 'status', 'aria-live': 'polite', text: 'Conectando…' });
@@ -372,8 +352,8 @@
       if(voiceScreen)return;
       fetch('/api/voice/warm', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); // carrega a voz enquanto a tela abre
       voiceMode=true;muted=false;voiceBusy=false;voiceStatus.textContent='Conectando…';
-      voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com a Nairbo'},
-        h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Nairbo'})),
+      voiceScreen=h('section',{class:'nairbo-voice-screen',role:'dialog','aria-modal':'true','aria-label':'Conversa por voz com o Scup'},
+        h('header',{class:'nairbo-voice-top'},h('span',{class:'nairbo-voice-mark'},spark()),h('b',{text:'Scup'})),
         h('div',{class:'nairbo-voice-stage'},voiceWork,voiceCanvas,voiceStatus),
         h('footer',{class:'nairbo-voice-controls'},
           h('div',{class:'nairbo-voice-action'},voiceButton,voiceLabel),
