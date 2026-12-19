@@ -98,17 +98,18 @@ async function murfSynthesize({ key, text, voiceId = 'Benicio', locale = 'pt-BR'
   }
   const catalog = await catalogResponse.json().catch(() => []);
   const voices = Array.isArray(catalog) ? catalog : (Array.isArray(catalog.voices) ? catalog.voices : []);
-  // Compare names without accents, but always send the exact ID returned by Murf.
+  // Falcon 2.1 uses plain actor names (e.g. "Benício"), not locale-prefixed Gen3 IDs.
+  // Accept saved aliases such as "pt-BR-benicio", then match the exact catalog entry.
   const normalizeVoiceName = (value) => String(value || '')
     .normalize('NFD')
     .replace(/[\\u0300-\\u036f]/g, '')
     .toLocaleLowerCase('en-US')
-    .trim();
+    .trim()
+    .replace(/^pt-br-/, '');
   const wantedVoice = normalizeVoiceName(voiceId);
   const selected = voices.find((voice) =>
     normalizeVoiceName(voice.voiceId) === wantedVoice ||
-    normalizeVoiceName(voice.displayName) === wantedVoice ||
-    normalizeVoiceName(String(voice.voiceId || '').split('-').pop()) === wantedVoice
+    normalizeVoiceName(voice.displayName) === wantedVoice
   );
   if (!selected) {
     const available = voices
