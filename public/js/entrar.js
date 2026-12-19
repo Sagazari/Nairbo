@@ -38,9 +38,12 @@
         try {
           const { nonce, clientId } = await api('GET', '/api/auth/google/nonce');
           const r = await nativeCall({ type: 'google', nonce, clientId });
-          if (r.cancelled) return;
-          if (!r.idToken) return say(r.error || 'O Google não confirmou o login. Tente de novo.');
+          // O Android só diz "cancelado" tanto quando você volta quanto quando o Google recusa o app; mostramos os dois lados.
+          const why = r.sha1 ? ' Se você escolheu uma conta e voltou para cá, o Google não aceitou este app: no Google Cloud, no cliente OAuth Android, confira o pacote ' + (r.package || 'com.nairbo.app') + ' e o SHA-1 ' + r.sha1 + '.' : '';
+          if (r.cancelled) return say('Login com o Google cancelado.' + why + (r.detail ? ' (' + r.errorType + ': ' + r.detail + ')' : ''));
+          if (!r.idToken) return say((r.error || 'O Google não confirmou o login. Tente de novo.') + why + (r.detail ? ' (' + r.errorType + ': ' + r.detail + ')' : ''));
           await api('POST', '/api/auth/google/native', { idToken: r.idToken });
+          const me = await fetch('/api/me', { credentials: 'same-origin' }); if (!me.ok) return say('O Google aceitou, mas o app não guardou o login (cookie bloqueado). Feche e abra o app e tente de novo.');
           const accountData = await api('GET', '/api/data');
           const firstSetup = !accountData.data?.setup?.done;
           location.replace(firstSetup ? '/app#/setup' : '/app');
