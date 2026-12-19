@@ -157,7 +157,7 @@
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
       attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { location.hash = '#/imagens'; } }, icon('camera')),
+      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, icon('camera')),
       modelWrap, sendBtn, picker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
@@ -505,7 +505,7 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock(model = selectedModel) {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), imageOutput = h('div', { class: 'ai-generated-images' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');
@@ -513,24 +513,54 @@
       const toggleLogs = () => { activity.hidden = !activity.hidden; };
       thinkingText.addEventListener('click', toggleLogs);
       thinkingText.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLogs(); } });
-      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, body, fl, thinking, tools)), steps, research, body, fl, thinking, tools, activity, thinkingText };
+      return { el: h('div', { class: 'msg bot working' }, h('span', { class: 'bot-ico' }, spark('is-processing')), h('div', { class: 'bot-body' }, steps, research, imageOutput, body, fl, thinking, tools)), steps, research, imageOutput, body, fl, thinking, tools, activity, thinkingText };
     }
     function addWebSource(b, source) {
+      let parsedUrl;
+      try { parsedUrl = new URL(source.url); } catch { return; }
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) return;
+      const domain = String(source.domain || parsedUrl.hostname.replace(/^www\\./, '')).slice(0, 180);
       if (!b._webResearch) {
         b.research.replaceChildren();
+        const faviconStack = h('div', { class: 'web-research-favicons', 'aria-label': 'Sites consultados' });
         b._webResearch = h('section', { class: 'web-research' },
-          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Pesquisando na web' }), h('span', { class: 'web-research-count' })),
+          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Fontes pesquisadas' }), faviconStack, h('span', { class: 'web-research-count' })),
           h('div', { class: 'web-research-list' }));
         b.research.append(b._webResearch);
       }
       const list = b._webResearch.querySelector('.web-research-list');
       const count = b._webResearch.querySelector('.web-research-count');
-      list.append(h('a', { class: 'web-source', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
-        h('span', { class: 'web-source-step', text: String(list.children.length + 1).padStart(2, '0') }),
-        h('span', { class: 'web-source-main' }, h('strong', { text: source.title || source.domain }), h('small', { text: source.domain || new URL(source.url).hostname })),
-        icon('external-link')));
+      const favicon = h('img', {
+        class: 'web-source-favicon',
+        src: 'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(parsedUrl.origin) + '&sz=64',
+        alt: '',
+        loading: 'lazy',
+        referrerpolicy: 'no-referrer',
+      });
+      favicon.style.cssText = 'width:22px;height:22px;min-width:22px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;';
+      const faviconStack = b._webResearch.querySelector('.web-research-favicons');
+      faviconStack.append(h('span', { class: 'web-research-favicon-item' }, favicon));
+      const sourceMain = h('span', { class: 'web-source-main' },
+        h('strong', { text: String(source.title || domain).slice(0, 180) }),
+        h('small', { text: domain }));
+      if (source.snippet) sourceMain.append(h('span', { class: 'web-source-snippet', text: String(source.snippet).slice(0, 260) }));
+      const link = h('a', { class: 'web-source', href: parsedUrl.href, target: '_blank', rel: 'noopener noreferrer' },
+        favicon.cloneNode(true),
+        sourceMain,
+        icon('external-link'));
+      list.append(link);
       count.textContent = list.children.length + ' fontes';
       b._webResearch.classList.add('has-sources');
+    }
+    function addGeneratedImage(b, image) {
+      if (!image || !image.id) return;
+      const pending = b.imageOutput.querySelector('.ai-image-pending');
+      if (pending) pending.remove();
+      const url = '/api/files/' + encodeURIComponent(image.id);
+      const card = h('figure', { class: 'ai-image-card' },
+        h('a', { class: 'ai-image-open', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Abrir imagem gerada' }, h('img', { class: 'ai-image-result', src: url, alt: image.name || 'Imagem criada pelo Scup', loading: 'lazy' })),
+        h('figcaption', {}, h('span', { text: 'Imagem criada' }), h('a', { href: url + '?baixar', download: image.name || 'scup-imagem.png' }, icon('download'), 'Baixar')));
+      b.imageOutput.append(card);
     }
     const step = (b, label, ok) => { b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label }))); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: label }), h('pre', { text: ok ? 'Concluído' : 'Etapa com falha' })))); };
     const shortError = (value) => {
@@ -559,8 +589,8 @@
     const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) { b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); if (!vs.spoken || vs.token !== voiceOutputToken) speakAnswer(text); } };
     // Preenche um bloco da IA com uma resposta já salva.
     function fill(b, m) {
-      b.steps.replaceChildren(); b.fl.replaceChildren(); b.research.replaceChildren(); b._webResearch = null;
-      for (const source of m.webSources || []) addWebSource(b, source);
+      b.steps.replaceChildren(); b.fl.replaceChildren(); b.research.replaceChildren(); b.imageOutput.replaceChildren(); b._webResearch = null;
+      for (const source of m.webSources || []) addWebSource(b, source); for (const image of m.images || []) addGeneratedImage(b, image);
       for (const s of m.steps || []) step(b, s.label, s.ok);
       b.body.replaceChildren(markdown(m.text || ''));
       if (m.error) showError(b, m.error, m.errorLogs || []);
@@ -601,13 +631,14 @@
       };
       const setStatus = (text, kind) => { queue = [...queue.slice(-3), { text, kind: kind || stageOf(text) }]; if (!timer) show(); };
       const hush = () => { clearTimeout(timer); timer = 0; queue = []; b.thinking.remove(); };
-      const reset = () => { if (streamedVoice) { vsBegin(); } answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.body.replaceChildren(); };
+      const reset = () => { if (streamedVoice) { vsBegin(); } answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.imageOutput.replaceChildren(); b.body.replaceChildren(); };
       const handle = (ev) => {
         if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
         else if (ev.t === 'status') { setStatus(ev.text, ev.kind); if (++statusSeen > 1) voiceWorkStart(ev.text); }
         else if (ev.t === 'step') { step(b, ev.label, ev.ok); if (voiceWorking) workStep.textContent = ev.label; }
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); if (voiceMode) { if (!streamedVoice) { vsBegin(); streamedVoice = true; } vsFeed(ev.v); } answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
+        else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending' }, h('span', { class: 'ai-image-shimmer' }), h('span', { class: 'ai-image-pending-copy' }, h('b', { text: 'Criando sua imagem' }), h('small', { text: 'O Scup está preparando os detalhes…' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }

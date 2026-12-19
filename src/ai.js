@@ -1,9 +1,10 @@
 'use strict';
-// Nairbo IA: conversa com o Gemini pelo servidor (as chaves nunca vão ao navegador), com ferramentas e resposta em fluxo.
+// Nairbo IA: provedores Gemini e OpenAI-compatible no servidor, com ferramentas e resposta em fluxo.
 const path = require('node:path');
 const { sendJson, readJson, newId, writeJsonAtomic, readJsonFile, ensureDir, createLimiter } = require('./util');
 const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
 const { buildSystemPrompt } = require('./ai-prompt');
+const { openCompatibleStream } = require('./ai-providers');
 
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
@@ -20,6 +21,7 @@ const fn = (name, description, properties, required = []) => ({ name, descriptio
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
+const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa quando a pessoa pedir para criar, desenhar, gerar ou ilustrar uma imagem. Não use para apenas explicar imagens.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
 
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
@@ -43,6 +45,9 @@ const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZo
 
 function createAI({ env, dataDir, store, files, social }) {
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+  const zaiKey = String(env.ZAI_API_KEY || '').trim();
+  const hfToken = String(env.HF_TOKEN || '').trim();
+  const hfModel = String(env.HF_MODEL || '').trim();
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
   const modelList = (profile) => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : profile.models;
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
@@ -203,9 +208,47 @@ function createAI({ env, dataDir, store, files, social }) {
         if (res.status === 404 || res.status === 410) break;
       }
     }
+    // Provedores OpenAI-compatible entram como fallback após as tentativas Gemini.
+    const alternatives = [];
+    if (zaiKey) alternatives.push({
+      provider: 'Z.AI',
+      key: zaiKey,
+      model: env.ZAI_MODEL || 'glm-4.7-flash',
+      baseUrl: env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4'
+    });
+    if (hfToken && hfModel) alternatives.push({
+      provider: 'Hugging Face',
+      key: hfToken,
+      model: hfModel,
+      baseUrl: env.HF_BASE_URL || 'https://router.huggingface.co/v1'
+    });
+    for (const alternative of alternatives) {
+      if (signal.aborted) throw new Error('Geração cancelada.');
+      onRetry(`Alternando para ${alternative.provider}`);
+      logs.push({ label: `Trying ${alternative.provider}`, detail: `Model: ${alternative.model}` });
+      try {
+        const result = await openCompatibleStream({ ...alternative, body, signal, profile });
+        if (result.ok) {
+          if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'info', event: 'ai_fallback', provider: alternative.provider, model: alternative.model }));
+          return result;
+        }
+        last = { status: result.status, tried: true, detail: result.detail };
+        logs.push({ label: `${alternative.provider} rejected the request · HTTP ${result.status}`, detail: result.detail });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        last = { status: 0, tried: true, detail: error.message };
+        logs.push({ label: `${alternative.provider} connection failed`, detail: error.message });
+      }
+    }
     goodModel[profile.key] = 0;
-    if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'gemini', status: last.status, detail: last.detail }));
-    const why = last.status === 429 ? 'Cota da API Gemini esgotada neste projeto. Verifique o limite do Google AI Studio ou ative um plano com faturamento; trocar apenas a chave do mesmo projeto não libera a cota.' : [400, 401, 403].includes(last.status) ? 'Invalid API Key or request configuration' : last.status === 404 || last.status === 410 ? 'AI model unavailable' : 'Error connecting to the AI API';
+    if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'ai_providers', status: last.status, detail: last.detail }));
+    const why = last.status === 429
+      ? 'Os limites de uso dos provedores de IA disponíveis foram atingidos. Tente novamente mais tarde ou configure outro provedor.'
+      : [400, 401, 403].includes(last.status)
+        ? 'Uma chave de API ou configuração de provedor é inválida. Confira as variáveis de ambiente do servidor.'
+        : last.status === 404 || last.status === 410
+          ? 'O modelo configurado não está disponível no provedor.'
+          : 'Não foi possível conectar a nenhum provedor de IA configurado.';
     logs.push({ label: 'Request failed', detail: why });
     throw Object.assign(new Error(why), { logs });
   }
@@ -236,6 +279,40 @@ function createAI({ env, dataDir, store, files, social }) {
     return { query, total: results.length, results: results.map(x => ({ title: x.title, url: x.url, content: String(x.content || '').slice(0, 4500), published_date: x.published_date || null })) };
   }
 
+  async function generateImage(args, signal, send, reply, uid) {
+    const accountId = String(env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    const token = String(env.CLOUDFLARE_API_TOKEN || '').trim();
+    const prompt = String(args.prompt || '').trim().slice(0, 2500);
+    if (!prompt) return { erro: 'Descreva a imagem que deseja criar.' };
+    if (!accountId || !token) return { erro: 'A geração de imagens ainda não está configurada. Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.' };
+    send({ t: 'image', phase: 'start', prompt });
+    try {
+      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
+        signal,
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 900);
+        throw new Error(response.status === 401 || response.status === 403 ? 'O token ou as permissões do Cloudflare Workers AI foram recusados.' : response.status === 429 ? 'O limite de geração de imagens do Cloudflare foi atingido. Tente novamente mais tarde.' : 'Cloudflare Workers AI respondeu HTTP ' + response.status + (detail ? ': ' + detail : '.'));
+      }
+      const data = await response.json();
+      const encoded = data?.result?.image;
+      if (!data.success || typeof encoded !== 'string' || !encoded) throw new Error('O modelo não retornou uma imagem válida.');
+      const buffer = Buffer.from(encoded, 'base64');
+      const saved = files.add(uid, 'scup-imagem-' + Date.now() + '.png', buffer);
+      if (!saved.ok) throw new Error(saved.error || 'Não consegui salvar a imagem gerada.');
+      const image = { id: saved.file.id, name: saved.file.name, mime: saved.file.mime, size: saved.file.size };
+      reply.images.push(image);
+      send({ t: 'image', phase: 'done', image });
+      return { ok: true, imagem_criada: true, arquivo: image.name };
+    } catch (error) {
+      send({ t: 'image', phase: 'error', error: error.message || 'Falha ao gerar imagem.' });
+      throw error;
+    }
+  }
+
   async function* sse(res) {
     const dec = new TextDecoder(); let buf = '';
     for await (const chunk of res.body) {
@@ -255,7 +332,7 @@ function createAI({ env, dataDir, store, files, social }) {
     const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey] };
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
-    if (!keys.length) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure pelo menos uma chave de API no servidor.' });
+    if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
     if (jobs.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
 
@@ -290,14 +367,14 @@ function createAI({ env, dataDir, store, files, social }) {
   async function generate({ user, job, conv, history, text, attached, send, modelProfile }) {
     const { abort } = job;
     const timer = setTimeout(() => abort.abort(), 300_000);
-    const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], webSources: [] };
+    const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], images: [], webSources: [] };
     let changed = false;
     try {
       const { data } = store.read(user.id);
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
-      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
+      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, IMAGE_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
 
       for (let step = 0; step < MAX_STEPS; step++) {
@@ -317,7 +394,7 @@ function createAI({ env, dataDir, store, files, social }) {
           const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
           send({ t: 'status', text: label });
           let result;
-          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
+          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : c.name === 'gerar_imagem' ? await generateImage(args, abort.signal, send, reply, user.id) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
           const okStep = !result.erro;
           reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
           if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
@@ -360,7 +437,7 @@ function createAI({ env, dataDir, store, files, social }) {
     removeAll(uid) { cancel(uid, '', true); try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
-      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0, keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
       const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop)$/);
       if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
       if (act && act[2] === 'stop' && m === 'POST') return sendJson(res, 200, { ok: cancel(user.id, act[1], false) });
