@@ -78,28 +78,24 @@ async function groqTranscribe({ key, wav, model = 'whisper-large-v3-turbo', fetc
 }
 
 
-async function murfSynthesize({ key, text, voiceId = 'Benedict', locale = 'en-UK', fetchImpl = fetch, base = 'https://api.murf.ai/v1/speech' }) {
+async function murfSynthesize({ key, text, voiceId = 'Benedict', locale = 'en-UK', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
   if (!key) throw new Error('Configure MURF_API_KEY no Render.');
   const clean = cleanSpeechText(text, 3000);
   if (!clean) throw new Error('Digite um texto para transformar em voz.');
-  const response = await fetchImpl(`${base}/generate`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'api-key': key },
-    body: JSON.stringify({ text: clean, voiceId, locale, format: 'MP3', modelVersion: 'GEN3', wordTimestamps: false }),
+  const response = await fetchImpl(`${base}/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'api-key': key, 'Accept': 'audio/mpeg' },
+    body: JSON.stringify({ text: clean, voiceId, locale, model: 'falcon-2.1', format: 'MP3' }),
     signal: AbortSignal.timeout(60000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
-    const error = new Error(`Murf TTS falhou: HTTP ${response.status}`);
-    error.status = response.status; error.detail = detail.slice(0, 500); throw error;
+    const error = new Error(`Murf TTS falhou: HTTP ${response.status}${detail ? ' — ' + detail.slice(0, 300) : ''}`);
+    error.status = response.status;
+    error.detail = detail.slice(0, 500);
+    throw error;
   }
-  const data = await response.json();
-  if (data.encodedAudio) return Buffer.from(data.encodedAudio, 'base64');
-  if (!data.audioFile) throw new Error('A Murf não retornou o arquivo de áudio.');
-  const audioUrl = new URL(data.audioFile);
-  if (audioUrl.protocol !== 'https:' || !(audioUrl.hostname === 'murf.ai' || audioUrl.hostname.endsWith('.murf.ai'))) throw new Error('A Murf retornou um endereço de áudio inválido.');
-  const audioResponse = await fetchImpl(audioUrl, { signal: AbortSignal.timeout(60000) });
-  if (!audioResponse.ok) throw new Error(`Não consegui baixar o áudio da Murf: HTTP ${audioResponse.status}`);
-  return Buffer.from(await audioResponse.arrayBuffer());
+  return Buffer.from(await response.arrayBuffer());
 }
 
 module.exports = { voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize };
