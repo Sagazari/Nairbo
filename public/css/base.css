@@ -137,3 +137,13 @@ img { max-width: 100%; display: block; }
 .modal footer { display: flex; gap: 10px; justify-content: flex-end; padding: 16px 22px 20px; flex-wrap: wrap; }
 @keyframes fade { from { opacity: 0; } } @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 @media (max-width: 560px) { .modal-back { align-items: end; padding: 0; } .modal { border-radius: 22px 22px 0 0; width: 100%; } }
+
+/* Nairbo corporate UI — neutral surfaces and accessible brand accents. */
+[data-theme="light"] {
+  --bg:#f8f9fa; --surface:#fff; --surface-2:#f1f3f4; --surface-3:#e8eaed;
+  --text:#202124; --text-2:#44474d; --text-3:#62666d;
+  --line:rgba(32,33,36,.12); --line-strong:rgba(32,33,36,.23);
+  --shadow:0 1px 3px rgba(32,33,36,.08),0 4px 12px rgba(32,33,36,.04);
+}
+.btn-primary, .btn-primary:hover { color:#fff; }
+.btn-primary::after { display:none; }
