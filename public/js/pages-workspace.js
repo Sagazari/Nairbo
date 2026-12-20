@@ -54,7 +54,8 @@
     const sel = m.status ? h('select', { class: 'select', 'aria-label': 'Situação' }, h('option', { value: '', text: 'Todas as situações' }), m.status.map((x) => h('option', { value: x, text: x }))) : null;
     if (sel) sel.addEventListener('change', () => { filter = sel.value; draw(); });
     const exportCsv = () => L.download(`nairbo-${ctx.param}.csv`, '﻿' + [['Nome', 'Situação', 'Valor', 'Quantidade', 'Data', 'Detalhes'], ...all.map((r) => [r.title, r.status, r.cents !== undefined ? (r.cents / 100).toFixed(2).replace('.', ',') : '', r.qty, r.date, r.info])].map((l) => l.map(F.csvCell).join(';')).join('\n'), 'text/csv');
-    return page(m.title, m.sub, [L.btn('CSV', { ico: 'download', onclick: exportCsv }), L.btn('Adicionar', { kind: 'primary', ico: 'plus', onclick: add })], m.note ? h('p', { class: 'callout', text: m.note }) : null, stats, h('div', { class: 'filters' }, search, sel), L.card(null, list));
+    const apiGuide = ctx.param === 'automacoes' ? h('section', { class: 'panel automation-api-guide' }, h('div', { class: 'automation-api-symbol' }, icon('code-2')), h('div', { class: 'grow' }, h('h2', { text: 'Documentação da API Nairbo' }), h('p', { class: 'muted', text: 'Aprenda a conectar plataformas, servidores e agentes de IA com a API REST. Consulte autenticação, endpoints, formatos, exemplos e erros.' }), h('a', { class: 'link', href: '/docs', target: '_blank', rel: 'noopener' }, 'Ver documentação completa ', icon('arrow-up-right')))) : null;
+    return page(m.title, m.sub, [L.btn('CSV', { ico: 'download', onclick: exportCsv }), L.btn('Adicionar', { kind: 'primary', ico: 'plus', onclick: add })], apiGuide, m.note ? h('p', { class: 'callout', text: m.note }) : null, stats, h('div', { class: 'filters' }, search, sel), L.card(null, list));
   };
 
   const SPECIAL = {
