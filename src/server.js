@@ -470,6 +470,18 @@ function createServer(cfg) {
       return sendJson(res, 200, { ok: true });
     }
 
+    if (pathname === '/api/payment-proofs' && m === 'POST') {
+      const body = await readJson(req, res, 3_200_000); if (!body) return;
+      const result = admin.submitPaymentProof(user, body);
+      return result.status === 201 ? sendJson(res, 201, { ok: true, id: result.id }) : sendJson(res, result.status, { error: result.error });
+    }
+    if (pathname.startsWith('/api/admin/payment-proofs/') && m === 'GET') {
+      const id = pathname.slice('/api/admin/payment-proofs/'.length);
+      if (!/^[a-f0-9]{16}$/.test(id)) return sendJson(res, 404, { error: 'Comprovante não encontrado.' });
+      const result = admin.paymentProof(user, id);
+      return result.status === 200 ? sendJson(res, 200, result) : sendJson(res, result.status, { error: result.error });
+    }
+
     if (pathname === '/api/keys' && m === 'GET') return sendJson(res, 200, { keys: apiKeys.list(user) });
     if (pathname === '/api/keys' && m === 'POST') {
       const body = await readJson(req, res, 2048); if (!body) return;
