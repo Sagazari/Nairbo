@@ -30,7 +30,7 @@ public class CallService extends Service {
                 .setContentIntent(tap)
                 .build();
         startForeground(ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override
