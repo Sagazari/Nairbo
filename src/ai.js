@@ -255,19 +255,22 @@ function createAI({ env, dataDir, store, files, social }) {
 
   function requestsWebSearch(text) {
     const value = norm(text);
-    return /\b(pesquise|pesquisar|pesquisa|pesquisando|busque|buscar|busca|procure|procurar|encontre|encontrar|investigue|investigar|consulte|consultar)\b/.test(value)
-      || /\b(na internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes)\b/.test(value);
+    // Intenção explícita em português e inglês; não depende de o modelo decidir chamar a ferramenta.
+    return /\\b(pesquis\\w*|busc\\w*|procur\\w*|encontr\\w*|investig\\w*|consult\\w*|search\\w*|look\\s*up)\\b/.test(value)
+      || /\\b(tavily|na internet|pela internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes|dados atualizados)\\b/.test(value);
   }
 
   async function searchWeb(args, signal, send, reply) {
     const query = String(args.consulta || '').trim().slice(0, 500);
     if (!query) return { erro: 'A consulta de pesquisa está vazia.' };
     send({ t: 'websearch', phase: 'start', query });
-    const payload = { query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
+    const apiKey = String(env.TAVILY_API_KEY || '').trim();
+    if (!apiKey) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
+    // Tavily Search API recebe api_key no JSON do POST.
+    const payload = { api_key: apiKey, query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
     if (['day', 'week', 'month', 'year'].includes(args.periodo)) payload.time_range = args.periodo;
-    if (!env.TAVILY_API_KEY) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
-    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_API_KEY };
-    const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal });
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]) });
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).slice(0, 1200);
       throw Object.assign(new Error(response.status === 401 || response.status === 403 ? 'Web search API key invalid' : response.status === 429 ? 'Web search usage limit reached' : 'Web search request failed'), { logs: [{ label: 'Tavily search rejected', detail: 'HTTP ' + response.status + ': ' + detail }] });
