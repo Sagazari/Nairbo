@@ -343,5 +343,10 @@
     } catch (e) { if (S === mine) { notify(e.message || 'Falha ao conectar à chamada.', true); await leave(); } }
   }
 
+  window.addEventListener('nairbo:incoming-call', (event) => {
+    const detail = event && event.detail ? event.detail : {};
+    if (detail.key) open(String(detail.key), String(detail.title || 'Chamada'));
+  });
+
   window.NairboCalls = { open, leave, badge, active: () => (S ? S.key : null) };
 })();
