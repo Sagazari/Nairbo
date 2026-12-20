@@ -10,7 +10,7 @@ const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
   atrium: { name: 'Atrium 1', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], thinkingLevel: 'MINIMAL', status: 'Raciocínio rápido' },
   moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Analisando' },
-  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
+  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
 });
 const MAX_STEPS = 8;
 
@@ -59,6 +59,15 @@ function createAI({ env, dataDir, store, files, social }) {
   const jobs = new Map();
   let firstKey = 0;
   const goodModel = { atrium: 0, moud: 0, fathic: 0 };
+  // Modelo+chave que estouraram a cota ficam de molho: evita gastar tentativas (e tempo) em quem sabidamente está sem limite.
+  const cooldown = new Map();
+  const coolKey = (model, i) => `${model}|${i}`;
+  const cooling = (model, i) => (cooldown.get(coolKey(model, i)) || 0) > Date.now();
+  function coolDown(model, i, detail) {
+    const retry = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(detail);
+    const ms = /limit:\s*0\b/.test(detail) ? 6 * 3600_000 : /PerDay|per day/i.test(detail) ? 30 * 60_000 : retry ? Math.min(Number(retry[1]), 300) * 1000 : 60_000;
+    cooldown.set(coolKey(model, i), Date.now() + ms);
+  }
 
   // ----- ferramentas -----
   function mutate(uid, change) {
@@ -156,12 +165,17 @@ function createAI({ env, dataDir, store, files, social }) {
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
     let totalAttempts = 0;
     const maxAttempts = Math.max(2, keys.length) + candidates.length;
+    // Se todos estiverem de molho, tenta mesmo assim (a cota pode ter voltado antes do previsto).
+    const live = (m) => keys.some((_, i) => !cooling(candidates[m], i));
+    const anyLive = candidates.some((_, m) => live(m));
     for (let m = startAt; m < candidates.length && totalAttempts < maxAttempts; m++) {
+      if (anyLive && !live(m)) { logs.push({ label: `Skipping ${candidates[m]}`, detail: 'Quota cooldown' }); continue; }
       // Em 429, tenta as chaves restantes: cada uma pode pertencer a um projeto Google diferente.
       // Em falhas de rede/servidor, limita as tentativas para não alongar a resposta.
       const attempts = Math.min(keys.length, 2);
       for (let k = 0; k < attempts && totalAttempts < maxAttempts; k++) {
         const i = (firstKey + k) % keys.length;
+        if (anyLive && cooling(candidates[m], i)) { if (k + 1 < attempts) continue; break; }
         totalAttempts++;
         const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
         if (last.tried) onRetry(providerError(last));
@@ -194,6 +208,7 @@ function createAI({ env, dataDir, store, files, social }) {
         // A cota pertence ao projeto associado à chave. Outra chave pode pertencer
         // a outro projeto e ainda ter cota: tenta a próxima sem repetir esta chave.
         // "limit: 0" = este modelo não tem cota gratuita em nenhuma chave: vai direto para o próximo modelo.
+        if (res.status === 429) coolDown(candidates[m], i, last.detail);
         if (res.status === 429 && /limit:\s*0\b/.test(last.detail)) break;
         if (res.status === 429) { if (k === 0) continue; break; }
         // Serviço indisponível: não repetir a mesma chamada em todas as chaves.
