@@ -7,8 +7,6 @@ import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Build;
 
-import androidx.annotation.NonNull;
-
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -18,13 +16,13 @@ public class NairboMessagingService extends FirebaseMessagingService {
     private static final String CHANNEL = "nairbo_incoming_calls";
 
     @Override
-    public void onNewToken(@NonNull String token) {
+    public void onNewToken(String token) {
         super.onNewToken(token);
         getSharedPreferences("nairbo_fcm", MODE_PRIVATE).edit().putString("token", token).apply();
     }
 
     @Override
-    public void onMessageReceived(@NonNull RemoteMessage message) {
+    public void onMessageReceived(RemoteMessage message) {
         super.onMessageReceived(message);
         Map<String, String> data = message.getData();
         if (!"call".equals(data.get("type"))) return;
