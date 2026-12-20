@@ -4,7 +4,8 @@ const path = require('node:path');
 const { writeJsonAtomic, readJsonFile, ensureDir, newId } = require('./util');
 
 const SUPER_ADMIN_EMAIL = 'guein1488@gmail.com';
-const PERMISSIONS = ['users.read','users.ban','users.verify','admins.manage','servers.manage','settings.manage','audit.read'];
+const PERMISSIONS = ['users.read','users.ban','users.verify','plans.manage','admins.manage','servers.manage','settings.manage','audit.read'];
+const PLANS = ['free','personal','business','enterprise'];
 const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [] });
 
 function createAdminStore(dataDir, users) {
@@ -27,7 +28,7 @@ function createAdminStore(dataDir, users) {
     if (!isAdmin(u)) return { allowed: false };
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
-      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),
+      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan)?state.users[x.id].plan:'free',
       admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
@@ -60,6 +61,13 @@ function createAdminStore(dataDir, users) {
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       state.users[target] ||= {}; state.users[target].premium=action==='premium'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
     }
+    if(action==='plan_set'){
+      if(!can(actor,'plans.manage')) return {status:403,error:'Sem permissão para gerenciar planos.'};
+      const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
+      const plan=String(body.plan||''); if(!PLANS.includes(plan)) return {status:400,error:'Plano inválido.'};
+      state.users[target] ||= {}; state.users[target].plan=plan; state.users[target].premium=plan!=='free';
+      audit(actor,'plan_set',target,plan); return {status:200,ok:true};
+    }
     if(action==='grant_admin'||action==='revoke_admin'){
       if(!isSuper(actor)) return {status:403,error:'Somente o Super Admin pode autorizar ou remover administradores.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
@@ -84,6 +92,6 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium), audit };
+  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||['personal','business','enterprise'].includes(state.users[u.id]?.plan)), audit };
 }
-module.exports={createAdminStore,PERMISSIONS,SUPER_ADMIN_EMAIL};
+module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
