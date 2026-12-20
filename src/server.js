@@ -248,6 +248,14 @@ function createServer(cfg) {
       if (!L.apiKey.take(auth.user.id).ok) return sendJson(res, 429, { error: 'Limite de requisições desta chave atingido.' });
       const uid = auth.user.id; const q = Object.fromEntries(url.searchParams);
       if (m === 'GET' && route === 'me') return sendJson(res, 200, { id: uid, name: auth.user.name, key: auth.item.name });
+      if (m === 'GET' && route === 'data') return sendJson(res, 200, store.read(uid));
+      if (m === 'PUT' && route === 'data') {
+        const body = await readJson(req, res, 4 * 1024 * 1024); if (!body) return;
+        const cleanData = sanitize(body.data);
+        if (!cleanData.ok) return sendJson(res, 400, { error: 'Dados inválidos para sincronização (' + cleanData.error + ').' });
+        const saved = store.write(uid, cleanData.data, Number.isInteger(body.baseRev) ? body.baseRev : -1);
+        return sendJson(res, saved.conflict ? 409 : 200, { data: saved.data, rev: saved.rev, conflict: saved.conflict });
+      }
       if (m === 'GET' && route === 'wallets') return sendJson(res, 200, financeApi.wallets(uid));
       if (m === 'GET' && route === 'categories') return sendJson(res, 200, financeApi.categories(uid));
       if (m === 'GET' && route === 'summary') return sendJson(res, 200, financeApi.summary(uid, q));
