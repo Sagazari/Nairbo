@@ -393,27 +393,89 @@ function createServer(cfg) {
       const b = await readJson(req, res, 12 * 1024); if (!b) return;
       const prompt = typeof b.prompt === 'string' ? b.prompt.trim().slice(0, 2500) : '';
       if (!prompt) return sendJson(res, 400, { error: 'Descreva a imagem que deseja criar.' });
+      const ratio = ['1:1','16:9','9:16','3:2','2:3','4:3','3:4'].includes(b.aspectRatio) ? b.aspectRatio : '1:1';
+      const dimensions = { '1:1':[1024,1024], '16:9':[1024,576], '9:16':[576,1024], '3:2':[1024,682], '2:3':[682,1024], '4:3':[1024,768], '3:4':[768,1024] };
+      const geminiKeys = [cfg.env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => cfg.env[`GEMINI_API_KEY_${i + 2}`])]
+        .filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+      const geminiModel = String(cfg.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
+      const geminiBase = String(cfg.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
       const accountId = String(cfg.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
       const token = String(cfg.env.CLOUDFLARE_API_TOKEN || '').trim();
-      if (!accountId || !token) return sendJson(res, 503, { error: 'Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.' });
-      const dimensions = { '1:1':[1024,1024], '16:9':[1024,576], '9:16':[576,1024], '3:2':[1024,682], '2:3':[682,1024], '4:3':[1024,768], '3:4':[768,1024] };
+      let geminiProblem = '';
+      // 1) Gemini é o provedor principal. Alterna entre todas as chaves configuradas
+      // antes de recorrer ao Cloudflare, que funciona como contingência.
+      for (let i = 0; i < geminiKeys.length; i++) {
+        try {
+          const response = await fetch(`${geminiBase}/models/${encodeURIComponent(geminiModel)}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKeys[i] },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: `Gere uma imagem original. ${prompt}` }] }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: ratio } },
+            }),
+            signal: AbortSignal.timeout(120000),
+          });
+          if (!response.ok) {
+            const detail = (await response.text().catch(() => '')).slice(0, 1200);
+            geminiProblem = `Gemini HTTP ${response.status}: ${detail}`;
+            // Cota, indisponibilidade e credenciais: tenta as outras chaves antes do fallback.
+            if ([400, 401, 403, 404, 408, 429, 500, 502, 503, 504].includes(response.status)) continue;
+            break;
+          }
+          const data = await response.json();
+          const candidate = data.candidates?.[0];
+          const blocked = data.promptFeedback?.blockReason || candidate?.finishReason;
+          if (blocked && /SAFETY|BLOCKLIST|PROHIBITED|IMAGE_SAFETY/i.test(String(blocked))) {
+            return sendJson(res, 400, { error: 'O Gemini bloqueou este pedido pelas regras de segurança. Ajuste a descrição e tente novamente.' });
+          }
+          const part = (candidate?.content?.parts || []).find((item) => item.inlineData?.data || item.inline_data?.data);
+          const inline = part?.inlineData || part?.inline_data;
+          if (inline?.data) {
+            return sendJson(res, 200, {
+              image: inline.data,
+              mimeType: inline.mimeType || inline.mime_type || 'image/png',
+              model: geminiModel,
+              provider: 'Gemini',
+              description: 'Imagem criada com Gemini.',
+            });
+          }
+          geminiProblem = 'O Gemini respondeu, mas não retornou os dados da imagem.';
+          break;
+        } catch (error) {
+          geminiProblem = error.message || 'Falha de conexão com o Gemini.';
+        }
+      }
+
+      // 2) Se o Gemini não tiver cota, estiver indisponível ou não retornar imagem,
+      // gera a mesma solicitação no FLUX do Cloudflare Workers AI.
+      if (!accountId || !token) {
+        return sendJson(res, 503, { error: geminiKeys.length
+          ? 'O Gemini não conseguiu gerar a imagem e o Cloudflare não está configurado como fallback. Confira CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no Render.'
+          : 'Configure GEMINI_API_KEY e também CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN no Render para habilitar a geração com fallback.' });
+      }
       try {
         const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: `${prompt}${b.aspectRatio && b.aspectRatio !== '1:1' && dimensions[b.aspectRatio] ? `, composition in ${b.aspectRatio} aspect ratio` : ''}`, steps: 6 }),
+          body: JSON.stringify({ prompt: `${prompt}${ratio !== '1:1' ? `, composition in ${ratio} aspect ratio` : ''}`, steps: 6 }),
           signal: AbortSignal.timeout(120000),
         });
         if (!response.ok) {
           const detail = (await response.text().catch(() => '')).slice(0, 900);
-          const message = response.status === 401 || response.status === 403 ? 'Token ou permissões do Cloudflare Workers AI inválidos.' : response.status === 429 ? 'Limite do Cloudflare Workers AI atingido. Tente novamente mais tarde.' : 'Cloudflare Workers AI respondeu HTTP ' + response.status + (detail ? ': ' + detail : '.');
-          return sendJson(res, response.status === 429 ? 429 : 502, { error: message });
+          const message = response.status === 401 || response.status === 403 ? 'Token ou permissões do Cloudflare Workers AI inválidos.' : response.status === 429 ? 'O limite do Cloudflare Workers AI também foi atingido.' : 'Cloudflare Workers AI respondeu HTTP ' + response.status + (detail ? ': ' + detail : '.');
+          return sendJson(res, response.status === 429 ? 429 : 502, { error: message, geminiFallback: geminiProblem });
         }
         const data = await response.json();
-        if (!data.success || typeof data.result?.image !== 'string') return sendJson(res, 502, { error: 'O modelo não retornou uma imagem válida.' });
-        return sendJson(res, 200, { image: data.result.image, mimeType: 'image/png', model: '@cf/black-forest-labs/flux-1-schnell' });
+        if (!data.success || typeof data.result?.image !== 'string') return sendJson(res, 502, { error: 'O Cloudflare não retornou uma imagem válida.', geminiFallback: geminiProblem });
+        return sendJson(res, 200, {
+          image: data.result.image,
+          mimeType: 'image/png',
+          model: '@cf/black-forest-labs/flux-1-schnell',
+          provider: 'Cloudflare',
+          description: 'Gemini indisponível; imagem criada automaticamente com Cloudflare.',
+        });
       } catch (error) {
-        return sendJson(res, 502, { error: error.message || 'Não consegui conectar ao Cloudflare Workers AI.' });
+        return sendJson(res, 502, { error: error.message || 'Não consegui conectar ao Cloudflare Workers AI.', geminiFallback: geminiProblem });
       }
     }
 
