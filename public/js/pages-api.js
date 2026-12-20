@@ -18,19 +18,10 @@
     const form = h('form', { class: 'panel api-key-form' }, h('div', { class: 'set-head' }, h('h2', { text: 'Criar uma nova chave' }), h('p', { class: 'muted', text: 'Escolha um nome para identificar onde ela será utilizada.' })), h('label', { class: 'field' }, h('span', { text: 'Nome da chave' }), name), createButton);
     const secretBox = h('section', { class: 'panel api-key-secret', hidden: true });
     const listBox = h('section', { class: 'panel api-key-list' });
-    const docs = h('section', { class: 'panel api-key-docs' },
-      h('div', { class: 'set-head' }, h('h2', { text: 'Comece a integrar' }), h('p', { class: 'muted', text: 'Conecte seu sistema aos dados da Nairbo: consulte e sincronize finanças, tarefas, notas, projetos, equipe e outros registros estruturados.' })),
-      h('p', { class: 'muted', text: 'Consultar todos os dados estruturados da conta:' }),
-      h('pre', { class: 'api-code', text: 'GET ' + location.origin + '/api/v1/data\\nAuthorization: Bearer nb_SUA_API_KEY' }),
-      h('p', { class: 'muted', text: 'Sincronizar os dados (envie a revisão atual para evitar sobrescrever alterações recentes):' }),
-      h('pre', { class: 'api-code', text: 'PUT ' + location.origin + '/api/v1/data\\nAuthorization: Bearer nb_SUA_API_KEY\\nContent-Type: application/json\\n\\n{ "baseRev": 12, "data": { ... } }' }),
-      h('p', { class: 'muted', text: 'Endpoints financeiros específicos:' }),
-      h('pre', { class: 'api-code', text: 'POST ' + location.origin + '/api/v1/transactions\nAuthorization: Bearer nb_SUA_API_KEY\nContent-Type: application/json' }),
-      h('p', { class: 'muted', text: 'Exemplo de corpo JSON:' }),
-      h('pre', { class: 'api-code', text: JSON.stringify({ type: 'income', description: 'Venda de produto', amount: 149.90, category: 'Vendas', external_id: 'pedido_1024' }, null, 2) }),
-      h('p', { class: 'hint', text: 'amount é informado em reais. external_id evita registrar a mesma venda duas vezes. Se wallet_id não for informado, a primeira carteira ativa será utilizada.' }),
-      h('p', {}, h('a', { class: 'btn btn-secondary', href: '/docs', target: '_blank', rel: 'noopener' }, icon('file'), ' Abrir documentação completa da API')),
-      h('p', { class: 'muted', text: 'A integração deve ser feita no servidor da loja, depois de confirmar o pagamento. Não coloque sua API Key em JavaScript público.' })
+    const docs = h('section', { class: 'panel api-key-docs api-docs-link' },
+      h('div', { class: 'docs-link-mark' }, icon('book-open')),
+      h('div', { class: 'grow' }, h('h2', { text: 'Documentação da API' }), h('p', { class: 'muted', text: 'Referência técnica, exemplos completos e instruções para integrações e agentes de IA.' })),
+      h('a', { class: 'btn btn-secondary', href: '/docs', target: '_blank', rel: 'noopener' }, 'Ver documentação', icon('arrow-up-right'))
     );
 
     async function refreshList() {
