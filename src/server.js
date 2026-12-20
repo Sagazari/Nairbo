@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
-const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize } = require('./voice');
+const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices } = require('./voice');
 const { createPiper } = require('./piper');
 const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
@@ -538,15 +538,20 @@ function createServer(cfg) {
       return sendJson(res, 502, { error: (!groqKey ? 'Falta a chave GROQ_API_KEY (grátis) no Render para reconhecer a fala. ' : '') + 'Não consegui reconhecer sua fala agora. Tente de novo.' });
     }
 
+    if (pathname === '/api/voice/voices' && m === 'GET') {
+      try { return sendJson(res, 200, { voices: await murfVoices({ key: String(cfg.env.MURF_API_KEY || '').trim() }), default: String(cfg.env.MURF_VOICE_ID || 'pt-BR-benicio') }); }
+      catch (err) { return sendJson(res, 502, { error: 'Não consegui listar as vozes agora.', voices: [] }); }
+    }
     if (pathname === '/api/voice/speech' && m === 'POST') {
       if (!L.speech.take(user.id).ok) return sendJson(res, 429, { error: 'Aguarde um pouco antes de gerar outro áudio.' });
       const b = await readJson(req, res, 32 * 1024); if (!b) return;
       const text = cleanSpeechText(b.text, 3000);
       if (!text) return sendJson(res, 400, { error: 'Digite um texto para transformar em voz.' });
       try {
+        const chosen = typeof b.voice === 'string' && /^[\w.\- ]{2,60}$/.test(b.voice) ? b.voice : '';
         const audio = await murfSynthesize({
           key: String(cfg.env.MURF_API_KEY || '').trim(), text,
-          voiceId: (() => { const id = String(cfg.env.MURF_VOICE_ID || 'pt-BR-benicio').trim(); return id.toLowerCase() === 'benicio' ? 'pt-BR-benicio' : id; })(),
+          voiceId: chosen || (() => { const id = String(cfg.env.MURF_VOICE_ID || 'pt-BR-benicio').trim(); return id.toLowerCase() === 'benicio' ? 'pt-BR-benicio' : id; })(),
           locale: String(cfg.env.MURF_LOCALE || 'pt-BR').trim(),
         });
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Voice-Provider': 'murf-falcon-2.1' });
@@ -556,7 +561,7 @@ function createServer(cfg) {
         const status = err.status === 401 || err.status === 403 ? 502 : err.status === 429 ? 429 : 503;
         const message = err.status === 401 || err.status === 403 ? 'A chave Murf foi recusada. Confira MURF_API_KEY no Render.'
           : err.status === 429 ? 'O limite da Murf foi atingido. Aguarde e tente novamente.'
-          : err.message || 'A voz Benício não está disponível no momento.';
+          : err.message || 'A voz não está disponível no momento.';
         return sendJson(res, status, { error: message });
       }
     }

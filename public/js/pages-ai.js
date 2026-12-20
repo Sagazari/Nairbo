@@ -431,7 +431,7 @@
     const vs = { token: 0, raw: '', pending: '', fence: false, items: [], playing: false, ended: false, spoken: 0 };
     const vsBegin = () => { vs.token = ++voiceOutputToken; vs.raw = ''; vs.pending = ''; vs.fence = false; vs.items = []; vs.playing = false; vs.ended = false; vs.spoken = 0; };
     const fetchSpeech = async (text) => {
-      const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(50000) });
+      const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: (() => { try { return localStorage.getItem('nb.voice') || undefined; } catch { return undefined; } })() }), signal: AbortSignal.timeout(50000) });
       if (!response.ok) { const info = await response.json().catch(() => ({})); throw new Error(info.error || 'A voz Razo não está disponível no momento.'); }
       return response.blob();
     };

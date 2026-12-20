@@ -10,7 +10,47 @@ function voiceConfig(env = process.env) {
 
 // Emojis e símbolos não devem ser falados.
 const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200D\uFE0E\uFE0F\u20E3]/gu;
-const cleanSpeechText = (text, max = 5000) => String(text || '').replace(EMOJI, '').replace(/\s{2,}/g, ' ').trim().slice(0, max);
+// Número por extenso em português (0 a 999 bilhões), para a voz não "soletrar" dígitos.
+const U = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+const T = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+const C = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+function below1000(n) {
+  if (n === 100) return 'cem'; if (n < 20) return U[n];
+  const c = Math.floor(n / 100), r = n % 100; const parts = [];
+  if (c) parts.push(C[c]);
+  if (r) parts.push(r < 20 ? U[r] : T[Math.floor(r / 10)] + (r % 10 ? ' e ' + U[r % 10] : ''));
+  return parts.join(' e ');
+}
+function words(n) {
+  if (!Number.isInteger(n) || n < 0 || n >= 1e12) return String(n); if (n < 1000) return below1000(n);
+  const scales = [[1e9, 'bilhão', 'bilhões'], [1e6, 'milhão', 'milhões'], [1e3, 'mil', 'mil']]; const parts = []; let rest = n;
+  for (const [v, one, many] of scales) { const q = Math.floor(rest / v); if (q) { parts.push({ q, text: v === 1e3 && q === 1 ? 'mil' : below1000(q) + ' ' + (q === 1 ? one : many) }); rest -= q * v; } }
+  if (rest) parts.push({ q: rest, text: below1000(rest) });
+  return parts.map((p, i) => (i === 0 ? p.text : ((p.q < 100 || p.q % 100 === 0) && i === parts.length - 1 ? ' e ' : ' ') + p.text)).join('');
+}
+const asNumber = (str) => Number(String(str).replace(/\./g, '').replace(',', '.'));
+function money(str) {
+  const v = asNumber(str); if (!Number.isFinite(v)) return str; const reais = Math.floor(v), cents = Math.round((v - reais) * 100);
+  const a = reais ? `${words(reais)} ${reais === 1 ? 'real' : 'reais'}` : ''; const b = cents ? `${words(cents)} ${cents === 1 ? 'centavo' : 'centavos'}` : '';
+  return [a, b].filter(Boolean).join(' e ') || 'zero reais';
+}
+// Deixa o texto natural para falar: sem markdown, links ou símbolos, com valores e números por extenso e pausas nas listas.
+function humanizeForSpeech(text) {
+  let t = String(text || '');
+  t = t.replace(/```[\s\S]*?```/g, ' (trecho de código omitido). ').replace(/`([^`]+)`/g, '$1');
+  t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'o link').replace(/www\.\S+/g, 'o site');
+  t = t.replace(/^\s{0,3}#{1,6}\s*(.+)$/gm, '$1.').replace(/(\*\*|__|~~)/g, '').replace(/(^|\s)[*_](\S[^*_\n]*?)[*_](?=\s|[.,!?]|$)/g, '$1$2');
+  t = t.replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/^\s*>\s?/gm, '').replace(/\|/g, ', ').replace(/^[-=_]{3,}$/gm, '');
+  t = t.replace(/R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g, (_, v) => money(v));
+  t = t.replace(/(\d+(?:,\d+)?)\s?%/g, (_, v) => (v.includes(',') ? v.replace(',', ' vírgula ') : words(Number(v))) + ' por cento');
+  t = t.replace(/\b(\d{1,2})h(\d{2})?\b/g, (_, h, m) => `${words(+h)} ${+h === 1 ? 'hora' : 'horas'}${m && +m ? ' e ' + words(+m) : ''}`);
+  t = t.replace(/\b(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\b/g, (all, i, d) => { const n = Number(i.replace(/\./g, '')); if (!Number.isFinite(n) || n >= 1e12) return all; return words(n) + (d ? ' vírgula ' + d.split('').map((x) => U[+x]).join(' ') : ''); });
+  const abbr = [[/\bex\.:?/gi, 'por exemplo'], [/\betc\.?/gi, 'etcétera'], [/\bobs\.:?/gi, 'observação'], [/\bDr\./g, 'doutor'], [/\bDra\./g, 'doutora'], [/\bSr\./g, 'senhor'], [/\bSra\./g, 'senhora'], [/\bp\/\b/g, 'para'], [/\bvc\b/gi, 'você'], [/\btb\b/gi, 'também'], [/\bpq\b/gi, 'porque'], [/\bIA\b/g, 'I A'], [/\bAPI\b/g, 'A P I'], [/\bPIX\b/gi, 'pix'], [/&/g, ' e '], [/\s\/\s/g, ' ou '], [/\s+-\s+/g, ', '], [/…|\.{3,}/g, '… ']];
+  for (const [re, to] of abbr) t = t.replace(re, to);
+  t = t.replace(/\n{2,}/g, '. ').replace(/\n/g, ', ').replace(/([.!?…:;])\s*,\s*/g, '$1 ').replace(/\s+([,.!?;:])/g, '$1').replace(/([,;:])\1+/g, '$1').replace(/\.{2,}(?!\.)/g, '.');
+  return t;
+}
+const cleanSpeechText = (text, max = 5000) => humanizeForSpeech(String(text || '').replace(EMOJI, '')).replace(/\s{2,}/g, ' ').trim().slice(0, max);
 
 // Traduz a resposta da ElevenLabs em uma mensagem que diz o que realmente aconteceu.
 // O plano grátis bloqueia chamadas feitas de servidores/proxy (como o Render) com "detected_unusual_activity".
@@ -78,6 +118,18 @@ async function groqTranscribe({ key, wav, model = 'whisper-large-v3-turbo', fetc
 }
 
 
+let voiceCache = { at: 0, list: [] };
+// Vozes pt-BR do catálogo Falcon 2.1 da chave configurada (cache de 1 hora).
+async function murfVoices({ key, fetchImpl = fetch }) {
+  if (!key) return [];
+  if (Date.now() - voiceCache.at < 3600_000 && voiceCache.list.length) return voiceCache.list;
+  const r = await fetchImpl('https://api.murf.ai/v1/speech/voices?model=falcon-2.1', { headers: { 'api-key': key }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) { const e = new Error('Murf voice catalog failed: HTTP ' + r.status); e.status = r.status; throw e; }
+  const data = await r.json().catch(() => []); const all = Array.isArray(data) ? data : (Array.isArray(data.voices) ? data.voices : []);
+  const list = all.filter((v) => v.locale === 'pt-BR' || v.supportedLocales?.['pt-BR']).map((v) => ({ id: v.voiceId || v.displayName, name: v.displayName || v.voiceId, gender: v.gender || '', style: v.description || '' })).filter((v) => v.id);
+  voiceCache = { at: Date.now(), list }; return list;
+}
+
 async function murfSynthesize({ key, text, voiceId = 'Benicio', locale = 'pt-BR', fetchImpl = fetch, base = 'https://global.api.murf.ai/v1/speech' }) {
   if (!key) throw new Error('Configure MURF_API_KEY no Render.');
   const clean = cleanSpeechText(text, 3000);
@@ -142,4 +194,4 @@ async function murfSynthesize({ key, text, voiceId = 'Benicio', locale = 'pt-BR'
   return Buffer.from(await response.arrayBuffer());
 }
 
-module.exports = { voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize };
+module.exports = { humanizeForSpeech, voiceConfig, cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices };
