@@ -31,7 +31,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const fail = (error, status = 400) => ({ error, status });
 const rank = (role) => ROLES.indexOf(role);
 
-function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerified = () => false, isPremium = () => false }) {
+function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerified = () => false, isPremium = () => false, sendCallPush = async () => {} }) {
   const roomDir = path.join(dataDir, 'rooms'), avatarDir = path.join(dataDir, 'avatars'), supportDir = path.join(dataDir, 'support');
   ensureDir(roomDir); ensureDir(avatarDir); ensureDir(supportDir);
   const inviteFile = path.join(dataDir, 'invites.json');
@@ -69,7 +69,13 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const acc = callAccess(uid, key); if (!acc) return fail('Sem acesso a esta chamada.', 403);
     const old = rings.get(key); if (old && Date.now() - old.ts < 60_000) return { ok: true, repeated: true };
     const to = new Set(Object.keys(acc.room.members).filter((x) => x !== uid));
-    rings.set(key, { key, title: String(title || acc.label).slice(0, 80), from: person(users.get(uid)), ts: Date.now(), to, gone: new Set() });
+    const callTitle = String(title || acc.label).slice(0, 80);
+    const caller = person(users.get(uid));
+    rings.set(key, { key, title: callTitle, from: caller, ts: Date.now(), to, gone: new Set() });
+    for (const targetId of to) {
+      const target = users.get(targetId);
+      if (target) Promise.resolve(sendCallPush(target, { key, title: callTitle, from: caller })).catch(() => {});
+    }
     for (const [k, r] of rings) if (Date.now() - r.ts > 120_000) rings.delete(k);
     return { ok: true };
   }
