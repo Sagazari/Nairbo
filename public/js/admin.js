@@ -26,14 +26,14 @@
       const draw=()=>{const q=search.value.trim().toLowerCase();const users=data.users.filter(u=>!q||(u.name+' '+u.email).toLowerCase().includes(q));
         const cards=users.map((u)=>{
           const identity=h('div',{class:'admin-user-main'},h('div',{class:'avatar admin-avatar',text:(u.name||'?').slice(0,1).toUpperCase()}),h('div',{class:'grow'},h('b',{text:u.name}),h('p',{class:'muted',text:u.email||'Sem e-mail'}),h('small',{class:'muted',text:'Criado em '+stamp(u.createdAt)})));
-          const status=h('div',{class:'row-line gap wrap'},u.verified?h('span',{class:'tag pos'},icon('badge-check'),' Verificado'):h('span',{class:'tag',text:'Sem selo'}),u.banned?h('span',{class:'tag neg',text:'Banido'}):h('span',{class:'tag pos',text:'Ativo'}),u.admin?h('span',{class:'tag',text:'Admin'}):null,h('span',{class:'tag',text:'Plano: '+({free:'Gratuito',personal:'Personal',business:'Business',enterprise:'Enterprise'}[u.plan||'free'])}));
-          const actions=h('div',{class:'row-line gap wrap'},
-            data.permissions.includes('users.verify')?L.btn(u.premium?'Tirar Premium':'Dar Premium',{small:true,ico:'crown',onclick:()=>act(u.premium?'unpremium':'premium',u.id)}):null,
-            data.permissions.includes('users.verify')?L.btn(u.verified?'Remover selo':'Verificar',{small:true,ico:'badge-check',onclick:()=>act(u.verified?'unverify':'verify',u.id)}):null,
-            data.permissions.includes('plans.manage')?L.btn('Alterar plano',{small:true,ico:'crown',onclick:async()=>{const v=await L.formModal({title:'Plano de '+u.name,fields:[{name:'plan',label:'Plano',type:'select',required:true,options:[{value:'free',label:'Gratuito'},{value:'personal',label:'Personal'},{value:'business',label:'Business'},{value:'enterprise',label:'Enterprise'}]}]});if(v)await act('plan_set',u.id,[],{plan:v.plan});}}):null,
-            data.permissions.includes('users.ban')?L.btn(u.banned?'Desbanir':'Banir',{small:true,ico:u.banned?'unlock':'ban',kind:u.banned?'secondary':'danger',onclick:()=>act(u.banned?'unban':'ban',u.id)}):null,
-            data.superAdmin&&data.permissions.includes('admins.manage')&&!u.superAdmin?L.btn(u.admin?'Editar admin':'Tornar admin',{small:true,ico:'shield',onclick:()=>adminForm(u)}):null);
-          return h('article',{class:'panel admin-user'},identity,status,actions);
+          const status=h('div',{class:'row-line gap wrap'},u.verified?h('span',{class:'tag pos'},icon('badge-check'),' Verificado'):h('span',{class:'tag',text:'Sem selo'}),u.banned?h('span',{class:'tag neg',text:'Banido'}):h('span',{class:'tag pos',text:'Ativo'}),u.admin?h('span',{class:'tag',text:'Admin'}):null,h('span',{class:'tag',text:'Plano '+({free:'Gratuito',personal:'Personal',business:'Business',enterprise:'Enterprise'}[u.plan||'free'])}));
+          const iconBtn=(label,ico,fn,cls='')=>h('button',{type:'button',class:'adm-ibtn '+cls,title:label,'aria-label':label,onclick:fn},icon(ico),h('span',{text:label}));
+          const planSel=data.permissions.includes('plans.manage')?h('select',{class:'select adm-plan','aria-label':'Plano de '+u.name,onchange:(e)=>act('plan_set',u.id,[],{plan:e.target.value})},...[['free','Gratuito'],['personal','Personal'],['business','Business'],['enterprise','Enterprise']].map(([v,l])=>h('option',{value:v,text:l,selected:u.plan===v}))):null;
+          const actions=h('div',{class:'adm-actions'},planSel,
+            data.permissions.includes('users.verify')?iconBtn(u.verified?'Remover selo':'Verificar','badge-check',()=>act(u.verified?'unverify':'verify',u.id)):null,
+            data.permissions.includes('users.ban')?iconBtn(u.banned?'Desbanir':'Banir',u.banned?'unlock':'ban',()=>act(u.banned?'unban':'ban',u.id),u.banned?'':'danger'):null,
+            data.superAdmin&&data.permissions.includes('admins.manage')&&!u.superAdmin?iconBtn(u.admin?'Editar admin':'Tornar admin','shield',()=>adminForm(u)):null);
+          return h('article',{class:'adm-row'},identity,status,actions);
         });
         list.replaceChildren(cards.length?h('div',{class:'admin-users'},...cards):L.emptyState('users','Nenhum usuário','Não há contas para mostrar.'));
       };

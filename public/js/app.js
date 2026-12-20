@@ -2,7 +2,7 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.data.prefs.plan || 'personal';
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
@@ -11,7 +11,7 @@
   function groups() {
     const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
     return [
-      { id: 'fin', title: 'Finanças', ico: 'wallet', items: F_('lancamentos', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
+      { id: 'fin', title: 'Finanças', ico: 'wallet', items: F_('lancamentos', 'importar', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
       { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
       biz && { id: 'com', title: 'Comercial', ico: 'briefcase', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },

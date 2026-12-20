@@ -15,9 +15,10 @@ const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 const { createApiKeys } = require('./api-keys');
+const { createFinanceApi } = require('./finance-api');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html' };
+const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html' };
 
 function loadConfig(env = process.env) {
   return {
@@ -44,6 +45,7 @@ function createServer(cfg) {
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
+  const financeApi = createFinanceApi({ store });
   const apiKeys = createApiKeys({ users, store });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Síntese de voz Murf Falcon 2.1 em português brasileiro; Piper desativado para evitar downloads no Render.
@@ -175,12 +177,25 @@ function createServer(cfg) {
 
   async function api(req, res, pathname, url, m) {
     // API pública servidor-servidor: autenticação exclusiva por Bearer API Key.
-    if (pathname === '/api/v1/transactions') {
-      if (m !== 'POST') return sendJson(res, 405, { error: 'Use POST para criar lançamentos.' }, { Allow: 'POST' });
+    if (pathname.startsWith('/api/v1/')) {
+      const route = pathname.slice(8).replace(/\/$/, '');
       if (!L.api.take(clientIp(req)).ok) return sendJson(res, 429, { error: 'Limite de requisições atingido. Tente novamente em instantes.' });
       const auth = apiKeys.authenticate(req);
       if (!auth || admin.isBanned(auth.user)) return sendJson(res, 401, { error: 'API Key inválida ou revogada.' });
       if (!L.apiKey.take(auth.user.id).ok) return sendJson(res, 429, { error: 'Limite de requisições desta chave atingido.' });
+      const uid = auth.user.id; const q = Object.fromEntries(url.searchParams);
+      if (m === 'GET' && route === 'me') return sendJson(res, 200, { id: uid, name: auth.user.name, key: auth.item.name });
+      if (m === 'GET' && route === 'wallets') return sendJson(res, 200, financeApi.wallets(uid));
+      if (m === 'GET' && route === 'categories') return sendJson(res, 200, financeApi.categories(uid));
+      if (m === 'GET' && route === 'summary') return sendJson(res, 200, financeApi.summary(uid, q));
+      if (m === 'GET' && route === 'transactions') return sendJson(res, 200, financeApi.transactions(uid, q));
+      if (m === 'POST' && route === 'transactions/batch') {
+        const body = await readJson(req, res, 512 * 1024); if (!body) return;
+        const r = financeApi.importRows(uid, body.wallet_id, (Array.isArray(body.transactions) ? body.transactions : []).map((t) => ({ date: t.date, description: t.description, amount: (t.type === 'expense' || t.type === 'out' ? -1 : 1) * Number(t.amount), category: t.category })));
+        return sendJson(res, r.status, r.ok ? { ok: true, imported: r.imported, duplicates: r.duplicates, invalid: r.invalid } : { error: r.error });
+      }
+      if (route !== 'transactions') return sendJson(res, 404, { error: 'Endpoint não encontrado. Veja a documentação em /docs.' });
+      if (m !== 'POST') return sendJson(res, 405, { error: 'Use GET para listar ou POST para criar lançamentos.' }, { Allow: 'GET, POST' });
       const body = await readJson(req, res, 16 * 1024); if (!body) return;
       const result = apiKeys.createTransaction(auth, body);
       if (!result.ok) return sendJson(res, result.status, { error: result.error });
@@ -550,6 +565,11 @@ function createServer(cfg) {
 
     if (social.matches(pathname)) return social.handle(req, res, pathname, m, user, url);
 
+    if (pathname === '/api/finance/import' && m === 'POST') {
+      const b = await readJson(req, res, 1024 * 1024); if (!b) return;
+      const r = financeApi.importRows(user.id, b.walletId, b.rows);
+      return sendJson(res, r.status, r.ok ? { ok: true, imported: r.imported, duplicates: r.duplicates, invalid: r.invalid, wallet: r.wallet } : { error: r.error });
+    }
     if (pathname === '/api/data' && m === 'GET') return sendJson(res, 200, store.read(user.id));
     if (pathname === '/api/data' && m === 'PUT') {
       const b = await readJson(req, res, 4 * 1024 * 1024); if (!b) return;

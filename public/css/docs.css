@@ -1,0 +1,30 @@
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations"), url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); }
+:root{--bg:#fff;--fg:#0c0a09;--mut:#78716c;--line:rgba(12,10,9,.1);--card:#f6f6f5;--code:#0c0a09;--codefg:#f5f5f4;--or:#e34400}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0b;--fg:#fafafa;--mut:#9a9a9a;--line:rgba(255,255,255,.1);--card:#161616;--code:#141414;--codefg:#e7e5e4}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 20px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header img{height:26px;width:auto}header b{font-weight:500}header .sp{flex:1}
+header a.btn{padding:8px 16px;border-radius:12px;background:var(--fg);color:var(--bg);text-decoration:none;font-weight:500;font-size:14px}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;max-width:1080px;margin:0 auto;padding:0 20px}
+nav.side{position:sticky;top:64px;align-self:start;padding:28px 0;font-size:14px;max-height:calc(100vh - 64px);overflow:auto}
+nav.side a{display:block;padding:6px 10px;border-radius:8px;color:var(--mut);text-decoration:none}
+nav.side a:hover{background:var(--card);color:var(--fg)}
+nav.side small{display:block;margin:14px 10px 4px;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+main{padding:36px 0 90px;min-width:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:300;letter-spacing:-.045em;line-height:1.05;margin:0 0 14px}
+h2{font-size:26px;font-weight:500;letter-spacing:-.03em;margin:56px 0 10px;scroll-margin-top:76px}
+h3{font-size:17px;margin:28px 0 6px;font-weight:600}
+.lead{color:var(--mut);font-size:19px;max-width:620px}
+code{font:13.5px "JetBrains Mono",ui-monospace,Menlo,monospace;background:var(--card);padding:2px 6px;border-radius:6px}
+pre{background:var(--code);color:var(--codefg);border-radius:16px;padding:18px 20px;overflow:auto;font:13px/1.6 "JetBrains Mono",ui-monospace,Menlo,monospace;margin:12px 0}
+pre code{background:none;padding:0;color:inherit}
+.ep{display:flex;gap:10px;align-items:center;margin:34px 0 6px;font:500 14px "JetBrains Mono",ui-monospace,monospace}
+.m{padding:3px 9px;border-radius:7px;font-size:12px;font-weight:600;color:#fff}.get{background:#2f6fed}.post{background:#1f9d55}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;font-size:15px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}nav.side{position:static;padding:16px 0 0;max-height:none;display:flex;flex-wrap:wrap;gap:4px}nav.side small{display:none}}
