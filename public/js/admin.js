@@ -4,7 +4,7 @@
   const L = window.Lib, P = window.Pages;
   const PERMS = [
     ['users.read','Consultar usuários'],['users.ban','Banir e desbloquear contas'],
-    ['users.verify','Conceder ou remover selo verificado'],['admins.manage','Gerenciar administradores'],
+    ['users.verify','Conceder ou remover selo verificado'],['plans.manage','Aplicar planos Personal, Business e Enterprise'],['admins.manage','Gerenciar administradores'],
     ['servers.manage','Gerenciar servidores'],['settings.manage','Configurações globais'],['audit.read','Consultar auditoria']
   ];
   const stamp = (v) => v ? new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '—';
@@ -26,10 +26,11 @@
       const draw=()=>{const q=search.value.trim().toLowerCase();const users=data.users.filter(u=>!q||(u.name+' '+u.email).toLowerCase().includes(q));
         const cards=users.map((u)=>{
           const identity=h('div',{class:'admin-user-main'},h('div',{class:'avatar admin-avatar',text:(u.name||'?').slice(0,1).toUpperCase()}),h('div',{class:'grow'},h('b',{text:u.name}),h('p',{class:'muted',text:u.email||'Sem e-mail'}),h('small',{class:'muted',text:'Criado em '+stamp(u.createdAt)})));
-          const status=h('div',{class:'row-line gap wrap'},u.verified?h('span',{class:'tag pos'},icon('badge-check'),' Verificado'):h('span',{class:'tag',text:'Sem selo'}),u.banned?h('span',{class:'tag neg',text:'Banido'}):h('span',{class:'tag pos',text:'Ativo'}),u.admin?h('span',{class:'tag',text:'Admin'}):null);
+          const status=h('div',{class:'row-line gap wrap'},u.verified?h('span',{class:'tag pos'},icon('badge-check'),' Verificado'):h('span',{class:'tag',text:'Sem selo'}),u.banned?h('span',{class:'tag neg',text:'Banido'}):h('span',{class:'tag pos',text:'Ativo'}),u.admin?h('span',{class:'tag',text:'Admin'}):null,h('span',{class:'tag',text:'Plano: '+({free:'Gratuito',personal:'Personal',business:'Business',enterprise:'Enterprise'}[u.plan||'free'])}));
           const actions=h('div',{class:'row-line gap wrap'},
             data.permissions.includes('users.verify')?L.btn(u.premium?'Tirar Premium':'Dar Premium',{small:true,ico:'crown',onclick:()=>act(u.premium?'unpremium':'premium',u.id)}):null,
             data.permissions.includes('users.verify')?L.btn(u.verified?'Remover selo':'Verificar',{small:true,ico:'badge-check',onclick:()=>act(u.verified?'unverify':'verify',u.id)}):null,
+            data.permissions.includes('plans.manage')?L.btn('Alterar plano',{small:true,ico:'crown',onclick:async()=>{const v=await L.formModal({title:'Plano de '+u.name,fields:[{name:'plan',label:'Plano',type:'select',required:true,options:[{value:'free',label:'Gratuito'},{value:'personal',label:'Personal'},{value:'business',label:'Business'},{value:'enterprise',label:'Enterprise'}]}]});if(v)await act('plan_set',u.id,[],{plan:v.plan});}}):null,
             data.permissions.includes('users.ban')?L.btn(u.banned?'Desbanir':'Banir',{small:true,ico:u.banned?'unlock':'ban',kind:u.banned?'secondary':'danger',onclick:()=>act(u.banned?'unban':'ban',u.id)}):null,
             data.superAdmin&&data.permissions.includes('admins.manage')&&!u.superAdmin?L.btn(u.admin?'Editar admin':'Tornar admin',{small:true,ico:'shield',onclick:()=>adminForm(u)}):null);
           return h('article',{class:'panel admin-user'},identity,status,actions);
