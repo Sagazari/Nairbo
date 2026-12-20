@@ -28,7 +28,7 @@ function createAdminStore(dataDir, users) {
     if (!isAdmin(u)) return { allowed: false };
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
-      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan)?state.users[x.id].plan:'free',planExpiresAt:state.users[x.id]?.planExpiresAt||null,
+      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan) && (!state.users[x.id]?.planExpiresAt || state.users[x.id].planExpiresAt > Date.now()) ? state.users[x.id].plan : 'free',planExpiresAt:state.users[x.id]?.planExpiresAt||null,
       admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
@@ -141,7 +141,7 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  const planInfo = (u) => { const item=state.users[u.id]||{}; return { plan:PLANS.includes(item.plan)?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||(['personal','business','enterprise'].includes(state.users[u.id]?.plan) && (!state.users[u.id]?.planExpiresAt || state.users[u.id].planExpiresAt > Date.now()))), audit };
+  const planInfo = (u) => { const item=state.users[u.id]||{}; const active=PLANS.includes(item.plan) && (!item.planExpiresAt || item.planExpiresAt > Date.now()); return { plan:active?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return item.planSource==='kiwify'?active:Boolean(item.premium||active)}, audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
