@@ -1,6 +1,8 @@
 /* Visual Nairbo — linguagem ElevenLabs + Tavily: branco limpo, tipografia grande e leve, botões pílula pretos,
    cartões com fio fino, rótulos em mono, grade de pontos e brilho suave de laranja/azul. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations"), url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); }
 :root {
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-head: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
@@ -15,10 +17,10 @@
   --blue-glow: rgba(70, 139, 255, .16); --orange-glow: rgba(227, 68, 0, .14);
 }
 [data-theme="dark"] {
-  --bg: #09090b; --surface: #111113; --surface-2: #18181b; --surface-3: #232327;
-  --text: #fafafa; --text-2: #d4d4d8; --text-3: #8a8a93; --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .2);
-  --dot-c: rgba(255, 255, 255, .11); --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 14px 36px rgba(0, 0, 0, .45);
-  --blue-glow: rgba(70, 139, 255, .22); --orange-glow: rgba(227, 68, 0, .22);
+  --bg: #0b0b0b; --surface: #141414; --surface-2: #1c1c1c; --surface-3: #2a2a2a;
+  --text: #fafafa; --text-2: #d4d4d4; --text-3: #9a9a9a; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .2);
+  --dot-c: rgba(255, 255, 255, .09); --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 14px 36px rgba(0, 0, 0, .5);
+  --blue-glow: rgba(70, 139, 255, .10); --orange-glow: rgba(227, 68, 0, .10);
 }
 body { font-family: var(--font); font-weight: 400; letter-spacing: -.005em; background: var(--bg); }
 h1, h2, h3, .page-title { font-family: var(--font-head); letter-spacing: -.03em; font-weight: 500; }
@@ -106,3 +108,29 @@ kbd, .search-pill kbd { font-family: var(--mono); font-size: 11px; background: v
 .setup-banner .icon { color: var(--orange); }
 [data-theme="dark"] .content { background: radial-gradient(48% 30% at 14% -4%, rgba(227,68,0,.12), transparent 70%), radial-gradient(46% 30% at 90% -6%, rgba(70,139,255,.12), transparent 70%), var(--bg); }
 .tab.active { background: var(--surface-2) !important; }
+
+/* ---- Refino: padrão ElevenLabs (retângulos arredondados, branco no escuro, abas sublinhadas) ---- */
+body { font-size: 16px; line-height: 1.5; font-feature-settings: "cv11", "ss03"; }
+.btn { border-radius: 14px; min-height: 46px; font-size: 16px; font-weight: 500; padding-inline: 20px; }
+.btn-sm, .btn.small { min-height: 36px; border-radius: 10px; font-size: 14px; }
+.btn-primary, .btn-dark { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn-secondary, .btn-ghost { background: transparent; border: 1px solid var(--line-strong); color: var(--text); }
+.btn-secondary:hover, .btn-ghost:hover { background: var(--surface-2); }
+.create-btn { border-radius: 14px !important; }
+.icon-btn { border-radius: 12px; }
+.search-pill { border-radius: 14px; background: var(--surface); }
+.input, .select, .textarea { border-radius: 14px; background: var(--surface); border-color: var(--line); min-height: 46px; font-size: 16px; }
+.panel, .stat, .tool-card, .wallet-card, .note-card, .shortcut, .room-card { background: var(--surface); border-radius: 16px; }
+[data-theme="dark"] .panel, [data-theme="dark"] .stat { background: var(--surface); border-color: var(--line); }
+.popover, .modal-card, .modal { background: color-mix(in srgb, var(--surface-3) 88%, transparent); backdrop-filter: blur(18px); border-radius: 20px; border: 1px solid var(--line); }
+[data-theme="light"] .popover, [data-theme="light"] .modal-card, [data-theme="light"] .modal { background: var(--surface); }
+.menu-item, .popover button, .popover a { border-radius: 10px; font-size: 16px; padding-block: 11px; }
+/* Controle segmentado: caixa cinza com opção ativa mais escura */
+.segmented, .tabs { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+.segmented button, .tabs button { color: var(--text-3); font-weight: 500; border-radius: 10px; }
+.segmented button[aria-selected="true"], .tabs button[aria-selected="true"], .tabs button.active { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme="light"] .segmented button[aria-selected="true"], [data-theme="light"] .tabs button.active { background: var(--surface-2); }
+/* Listas com fio entre linhas, rótulos de coluna em caixa alta */
+.table th, th { font-family: var(--mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+tr, .row-line, .list-row { border-color: var(--line); }
+::selection { background: color-mix(in srgb, var(--orange) 35%, transparent); }
