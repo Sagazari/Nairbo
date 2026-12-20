@@ -16,6 +16,7 @@ const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 const { createApiKeys } = require('./api-keys');
 const { createFinanceApi } = require('./finance-api');
+const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html' };
@@ -80,6 +81,16 @@ function createFirebaseCallPush(env, users) {
       console.warn('[Firebase] Falha ao enviar notificação de chamada:', error.message || error);
     }
   };
+}
+
+async function readRawBody(req, limit = 128 * 1024) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new Error('Webhook excedeu o limite permitido.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function createServer(cfg) {
@@ -254,6 +265,24 @@ function createServer(cfg) {
       return sendJson(res, result.status, result.duplicate
         ? { ok: true, duplicate: true, transaction_id: result.transactionId }
         : { ok: true, duplicate: false, transaction: result.transaction });
+    }
+
+    // Webhook Kiwify: valida a assinatura HMAC-SHA1 sobre o corpo bruto antes de confiar no JSON.
+    if (pathname === '/api/webhooks/kiwify' && m === 'POST') {
+      const webhookToken = String(cfg.env.KIWIFY_WEBHOOK_TOKEN || '').trim();
+      if (!webhookToken) return sendJson(res, 503, { error: 'Webhook Kiwify ainda não configurado no servidor.' });
+      let raw;
+      try { raw = await readRawBody(req); } catch (error) { return sendJson(res, 413, { error: error.message }); }
+      const signature = url.searchParams.get('signature') || '';
+      if (!verifyKiwifySignature(raw, signature, webhookToken)) return sendJson(res, 401, { error: 'Assinatura Kiwify inválida.' });
+      let payload;
+      try { payload = JSON.parse(raw.toString('utf8')); } catch { return sendJson(res, 400, { error: 'JSON do webhook inválido.' }); }
+      const kind = eventKind(payload);
+      if (!kind) return sendJson(res, 200, { ok: true, ignored: true });
+      const plan = planFromCheckout(payload, cfg.env);
+      const result = admin.applyKiwifyEvent(payload, plan, kind);
+      if (result.status !== 200) return sendJson(res, result.status, { error: result.error });
+      return sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate) });
     }
 
     // ---------- públicas ----------
