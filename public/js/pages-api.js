@@ -25,6 +25,7 @@
       h('p', { class: 'muted', text: 'Exemplo de corpo JSON:' }),
       h('pre', { class: 'api-code', text: JSON.stringify({ type: 'income', description: 'Venda de produto', amount: 149.90, category: 'Vendas', external_id: 'pedido_1024' }, null, 2) }),
       h('p', { class: 'hint', text: 'amount é informado em reais. external_id evita registrar a mesma venda duas vezes. Se wallet_id não for informado, a primeira carteira ativa será utilizada.' }),
+      h('p', {}, h('a', { class: 'btn btn-secondary', href: '/docs', target: '_blank', rel: 'noopener' }, icon('file'), ' Abrir documentação completa da API')),
       h('p', { class: 'muted', text: 'A integração deve ser feita no servidor da loja, depois de confirmar o pagamento. Não coloque sua API Key em JavaScript público.' })
     );
 

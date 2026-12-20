@@ -1,0 +1,35 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer, loadConfig } = require('../src/server');
+
+test('API v1: leitura, lote com dedupe e importação de extrato', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nairbo-'));
+  const server = createServer(loadConfig({ NODE_ENV: 'test', DATA_DIR: dir }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Loja Teste', password: 'Segredo123' }) });
+  const cookie = reg.headers.getSetCookie()[0].split(';')[0];
+  const sess = (p, m = 'GET', b) => fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: base }, body: b ? JSON.stringify(b) : undefined });
+  const data = await (await sess('/api/data')).json();
+  const wallet = { id: 'a'.repeat(16), name: 'Conta', kind: 'conta', initial: 100000, color: 'orange' };
+  const put = await sess('/api/data', 'PUT', { baseRev: data.rev, data: { ...data.data, wallets: [{ ...(data.data.wallets[0] || {}), ...wallet }] } });
+  assert.ok(put.status < 300, 'carteira criada: ' + put.status);
+  const key = (await (await sess('/api/keys', 'POST', { name: 'Teste API' })).json()).key;
+  const api = (p, m = 'GET', b) => fetch(base + '/api/v1/' + p, { method: m, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+  assert.equal((await api('me')).status, 200);
+  const rows = [{ type: 'income', amount: 80, description: 'Pix', date: '2026-12-10' }, { type: 'expense', amount: 30.5, description: 'Mercado', date: '2026-12-11', category: 'Alimentação' }];
+  let r = await (await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: rows })).json();
+  assert.equal(r.imported, 2);
+  r = await (await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: rows })).json();
+  assert.equal(r.imported, 0); assert.equal(r.duplicates, 2);
+  const list = await (await api('transactions?type=expense')).json(); assert.equal(list.total, 1); assert.equal(list.data[0].amount, 30.5);
+  const sum = await (await api('summary?month=2026-12')).json(); assert.equal(sum.income, 80); assert.equal(sum.expenses, 30.5);
+  assert.equal(sum.wallets[0].balance, 1049.5);
+  const imp = await (await sess('/api/finance/import', 'POST', { walletId: wallet.id, rows: [{ date: '2026-12-12', description: 'Nubank Pix', amount: -12.9 }, { date: '2026-12-10', description: 'Pix', amount: 80 }] })).json();
+  assert.equal(imp.imported, 1); assert.equal(imp.duplicates, 1);
+  assert.equal((await fetch(base + '/docs')).status, 200);
+});

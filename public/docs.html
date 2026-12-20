@@ -1,0 +1,55 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API da Nairbo · Documentação</title><meta name="description" content="Integre a Nairbo ao seu sistema: leia carteiras e lançamentos, registre vendas e importe extratos pela API REST.">
+<link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/css/docs.css?v=1"></head><body>
+<header><a href="/"><img src="/assets/wordmark-ink.png" alt="Nairbo"></a><b>API</b><span class="sp"></span><a class="btn" href="/app#/api-keys">Criar chave</a></header>
+<div class="wrap"><nav class="side"><small>Começar</small><a href="#intro">Introdução</a><a href="#auth">Autenticação</a><a href="#limites">Limites</a><a href="#erros">Erros</a>
+<small>Endpoints</small><a href="#me">GET /me</a><a href="#wallets">GET /wallets</a><a href="#transactions">GET /transactions</a><a href="#create">POST /transactions</a><a href="#batch">POST /transactions/batch</a><a href="#summary">GET /summary</a><a href="#categories">GET /categories</a>
+<small>Guias</small><a href="#store">Loja virtual</a><a href="#extratos">Extratos bancários</a><a href="#bancos">Nubank e Mercado Pago</a></nav>
+<main><h1>API da Nairbo</h1><p class="lead">Leia suas carteiras e lançamentos e registre vendas automaticamente a partir do seu sistema. REST, JSON e uma chave secreta.</p>
+<h2 id="intro">Introdução</h2><p>URL base: <code>https://nairboo.onrender.com/api/v1</code>. Todas as respostas são JSON. Valores em <code>amount</code> são sempre em <b>reais</b> (ex.: <code>149.90</code>), datas no formato <code>YYYY-MM-DD</code>.</p>
+<h2 id="auth">Autenticação</h2><p>Crie uma chave em <a href="/app#/api-keys">Chaves API</a> e envie no cabeçalho <code>Authorization</code>. A chave completa aparece uma única vez; guarde em variável de ambiente no seu servidor.</p>
+<pre><code>curl https://nairboo.onrender.com/api/v1/me \
+  -H "Authorization: Bearer nb_SUA_API_KEY"</code></pre>
+<div class="note"><b>Nunca</b> coloque a chave em JavaScript de navegador, aplicativo móvel ou repositório público. Chamadas devem sair do seu servidor. Se vazar, revogue a chave e crie outra.</div>
+<h2 id="limites">Limites</h2><p>Há limite de requisições por IP e por chave. Ao exceder, a API responde <code>429</code>; aguarde alguns segundos e tente de novo. Uma conta aceita até 20.000 lançamentos e 10 chaves ativas.</p>
+<h2 id="erros">Erros</h2><table><tr><th>Código</th><th>Significado</th></tr><tr><td>400</td><td>Campo ausente ou inválido. A mensagem diz qual.</td></tr><tr><td>401</td><td>Chave inválida, revogada ou conta suspensa.</td></tr><tr><td>404</td><td>Endpoint não existe.</td></tr><tr><td>409</td><td>Limite da conta ou dados alterados durante a operação.</td></tr><tr><td>429</td><td>Muitas requisições.</td></tr></table>
+<pre><code>{ "error": "date deve estar no formato YYYY-MM-DD e ser uma data válida." }</code></pre>
+<h2>Endpoints</h2>
+<h3 id="me" style="margin-top:0"></h3>
+<div class="ep"><span class="m get">GET</span><span>/me</span></div><p>Confirma a chave e mostra a conta a que ela pertence.</p><pre><code>{ "id": "a1b2c3…", "name": "Minha Loja", "key": "Servidor da loja" }</code></pre>
+<span id="wallets"></span><div class="ep"><span class="m get">GET</span><span>/wallets</span></div><p>Lista as carteiras ativas com o saldo atual.</p><pre><code>{ "wallets": [ { "id": "9f3c…", "name": "Conta principal", "balance": 2840.55 } ] }</code></pre>
+<span id="transactions"></span><div class="ep"><span class="m get">GET</span><span>/transactions</span></div><p>Lista lançamentos, do mais recente ao mais antigo.</p><table><tr><th>Parâmetro</th><th>Descrição</th></tr><tr><td><code>from</code>, <code>to</code></td><td>Período, <code>YYYY-MM-DD</code>.</td></tr><tr><td><code>type</code></td><td><code>income</code> ou <code>expense</code>.</td></tr><tr><td><code>wallet_id</code>, <code>category</code></td><td>Filtros exatos.</td></tr><tr><td><code>limit</code>, <code>offset</code></td><td>Paginação. Padrão 50, máximo 200.</td></tr></table><pre><code>curl "https://nairboo.onrender.com/api/v1/transactions?from=2026-12-01&amp;type=income&amp;limit=20" \
+  -H "Authorization: Bearer nb_SUA_API_KEY"</code></pre><pre><code>{ "total": 41, "limit": 20, "offset": 0,
+  "data": [ { "id": "ab12…", "date": "2026-12-18", "description": "Pedido #1024",
+    "amount": 149.9, "type": "income", "category": "Vendas",
+    "wallet_id": "9f3c…", "note": "" } ] }</code></pre>
+<span id="create"></span><div class="ep"><span class="m post">POST</span><span>/transactions</span></div><p>Registra uma entrada ou saída. Use <code>external_id</code> para nunca duplicar o mesmo pedido: se você reenviar o mesmo valor, a API devolve <code>duplicate: true</code>.</p><table><tr><th>Campo</th><th>Descrição</th></tr><tr><td><code>type</code> *</td><td><code>income</code> ou <code>expense</code>.</td></tr><tr><td><code>amount</code> *</td><td>Número positivo, em reais.</td></tr><tr><td><code>description</code> *</td><td>Até 80 caracteres.</td></tr><tr><td><code>category</code></td><td>Padrão: Vendas (entrada) ou Outros (saída).</td></tr><tr><td><code>date</code></td><td>Padrão: hoje.</td></tr><tr><td><code>wallet_id</code></td><td>Padrão: primeira carteira ativa.</td></tr><tr><td><code>external_id</code></td><td>Até 120 caracteres. Garante idempotência.</td></tr></table><pre><code>curl -X POST https://nairboo.onrender.com/api/v1/transactions \
+  -H "Authorization: Bearer nb_SUA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"type":"income","amount":149.90,"description":"Pedido #1024","category":"Vendas","external_id":"pedido_1024"}'</code></pre>
+<span id="batch"></span><div class="ep"><span class="m post">POST</span><span>/transactions/batch</span></div><p>Importa vários lançamentos de uma vez (até 2.000). Lançamentos idênticos (data, valor, tipo e descrição) já existentes na carteira são ignorados.</p><pre><code>{ "wallet_id": "9f3c…",
+  "transactions": [
+    { "type": "income",  "amount": 80.00, "description": "Pix recebido", "date": "2026-12-10" },
+    { "type": "expense", "amount": 32.50, "description": "Mercado",      "date": "2026-12-11", "category": "Alimentação" }
+  ] }</code></pre><pre><code>{ "ok": true, "imported": 2, "duplicates": 0, "invalid": 0 }</code></pre>
+<span id="summary"></span><div class="ep"><span class="m get">GET</span><span>/summary?month=2026-12</span></div><p>Total de entradas, saídas, resultado e gastos por categoria do mês, mais o saldo das carteiras.</p><pre><code>{ "month": "2026-12", "income": 5200, "expenses": 3150.4, "net": 2049.6,
+  "expenses_by_category": { "Moradia": 1500, "Alimentação": 820.4 },
+  "wallets": [ { "id": "9f3c…", "name": "Conta principal", "balance": 2840.55 } ] }</code></pre>
+<span id="categories"></span><div class="ep"><span class="m get">GET</span><span>/categories</span></div><p>Categorias já usadas nos seus lançamentos.</p><pre><code>{ "categories": ["Alimentação", "Moradia", "Vendas"] }</code></pre>
+<h2 id="store">Guia: loja virtual</h2><p>Quando o pagamento for aprovado no seu backend, registre a venda. O <code>external_id</code> impede duplicar se o webhook do gateway chegar duas vezes.</p>
+<pre><code>// Node.js 18+
+const r = await fetch('https://nairboo.onrender.com/api/v1/transactions', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${process.env.NAIRBO_KEY}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ type: 'income', amount: pedido.total, description: `Pedido #${pedido.id}`, category: 'Vendas', external_id: `pedido_${pedido.id}` }),
+});
+console.log(await r.json());</code></pre>
+<pre><code># Python
+import os, requests
+r = requests.post('https://nairboo.onrender.com/api/v1/transactions',
+    headers={'Authorization': 'Bearer ' + os.environ['NAIRBO_KEY']},
+    json={'type': 'income', 'amount': 149.90, 'description': 'Pedido #1024', 'external_id': 'pedido_1024'})
+print(r.json())</code></pre>
+<h2 id="extratos">Guia: extratos bancários</h2><p>Na Nairbo, abra <b>Finanças › Importar extrato</b> e envie o CSV ou OFX do seu banco. O app reconhece as colunas, mostra uma prévia e ignora o que já existe. Para automatizar, converta o arquivo no seu sistema e envie com <code>/transactions/batch</code>.</p>
+<h2 id="bancos">Nubank e Mercado Pago</h2><p>Nubank e Mercado Pago não oferecem uma API aberta para ler a conta de pessoa física. O caminho seguro é o extrato exportado (CSV ou OFX), que a Nairbo importa direto. A leitura automática por login só é possível com um agregador regulado do Open Finance, e a Nairbo nunca pede a senha do seu banco.</p>
+</main></div></body></html>
