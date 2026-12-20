@@ -8,7 +8,7 @@
 
 /* ----- Entrar ----- */
 .auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 46%) 1fr; }
-.auth-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 40px 48px; background: #0c0c0a; color: #f6f4ef; overflow: hidden; --logo-wordmark: url("/assets/wordmark-paper.png?v=orange2"); --text-2: #c4c1b7; --text-3: #8f8c82; --pos: #4cc47a; --neg: #ff6b6b; }
+.auth-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 40px 48px; background: #0c0c0a; color: #f6f4ef; overflow: hidden; --logo-wordmark: url("/assets/wordmark-paper.png?v=novoN1"); --text-2: #c4c1b7; --text-3: #8f8c82; --pos: #4cc47a; --neg: #ff6b6b; }
 .auth-brand::before { content: ""; position: absolute; width: 520px; height: 520px; right: -180px; top: -160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 116, 22, .38), transparent); animation: drift 14s ease-in-out infinite alternate; }
 .auth-brand::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .05) 50%, transparent 60%) 0 0 / 250% 100%; animation: sweep 9s ease-in-out infinite; pointer-events: none; }
 @keyframes drift { to { transform: translate(-60px, 70px) scale(1.08); } }
