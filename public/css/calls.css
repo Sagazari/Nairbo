@@ -103,3 +103,15 @@
 @keyframes nb-pulse{50%{box-shadow:0 10px 30px rgba(31,170,89,.45)}}
 .set-prof-banner{height:90px;border-radius:12px;background:#2a2a2d center/cover no-repeat;margin:6px 0}
 .prem-note{font-size:12px;color:#ffb020}
+
+/* Perfil imersivo: a cor escolhida ocupa a tela inteira, não uma faixa decorativa. */
+body.profile-screen-open{overflow:hidden}
+.pf-screen{position:fixed;inset:0;z-index:1200;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--text);padding-bottom:env(safe-area-inset-bottom)}
+.pf-screen-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:960px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 22px 14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);font-weight:650}
+.pf-screen-close{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--text)}
+.pf-screen .pf-card{width:100%;max-width:960px;min-height:calc(100dvh - 64px);margin:0 auto;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.pf-screen .pf-banner{height:min(32vh,280px);border-radius:0 0 22px 22px}
+.pf-screen .pf-body{max-width:820px;margin:0 auto;padding:0 24px 56px}
+.pf-screen .pf-ava{margin-top:-54px}
+.pf-screen .pf-tint::after{display:none}
+@media(max-width:600px){.pf-screen-head{padding-inline:16px}.pf-screen .pf-banner{height:25vh;min-height:150px}.pf-screen .pf-body{padding-inline:18px}}
