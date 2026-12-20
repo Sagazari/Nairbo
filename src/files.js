@@ -7,6 +7,7 @@ const { newId, writeJsonAtomic, readJsonFile, ensureDir, sendJson } = require('.
 const MAX_FILE = 6 * 1024 * 1024, MAX_TOTAL = 60 * 1024 * 1024, MAX_COUNT = 300;
 const TEXT = { txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', html: 'text/html', css: 'text/css', js: 'text/javascript', py: 'text/x-python', svg: 'image/svg+xml', sql: 'application/sql', xml: 'application/xml', yml: 'text/yaml' };
 const INLINE = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const VIDEO = new Set(['video/mp4','video/webm']);
 
 function detect(name, buf) {
   const h = buf.subarray(0, 12);
@@ -15,6 +16,8 @@ function detect(name, buf) {
   if (h.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
   if (h.toString('latin1', 0, 4) === 'RIFF' && h.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
   if (h.toString('latin1', 0, 5) === '%PDF-') return 'application/pdf';
+  if (h.toString('latin1', 4, 8) === 'ftyp') return 'video/mp4';
+  if (h.toString('hex', 0, 4) === '1a45dfa3') return 'video/webm';
   const ext = path.extname(name).slice(1).toLowerCase();
   return Object.hasOwn(TEXT, ext) && !buf.includes(0) ? TEXT[ext] : null;
 }
