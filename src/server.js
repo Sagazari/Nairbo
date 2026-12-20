@@ -31,6 +31,57 @@ function loadConfig(env = process.env) {
   };
 }
 
+function createFirebaseCallPush(env, users) {
+  let messaging = null;
+  let initialized = false;
+  function getMessagingClient() {
+    if (initialized) return messaging;
+    initialized = true;
+    try {
+      let raw = String(env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+      if (!raw && env.FIREBASE_SERVICE_ACCOUNT_BASE64) raw = Buffer.from(String(env.FIREBASE_SERVICE_ACCOUNT_BASE64).trim(), 'base64').toString('utf8');
+      if (!raw) return null;
+      const credentials = JSON.parse(raw);
+      if (credentials.project_id && credentials.project_id !== 'nairbo-com') throw new Error('A conta de serviço pertence a outro projeto Firebase.');
+      const { getApps, initializeApp, cert } = require('firebase-admin/app');
+      const { getMessaging } = require('firebase-admin/messaging');
+      const app = getApps().find((item) => item.name === 'nairbo-fcm') || initializeApp({ credential: cert(credentials) }, 'nairbo-fcm');
+      messaging = getMessaging(app);
+    } catch (error) {
+      console.warn('[Firebase] FCM não inicializado:', error.message || error);
+    }
+    return messaging;
+  }
+  return async (target, call) => {
+    const tokens = [...new Set((Array.isArray(target.fcmTokens) ? target.fcmTokens : []).map((item) => typeof item === 'string' ? item : item && item.token).filter((token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096))].slice(0, 500);
+    if (!tokens.length) return;
+    const client = getMessagingClient();
+    if (!client) return;
+    try {
+      const result = await client.sendEachForMulticast({
+        tokens,
+        data: {
+          type: 'call', key: String(call.key), title: String(call.title || 'Chamada'),
+          fromName: String(call.from && call.from.name || 'Alguém'),
+          fromId: String(call.from && call.from.id || ''),
+        },
+        android: { priority: 'high', ttl: 45 * 1000 },
+      });
+      const invalid = new Set();
+      result.responses.forEach((response, index) => {
+        const code = response.error && response.error.code;
+        if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') invalid.add(tokens[index]);
+      });
+      if (invalid.size) {
+        target.fcmTokens = (target.fcmTokens || []).filter((item) => !invalid.has(typeof item === 'string' ? item : item && item.token));
+        users.save(target);
+      }
+    } catch (error) {
+      console.warn('[Firebase] Falha ao enviar notificação de chamada:', error.message || error);
+    }
+  };
+}
+
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
   const admin = createAdminStore(cfg.dataDir, users);
@@ -39,7 +90,8 @@ function createServer(cfg) {
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
   const files = createFileStore(cfg.dataDir);
-  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u) });
+  const sendCallPush = createFirebaseCallPush(cfg.env, users);
+  const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u), sendCallPush });
   const presenceCache = new Map();
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
@@ -370,6 +422,24 @@ function createServer(cfg) {
     }
 
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), verified: admin.isVerified(user), premium: admin.isPremium(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
+
+    if (pathname === '/api/push/token' && m === 'POST') {
+      const b = await readJson(req, res, 8192); if (!b) return;
+      const token = typeof b.token === 'string' ? b.token.trim() : '';
+      if (token.length < 100 || token.length > 4096) return sendJson(res, 400, { error: 'Token de notificação inválido.' });
+      user.fcmTokens = (Array.isArray(user.fcmTokens) ? user.fcmTokens : []).filter((item) => (typeof item === 'string' ? item : item && item.token) !== token);
+      user.fcmTokens.push({ token, platform: 'android', updatedAt: Date.now() });
+      user.fcmTokens = user.fcmTokens.slice(-5);
+      users.save(user);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/push/token' && m === 'DELETE') {
+      const b = await readJson(req, res, 8192); if (!b) return;
+      const token = typeof b.token === 'string' ? b.token.trim() : '';
+      user.fcmTokens = (Array.isArray(user.fcmTokens) ? user.fcmTokens : []).filter((item) => (typeof item === 'string' ? item : item && item.token) !== token);
+      users.save(user);
+      return sendJson(res, 200, { ok: true });
+    }
 
     if (pathname === '/api/keys' && m === 'GET') return sendJson(res, 200, { keys: apiKeys.list(user) });
     if (pathname === '/api/keys' && m === 'POST') {
