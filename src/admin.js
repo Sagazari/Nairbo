@@ -114,7 +114,7 @@ function createAdminStore(dataDir, users) {
       if(!can(actor,'plans.manage')) return {status:403,error:'Sem permissão para gerenciar planos.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       const plan=String(body.plan||''); if(!PLANS.includes(plan)) return {status:400,error:'Plano inválido.'};
-      state.users[target] ||= {}; state.users[target].plan=plan; state.users[target].premium=plan!=='free';
+      state.users[target] ||= {}; state.users[target].plan=plan; state.users[target].premium=plan!=='free'; state.users[target].planSource='admin'; state.users[target].planExpiresAt=null; delete state.users[target].kiwifyOrderId; delete state.users[target].kiwifySubscriptionId;
       audit(actor,'plan_set',target,plan); return {status:200,ok:true};
     }
     if(action==='grant_admin'||action==='revoke_admin'){
@@ -141,6 +141,7 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||(['personal','business','enterprise'].includes(state.users[u.id]?.plan) && (!state.users[u.id]?.planExpiresAt || state.users[u.id].planExpiresAt > Date.now()))), audit };
+  const planInfo = (u) => { const item=state.users[u.id]||{}; return { plan:PLANS.includes(item.plan)?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||(['personal','business','enterprise'].includes(state.users[u.id]?.plan) && (!state.users[u.id]?.planExpiresAt || state.users[u.id].planExpiresAt > Date.now()))), audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
