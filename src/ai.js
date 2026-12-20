@@ -21,7 +21,7 @@ const fn = (name, description, properties, required = []) => ({ name, descriptio
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
-const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa quando a pessoa pedir para criar, desenhar, gerar ou ilustrar uma imagem. Não use para apenas explicar imagens.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
+const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa. Se o pedido contiver palavras, nomes, marcas, números ou frases para aparecer na imagem, copie cada caractere exatamente como o usuário escreveu, preserve acentos e pontuação, não traduza nem parafraseie e coloque o texto solicitado entre aspas no prompt.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
 
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
@@ -255,8 +255,8 @@ function createAI({ env, dataDir, store, files, social }) {
 
   function requestsWebSearch(text) {
     const value = norm(text);
-    return /\b(pesquise|pesquisar|pesquisa|busque|buscar|procure|procurar|encontre|encontrar)\b/.test(value)
-      || /\b(na internet|na web|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje)\b/.test(value);
+    return /\b(pesquise|pesquisar|pesquisa|pesquisando|busque|buscar|busca|procure|procurar|encontre|encontrar|investigue|investigar|consulte|consultar)\b/.test(value)
+      || /\b(na internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes)\b/.test(value);
   }
 
   async function searchWeb(args, signal, send, reply) {
@@ -378,7 +378,7 @@ function createAI({ env, dataDir, store, files, social }) {
     try {
       const { data } = store.read(user.id);
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
-      const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
+      const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$|^video\/(mp4|webm)$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, IMAGE_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
