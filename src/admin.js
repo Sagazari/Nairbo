@@ -6,7 +6,7 @@ const { writeJsonAtomic, readJsonFile, ensureDir, newId } = require('./util');
 const SUPER_ADMIN_EMAIL = 'guein1488@gmail.com';
 const PERMISSIONS = ['users.read','users.ban','users.verify','plans.manage','admins.manage','servers.manage','settings.manage','audit.read'];
 const PLANS = ['free','personal','business','enterprise'];
-const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [] });
+const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [], kiwifyEvents: {} });
 
 function createAdminStore(dataDir, users) {
   const dir = path.join(dataDir, 'admin'); ensureDir(dir);
@@ -28,7 +28,7 @@ function createAdminStore(dataDir, users) {
     if (!isAdmin(u)) return { allowed: false };
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
-      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan)?state.users[x.id].plan:'free',
+      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan)?state.users[x.id].plan:'free',planExpiresAt:state.users[x.id]?.planExpiresAt||null,
       admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
@@ -41,6 +41,55 @@ function createAdminStore(dataDir, users) {
       audit:can(u,'audit.read') ? state.audit.slice(0,200) : []
     };
   }
+
+  function applyKiwifyEvent(payload, plan, kind) {
+    const orderId = String(payload.order_id || '').trim();
+    const eventType = String(payload.webhook_event_type || payload.order_status || '').trim().toLowerCase();
+    const customerEmail = String(payload.Customer?.email || payload.customer?.email || '').trim().toLowerCase();
+    const subscriptionId = String(payload.subscription_id || payload.Subscription?.id || '').trim();
+    if (!orderId && !subscriptionId) return { status: 400, error: 'Evento Kiwify sem identificador.' };
+    if (!customerEmail) return { status: 422, error: 'O webhook não trouxe o e-mail do comprador.' };
+    const targetUser = users.byEmail(customerEmail);
+    if (!targetUser) return { status: 404, error: 'Não existe uma conta Nairbo com o e-mail informado na compra.' };
+    const eventKey = (orderId || subscriptionId) + ':' + eventType;
+    if (state.kiwifyEvents[eventKey]) return { status: 200, ok: true, duplicate: true };
+    const current = state.users[targetUser.id] || {};
+    const now = Date.now();
+    if (kind === 'approved') {
+      if (!PLANS.includes(plan) || plan === 'free') return { status: 422, error: 'Não foi possível identificar o plano comprado.' };
+      const accessUntilRaw = payload.Subscription?.customer_access?.access_until || payload.Subscription?.next_payment || null;
+      const accessUntil = accessUntilRaw ? Date.parse(accessUntilRaw) : NaN;
+      state.users[targetUser.id] = {
+        ...current, plan, premium: true, planSource: 'kiwify',
+        kiwifyOrderId: orderId || current.kiwifyOrderId || '',
+        kiwifySubscriptionId: subscriptionId || current.kiwifySubscriptionId || '',
+        planExpiresAt: Number.isFinite(accessUntil) ? accessUntil : null,
+        planUpdatedAt: now
+      };
+    } else if (kind === 'revoked') {
+      if (current.planSource === 'kiwify' && (!orderId || current.kiwifyOrderId === orderId || (subscriptionId && current.kiwifySubscriptionId === subscriptionId))) {
+        state.users[targetUser.id] = { ...current, plan: 'free', premium: false, planSource: 'kiwify', planExpiresAt: null, kiwifyRevokedAt: now };
+      }
+    } else if (kind === 'canceled' || kind === 'late') {
+      if (current.planSource === 'kiwify' && subscriptionId && current.kiwifySubscriptionId === subscriptionId) {
+        const accessUntilRaw = payload.Subscription?.customer_access?.access_until || null;
+        const accessUntil = accessUntilRaw ? Date.parse(accessUntilRaw) : NaN;
+        state.users[targetUser.id] = {
+          ...current,
+          planExpiresAt: Number.isFinite(accessUntil) && accessUntil > now ? accessUntil : now,
+          planUpdatedAt: now
+        };
+      }
+    } else {
+      return { status: 400, error: 'Evento Kiwify não suportado.' };
+    }
+    state.kiwifyEvents[eventKey] = { userId: targetUser.id, kind, at: now };
+    const eventKeys = Object.keys(state.kiwifyEvents);
+    if (eventKeys.length > 5000) for (const key of eventKeys.slice(0, eventKeys.length - 5000)) delete state.kiwifyEvents[key];
+    audit({ email: 'Kiwify' }, 'kiwify_' + kind, targetUser.id, orderId || subscriptionId);
+    return { status: 200, ok: true, duplicate: false };
+  }
+
   function act(actor, body) {
     const action=String(body.action||''), target=String(body.userId||'');
     if (action==='ban'||action==='unban') {
@@ -92,6 +141,6 @@ function createAdminStore(dataDir, users) {
     }
     return {status:400,error:'Ação administrativa inválida.'};
   }
-  return { isSuper, isAdmin, can, snapshot, act, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||['personal','business','enterprise'].includes(state.users[u.id]?.plan)), audit };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>Boolean(state.users[u.id]?.verified||state.users[u.id]?.premium||(['personal','business','enterprise'].includes(state.users[u.id]?.plan) && (!state.users[u.id]?.planExpiresAt || state.users[u.id].planExpiresAt > Date.now()))), audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
