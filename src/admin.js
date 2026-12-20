@@ -99,10 +99,16 @@ function createAdminStore(dataDir, users) {
     if (!['personal','business','enterprise'].includes(plan)) return { status: 400, error: 'Selecione um plano válido.' };
     if (!allowed.includes(mimeType)) return { status: 400, error: 'Envie um comprovante JPG, PNG, WEBP ou PDF.' };
     if (!data || data.length > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { status: 400, error: 'O comprovante está vazio ou ultrapassa 2 MB.' };
+    const bytes = Buffer.from(data, 'base64');
+    const validFile = mimeType === 'image/jpeg' ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+      : mimeType === 'image/png' ? bytes.subarray(0,4).toString('hex') === '89504e47'
+      : mimeType === 'image/webp' ? bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP'
+      : bytes.subarray(0,5).toString() === '%PDF-';
+    if (!validFile) return { status: 400, error: 'O arquivo não corresponde ao formato informado.' };
     const proof = {
       id: newId(16), userId: user.id, name: String(user.name || '').slice(0,80),
       email: String(user.email || '').slice(0,120), plan,
-      amount: Number.isFinite(Number(body.amount)) ? Math.max(0, Math.min(Number(body.amount), 1_000_000)) : null,
+      amount: body.amount !== null && body.amount !== undefined && body.amount !== '' && Number.isFinite(Number(body.amount)) ? Math.max(0, Math.min(Number(body.amount), 1_000_000)) : null,
       transactionId: String(body.transactionId || '').trim().slice(0,100),
       payerName: String(body.payerName || user.name || '').trim().slice(0,100),
       filename: String(body.filename || 'comprovante').replace(/[^\w. -]/g,'').slice(0,100),
@@ -190,6 +196,6 @@ function createAdminStore(dataDir, users) {
     return {status:400,error:'Ação administrativa inválida.'};
   }
   const planInfo = (u) => { const item=state.users[u.id]||{}; const active=PLANS.includes(item.plan) && (!item.planExpiresAt || item.planExpiresAt > Date.now()); return { plan:active?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return item.planSource==='kiwify'?active:Boolean(item.premium||active)}, audit };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
