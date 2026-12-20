@@ -302,3 +302,7 @@ body.voice-screen-open{overflow:hidden}
 .ai-image-card.is-revealing.is-revealed .ai-image-result{filter:none;transform:none;opacity:1}
 .ai-image-card.is-revealing{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.ai-aurora i,.ai-aurora-sweep,.ai-shine-text,.ai-sparkdots i{animation:none}.ai-image-card.is-revealing .ai-image-result{filter:none;transform:none;opacity:1;transition:none}}
+
+/* Envio e revisão de comprovantes Pix */
+.pix-proof-card{max-width:760px;gap:14px}.pix-proof-card .field{min-width:0}.pix-proof-card input[type=file]{padding:10px}
+.admin-page .admin-users{gap:12px}.admin-page .adm-row{min-width:0}

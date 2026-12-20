@@ -6,10 +6,11 @@ const { writeJsonAtomic, readJsonFile, ensureDir, newId } = require('./util');
 const SUPER_ADMIN_EMAIL = 'guein1488@gmail.com';
 const PERMISSIONS = ['users.read','users.ban','users.verify','plans.manage','admins.manage','servers.manage','settings.manage','audit.read'];
 const PLANS = ['free','personal','business','enterprise'];
-const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [], kiwifyEvents: {} });
+const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], settings: {}, audit: [], kiwifyEvents: {}, paymentProofs: [] });
 
 function createAdminStore(dataDir, users) {
   const dir = path.join(dataDir, 'admin'); ensureDir(dir);
+  const proofsDir = path.join(dir, 'payment-proofs'); ensureDir(proofsDir);
   const file = path.join(dir, 'state.json');
   let state = readJsonFile(file, null) || DEFAULTS();
   for (const k of Object.keys(DEFAULTS())) if (!state[k]) state[k] = DEFAULTS()[k];
@@ -38,7 +39,8 @@ function createAdminStore(dataDir, users) {
       admins:superAdmin ? Object.entries(state.admins).map(([id,a])=>({id,user:users.get(id)?.name||'Conta indisponível',email:users.get(id)?.email||'',permissions:a.permissions||[]})) : [],
       servers:can(u,'servers.manage') ? state.servers : [],
       settings:can(u,'settings.manage') ? state.settings : {},
-      audit:can(u,'audit.read') ? state.audit.slice(0,200) : []
+      audit:can(u,'audit.read') ? state.audit.slice(0,200) : [],
+      paymentProofs:can(u,'plans.manage') ? state.paymentProofs.map(({ file: storedFile, ...proof }) => proof) : []
     };
   }
 
@@ -90,6 +92,48 @@ function createAdminStore(dataDir, users) {
     return { status: 200, ok: true, duplicate: false };
   }
 
+  function submitPaymentProof(user, body) {
+    const plan = String(body.plan || '');
+    const mimeType = String(body.mimeType || '').toLowerCase();
+    const data = String(body.data || '').replace(/^data:[^,]+,/, '');
+    const allowed = ['image/jpeg','image/png','image/webp','application/pdf'];
+    if (!['personal','business','enterprise'].includes(plan)) return { status: 400, error: 'Selecione um plano válido.' };
+    if (!allowed.includes(mimeType)) return { status: 400, error: 'Envie um comprovante JPG, PNG, WEBP ou PDF.' };
+    if (!data || data.length > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { status: 400, error: 'O comprovante está vazio ou ultrapassa 2 MB.' };
+    const bytes = Buffer.from(data, 'base64');
+    const validFile = mimeType === 'image/jpeg' ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+      : mimeType === 'image/png' ? bytes.subarray(0,4).toString('hex') === '89504e47'
+      : mimeType === 'image/webp' ? bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP'
+      : bytes.subarray(0,5).toString() === '%PDF-';
+    if (!validFile) return { status: 400, error: 'O arquivo não corresponde ao formato informado.' };
+    const id = newId(16);
+    const extension = { 'image/jpeg':'.jpg', 'image/png':'.png', 'image/webp':'.webp', 'application/pdf':'.pdf' }[mimeType];
+    const storedFile = id + extension;
+    try { fs.writeFileSync(path.join(proofsDir, storedFile), bytes, { flag: 'wx', mode: 0o600 }); }
+    catch { return { status: 500, error: 'Não consegui armazenar o comprovante com segurança.' }; }
+    const proof = {
+      id, file: storedFile, userId: user.id, name: String(user.name || '').slice(0,80),
+      email: String(user.email || '').slice(0,120), plan,
+      amount: body.amount !== null && body.amount !== undefined && body.amount !== '' && Number.isFinite(Number(body.amount)) ? Math.max(0, Math.min(Number(body.amount), 1_000_000)) : null,
+      transactionId: String(body.transactionId || '').trim().slice(0,100),
+      payerName: String(body.payerName || user.name || '').trim().slice(0,100),
+      filename: String(body.filename || 'comprovante').replace(/[^\w. -]/g,'').slice(0,100),
+      mimeType, status: 'pending', createdAt: Date.now()
+    };
+    state.paymentProofs.unshift(proof);
+    const removed = state.paymentProofs.splice(200);
+    for (const old of removed) { try { fs.unlinkSync(path.join(proofsDir, path.basename(old.file || ''))); } catch { /* arquivo já removido */ } }
+    audit({ email: user.email || user.name }, 'pix_proof_submitted', proof.id, plan);
+    return { status: 201, ok: true, id: proof.id };
+  }
+  function paymentProof(actor, id) {
+    if (!can(actor,'plans.manage')) return { status: 403, error: 'Sem permissão para consultar comprovantes.' };
+    const proof = state.paymentProofs.find((item) => item.id === id);
+    if (!proof) return { status: 404, error: 'Comprovante não encontrado.' };
+    let data; try { data = fs.readFileSync(path.join(proofsDir, path.basename(proof.file || ''))).toString('base64'); } catch { return { status: 404, error: 'O arquivo do comprovante não está disponível.' }; }
+    return { status: 200, dataUrl: 'data:' + proof.mimeType + ';base64,' + data, filename: proof.filename, mimeType: proof.mimeType };
+  }
+
   function act(actor, body) {
     const action=String(body.action||''), target=String(body.userId||'');
     if (action==='ban'||action==='unban') {
@@ -109,6 +153,24 @@ function createAdminStore(dataDir, users) {
       if(!can(actor,'users.verify')) return {status:403,error:'Sem permissão para conceder Premium.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       state.users[target] ||= {}; state.users[target].premium=action==='premium'; audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
+    }
+    if(action==='payment_proof_approve' || action==='payment_proof_reject') {
+      if (!can(actor,'plans.manage')) return {status:403,error:'Sem permissão para revisar comprovantes.'};
+      const proof = state.paymentProofs.find((item) => item.id === String(body.proofId || ''));
+      if (!proof) return {status:404,error:'Comprovante não encontrado.'};
+      if (proof.status !== 'pending') return {status:409,error:'Este comprovante já foi analisado.'};
+      const targetUser = users.get(proof.userId);
+      if (!targetUser) return {status:404,error:'A conta do comprador não existe mais.'};
+      if (action === 'payment_proof_approve') {
+        const now = Date.now();
+        state.users[proof.userId] = { ...(state.users[proof.userId] || {}), plan: proof.plan, premium: true, planSource: 'pix', planExpiresAt: now + 30 * 24 * 60 * 60 * 1000, planUpdatedAt: now };
+        proof.status = 'approved'; proof.reviewedAt = now; proof.reviewedBy = actor.email || actor.id;
+      } else {
+        proof.status = 'rejected'; proof.reviewedAt = Date.now(); proof.reviewedBy = actor.email || actor.id;
+        proof.reason = String(body.reason || '').trim().slice(0,240);
+      }
+      audit(actor, action, proof.userId, proof.plan + ' · ' + proof.id);
+      return {status:200,ok:true};
     }
     if(action==='plan_set'){
       if(!can(actor,'plans.manage')) return {status:403,error:'Sem permissão para gerenciar planos.'};
@@ -142,6 +204,6 @@ function createAdminStore(dataDir, users) {
     return {status:400,error:'Ação administrativa inválida.'};
   }
   const planInfo = (u) => { const item=state.users[u.id]||{}; const active=PLANS.includes(item.plan) && (!item.planExpiresAt || item.planExpiresAt > Date.now()); return { plan:active?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return item.planSource==='kiwify'?active:Boolean(item.premium||active)}, audit };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};

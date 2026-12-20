@@ -12,15 +12,19 @@
   P['api-keys'] = async () => {
     const root = h('div', { class: 'page narrow-page api-keys-page' });
     const header = h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Chaves API' }), h('p', { class: 'muted', text: 'Conecte lojas, aplicativos e sistemas externos à sua conta Nairbo.' })));
-    const notice = h('div', { class: 'callout', text: 'Sua chave dá acesso para criar lançamentos financeiros na sua conta. Nunca compartilhe a chave no navegador ou em repositórios públicos.' });
+    const notice = h('div', { class: 'callout', text: 'A chave permite ler e sincronizar os dados estruturados da sua conta, além de operar lançamentos financeiros. Trate-a como uma senha: use somente no servidor e revogue se suspeitar de vazamento.' });
     const name = h('input', { class: 'input', type: 'text', maxlength: 50, minlength: 2, required: true, placeholder: 'Ex.: Minha loja virtual', autocomplete: 'off' });
     const createButton = h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus'), ' Criar chave API');
     const form = h('form', { class: 'panel api-key-form' }, h('div', { class: 'set-head' }, h('h2', { text: 'Criar uma nova chave' }), h('p', { class: 'muted', text: 'Escolha um nome para identificar onde ela será utilizada.' })), h('label', { class: 'field' }, h('span', { text: 'Nome da chave' }), name), createButton);
     const secretBox = h('section', { class: 'panel api-key-secret', hidden: true });
     const listBox = h('section', { class: 'panel api-key-list' });
     const docs = h('section', { class: 'panel api-key-docs' },
-      h('div', { class: 'set-head' }, h('h2', { text: 'Comece a integrar' }), h('p', { class: 'muted', text: 'Quando uma compra for confirmada no seu sistema, envie um lançamento para a Nairbo.' })),
-      h('p', { class: 'muted', text: 'Endpoint para registrar uma entrada ou saída:' }),
+      h('div', { class: 'set-head' }, h('h2', { text: 'Comece a integrar' }), h('p', { class: 'muted', text: 'Conecte seu sistema aos dados da Nairbo: consulte e sincronize finanças, tarefas, notas, projetos, equipe e outros registros estruturados.' })),
+      h('p', { class: 'muted', text: 'Consultar todos os dados estruturados da conta:' }),
+      h('pre', { class: 'api-code', text: 'GET ' + location.origin + '/api/v1/data\\nAuthorization: Bearer nb_SUA_API_KEY' }),
+      h('p', { class: 'muted', text: 'Sincronizar os dados (envie a revisão atual para evitar sobrescrever alterações recentes):' }),
+      h('pre', { class: 'api-code', text: 'PUT ' + location.origin + '/api/v1/data\\nAuthorization: Bearer nb_SUA_API_KEY\\nContent-Type: application/json\\n\\n{ "baseRev": 12, "data": { ... } }' }),
+      h('p', { class: 'muted', text: 'Endpoints financeiros específicos:' }),
       h('pre', { class: 'api-code', text: 'POST ' + location.origin + '/api/v1/transactions\nAuthorization: Bearer nb_SUA_API_KEY\nContent-Type: application/json' }),
       h('p', { class: 'muted', text: 'Exemplo de corpo JSON:' }),
       h('pre', { class: 'api-code', text: JSON.stringify({ type: 'income', description: 'Venda de produto', amount: 149.90, category: 'Vendas', external_id: 'pedido_1024' }, null, 2) }),

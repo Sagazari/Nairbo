@@ -21,6 +21,12 @@ test('API v1: leitura, lote com dedupe e importação de extrato', async (t) => 
   const key = (await (await sess('/api/keys', 'POST', { name: 'Teste API' })).json()).key;
   const api = (p, m = 'GET', b) => fetch(base + '/api/v1/' + p, { method: m, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
   assert.equal((await api('me')).status, 200);
+  const apiData = await (await api('data')).json();
+  assert.ok(apiData.data && Number.isInteger(apiData.rev));
+  const sync = await api('data', 'PUT', { baseRev: apiData.rev, data: apiData.data });
+  assert.equal(sync.status, 200);
+  const stale = await api('data', 'PUT', { baseRev: apiData.rev, data: apiData.data });
+  assert.equal(stale.status, 409);
   const rows = [{ type: 'income', amount: 80, description: 'Pix', date: '2026-12-10' }, { type: 'expense', amount: 30.5, description: 'Mercado', date: '2026-12-11', category: 'Alimentação' }];
   let r = await (await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: rows })).json();
   assert.equal(r.imported, 2);

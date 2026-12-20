@@ -30,3 +30,22 @@ test('Setup Admin: Super Admin protegido, permissões delegadas no servidor, sel
     assert.equal(admin.isSuper(superUser),true);
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('Setup Admin: comprovante Pix é privado e a aprovação libera o plano por 30 dias', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nairbo-pix-'));
+  try {
+    const users=createUsers(dir);
+    const adminUser=users.create({name:'Super',email:'guein1488@gmail.com',emailVerified:true});
+    const buyer=users.create({name:'Comprador',email:'buyer@example.com',emailVerified:true});
+    const admin=createAdminStore(dir,users);
+    const data=Buffer.from('%PDF-1.4 comprovante de teste').toString('base64');
+    const submitted=admin.submitPaymentProof(buyer,{plan:'enterprise',mimeType:'application/pdf',data,filename:'pix.pdf',amount:'199.90'});
+    assert.equal(submitted.status,201);
+    const snapshot=admin.snapshot(adminUser);
+    assert.equal(snapshot.paymentProofs[0].status,'pending');
+    assert.equal(admin.paymentProof(adminUser,submitted.id).mimeType,'application/pdf');
+    assert.equal(admin.act(adminUser,{action:'payment_proof_approve',proofId:submitted.id,userId:buyer.id}).status,200);
+    assert.equal(admin.planInfo(buyer).plan,'enterprise');
+    assert.equal(admin.isPremium(buyer),true);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});

@@ -248,6 +248,14 @@ function createServer(cfg) {
       if (!L.apiKey.take(auth.user.id).ok) return sendJson(res, 429, { error: 'Limite de requisições desta chave atingido.' });
       const uid = auth.user.id; const q = Object.fromEntries(url.searchParams);
       if (m === 'GET' && route === 'me') return sendJson(res, 200, { id: uid, name: auth.user.name, key: auth.item.name });
+      if (m === 'GET' && route === 'data') return sendJson(res, 200, store.read(uid));
+      if (m === 'PUT' && route === 'data') {
+        const body = await readJson(req, res, 4 * 1024 * 1024); if (!body) return;
+        const cleanData = sanitize(body.data);
+        if (!cleanData.ok) return sendJson(res, 400, { error: 'Dados inválidos para sincronização (' + cleanData.error + ').' });
+        const saved = store.write(uid, cleanData.data, Number.isInteger(body.baseRev) ? body.baseRev : -1);
+        return sendJson(res, saved.conflict ? 409 : 200, { data: saved.data, rev: saved.rev, conflict: saved.conflict });
+      }
       if (m === 'GET' && route === 'wallets') return sendJson(res, 200, financeApi.wallets(uid));
       if (m === 'GET' && route === 'categories') return sendJson(res, 200, financeApi.categories(uid));
       if (m === 'GET' && route === 'summary') return sendJson(res, 200, financeApi.summary(uid, q));
@@ -468,6 +476,18 @@ function createServer(cfg) {
       user.fcmTokens = (Array.isArray(user.fcmTokens) ? user.fcmTokens : []).filter((item) => (typeof item === 'string' ? item : item && item.token) !== token);
       users.save(user);
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/payment-proofs' && m === 'POST') {
+      const body = await readJson(req, res, 3_200_000); if (!body) return;
+      const result = admin.submitPaymentProof(user, body);
+      return result.status === 201 ? sendJson(res, 201, { ok: true, id: result.id }) : sendJson(res, result.status, { error: result.error });
+    }
+    if (pathname.startsWith('/api/admin/payment-proofs/') && m === 'GET') {
+      const id = pathname.slice('/api/admin/payment-proofs/'.length);
+      if (!/^[a-f0-9]{16}$/.test(id)) return sendJson(res, 404, { error: 'Comprovante não encontrado.' });
+      const result = admin.paymentProof(user, id);
+      return result.status === 200 ? sendJson(res, 200, result) : sendJson(res, result.status, { error: result.error });
     }
 
     if (pathname === '/api/keys' && m === 'GET') return sendJson(res, 200, { keys: apiKeys.list(user) });

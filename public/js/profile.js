@@ -20,8 +20,15 @@
       p.pronouns ? h('div', { class: 'muted pf-pron', text: p.pronouns }) : null,
       p.bio ? h('p', { class: 'pf-bio', text: p.bio }) : null,
       h('div', { class: 'muted pf-since', text: 'No Nairbo desde ' + new Date(p.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }));
-    const box = h('div', { class: 'pf-card' }, banner, body); if (bg && p.premium) { box.style.setProperty('--pf-bg', bg); box.classList.add('pf-tint'); }
-    modal({ title: 'Perfil', body: box });
+    const box = h('div', { class: 'pf-card pf-full-card' }, banner, body);
+    const screen = h('div',{class:'pf-screen',role:'dialog','aria-modal':'true','aria-label':'Perfil de '+p.name});
+    const close = () => { screen.remove(); document.body.classList.remove('profile-screen-open'); document.removeEventListener('keydown',onKey); };
+    const onKey = (event) => { if(event.key==='Escape') close(); };
+    const closeButton = h('button',{type:'button',class:'pf-screen-close','aria-label':'Fechar perfil',onclick:close},icon('x'));
+    screen.append(h('header',{class:'pf-screen-head'},h('span',{text:'Perfil'}),closeButton),box);
+    if (bg && p.premium) { screen.style.background=bg; screen.style.setProperty('--pf-bg',bg); box.style.setProperty('--pf-bg',bg); box.classList.add('pf-tint'); }
+    screen.addEventListener('click',(event)=>{if(event.target===screen)close();});
+    document.body.classList.add('profile-screen-open'); document.body.append(screen); document.addEventListener('keydown',onKey); closeButton.focus();
   }
 
   // ---- avisos: menções (estilo Discord) e chamadas tocando ----
