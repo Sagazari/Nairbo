@@ -266,10 +266,9 @@ function createAI({ env, dataDir, store, files, social }) {
     send({ t: 'websearch', phase: 'start', query });
     const apiKey = String(env.TAVILY_API_KEY || '').trim();
     if (!apiKey) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
-    // Tavily Search API recebe api_key no JSON do POST.
-    const payload = { api_key: apiKey, query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
+    const payload = { query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
     if (['day', 'week', 'month', 'year'].includes(args.periodo)) payload.time_range = args.periodo;
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + apiKey };
     const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]) });
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).slice(0, 1200);
