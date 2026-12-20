@@ -188,7 +188,7 @@
       if (!wallet) return toast('A carteira de demonstração não foi encontrada nesta conta ou está arquivada. Nenhum lançamento foi feito.', { error: true });
       if (!confirm('Adicionar uma entrada FICTÍCIA de R$ 3,00 à carteira ' + wallet.name + '? Isso altera o saldo e o histórico dessa carteira.')) return;
       try {
-        const response = await fetch('/api/finance/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ walletId: demoWalletId, rows: [{ date: F.today(), description: 'Entrada fictícia — teste da API', amount: 3, category: 'Teste' }] }) });
+        const response = await fetch('/api/finance/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ walletId: demoWalletId, rows: [{ date: F.today(), description: 'Entrada fictícia — teste da API ' + Date.now(), amount: 3, category: 'Teste' }] }) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) throw new Error(result.error || 'Não foi possível registrar o lançamento.');
         toast('Entrada fictícia de R$ 3,00 registrada na carteira de demonstração.');
