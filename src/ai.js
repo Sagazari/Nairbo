@@ -185,7 +185,7 @@ function createAI({ env, dataDir, store, files, social }) {
           // Limite só para obter os cabeçalhos. Depois disso, o streaming pode continuar
           // pelo tempo necessário sem cortar respostas longas do Fathic.
           const requestAbort = new AbortController();
-          const timeout = setTimeout(() => requestAbort.abort(), 12_000);
+          const timeout = setTimeout(() => requestAbort.abort(), 45_000);
           try {
             res = await fetch(`${base}/models/${candidates[m]}:streamGenerateContent?alt=sse`, {
               method: 'POST',

@@ -33,6 +33,8 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: TAVILY_API_KEY
+        sync: false
       - key: AZURE_SPEECH_KEY
         sync: false
       - key: AZURE_SPEECH_REGION
