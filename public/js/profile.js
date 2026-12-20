@@ -64,3 +64,17 @@
   };
   window.Profile = { card, premiumIcon, grad };
 })();
+
+/* No APK: barra de status e de navegação do Android seguem a cor do tema (como Discord). */
+(function () {
+  if (!window.NairboNative) return;
+  const hex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('') : '#0b0b0b'; };
+  const sync = () => {
+    try {
+      const bg = hex(getComputedStyle(document.body).backgroundColor); const light = document.documentElement.getAttribute('data-theme') === 'light';
+      window.NairboNative.postMessage(JSON.stringify({ type: 'theme', color: bg, light }));
+    } catch { /* fora do app */ }
+  };
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  window.addEventListener('load', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); }); sync();
+})();

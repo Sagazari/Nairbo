@@ -84,12 +84,27 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         try {
         FrameLayout root = new FrameLayout(this);
+        rootView = root;
         web = new WebView(this);
         root.addView(web);
         // Conteúdo ocupa a tela inteira; o teclado continua podendo redimensionar o WebView.
         root.setFitsSystemWindows(false);
+        // Barras do sistema visíveis, na cor do tema (como Discord). O conteúdo fica entre elas,
+        // então o WebView não precisa somar safe-area por conta própria.
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom, left, right;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                top = i.top; bottom = i.bottom; left = i.left; right = i.right;
+            } else {
+                top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
+            }
+            v.setPadding(left, top, right, bottom);
+            return insets;
+        });
         setContentView(root);
-        root.post(this::enableImmersiveFullscreen);
+        applySystemBars(0xFF0B0B0B, false);
 
         if (!BuildConfig.API_URL.startsWith("https://")) {
             web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'><h2>Falta o endereço do servidor</h2><p>Defina a variável <b>NAIRBO_API_URL</b> no GitHub (https://...) e gere o APK de novo.</p>", "text/html", "utf-8", null);
@@ -145,7 +160,7 @@ public class MainActivity extends Activity {
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) { callback.onCustomViewHidden(); return; }
-                customView = view; customCallback = callback;
+                customView = view; customCallback = callback; customViewShown = true; enableImmersiveFullscreen();
                 view.setBackgroundColor(Color.BLACK);
                 ((FrameLayout) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(-1, -1));
                 web.setVisibility(View.GONE);
@@ -155,7 +170,7 @@ public class MainActivity extends Activity {
             public void onHideCustomView() {
                 if (customView == null) return;
                 ((FrameLayout) getWindow().getDecorView()).removeView(customView);
-                customView = null; web.setVisibility(View.VISIBLE);
+                customView = null; customViewShown = false; web.setVisibility(View.VISIBLE); applySystemBars(barColor, barLight);
                 if (customCallback != null) customCallback.onCustomViewHidden();
                 customCallback = null;
             }
@@ -229,7 +244,34 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Esconde status e navegação para uma experiência realmente em tela cheia. */
+    private FrameLayout rootView;
+    private boolean customViewShown = false;
+    private int barColor = 0xFF0B0B0B; private boolean barLight = false;
+
+    /** Pinta status e navegação com a cor do tema do site e escolhe ícones claros ou escuros. */
+    private void applySystemBars(int color, boolean lightIcons) {
+        barColor = color; barLight = lightIcons;
+        try {
+            getWindow().setStatusBarColor(color);
+            getWindow().setNavigationBarColor(color);
+            if (rootView != null) rootView.setBackgroundColor(color);
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController c = getWindow().getInsetsController();
+                if (c != null) {
+                    c.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                    int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    c.setSystemBarsAppearance(lightIcons ? m : 0, m);
+                }
+            } else {
+                int f = View.SYSTEM_UI_FLAG_VISIBLE;
+                if (lightIcons && Build.VERSION.SDK_INT >= 23) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (lightIcons && Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(f);
+            }
+        } catch (RuntimeException ignored) { /* janela ainda não pronta */ }
+    }
+
+    /** Esconde status e navegação (usado só em vídeo/prévia em tela cheia). */
     private void enableImmersiveFullscreen() {
         try {
             if (getWindow() == null || getWindow().getDecorView() == null) return;
@@ -264,7 +306,7 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && getWindow() != null) getWindow().getDecorView().post(this::enableImmersiveFullscreen);
+        if (hasFocus && customViewShown && getWindow() != null) getWindow().getDecorView().post(this::enableImmersiveFullscreen);
     }
 
     private boolean isOurs(Uri url) {
@@ -318,6 +360,11 @@ public class MainActivity extends Activity {
                 } catch (RuntimeException ignored) {
                     // sem permissão de microfone ou app em segundo plano: a chamada segue só enquanto o app estiver aberto
                 }
+                break;
+            }
+            case "theme": {
+                String hex = message.optString("color", "#0b0b0b");
+                try { applySystemBars(Color.parseColor(hex), message.optBoolean("light", false)); } catch (IllegalArgumentException ignored) { /* cor inválida */ }
                 break;
             }
             case "audio": setSpeaker(message.optBoolean("end") ? null : message.optBoolean("speaker", true)); break;
