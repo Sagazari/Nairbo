@@ -10,6 +10,7 @@ const DEFAULTS = () => ({ superAdminId: '', admins: {}, users: {}, servers: [], 
 
 function createAdminStore(dataDir, users) {
   const dir = path.join(dataDir, 'admin'); ensureDir(dir);
+  const proofsDir = path.join(dir, 'payment-proofs'); ensureDir(proofsDir);
   const file = path.join(dir, 'state.json');
   let state = readJsonFile(file, null) || DEFAULTS();
   for (const k of Object.keys(DEFAULTS())) if (!state[k]) state[k] = DEFAULTS()[k];
@@ -39,7 +40,7 @@ function createAdminStore(dataDir, users) {
       servers:can(u,'servers.manage') ? state.servers : [],
       settings:can(u,'settings.manage') ? state.settings : {},
       audit:can(u,'audit.read') ? state.audit.slice(0,200) : [],
-      paymentProofs:can(u,'plans.manage') ? state.paymentProofs.map(({ data, ...proof }) => proof) : []
+      paymentProofs:can(u,'plans.manage') ? state.paymentProofs.map(({ file: storedFile, ...proof }) => proof) : []
     };
   }
 
@@ -105,17 +106,23 @@ function createAdminStore(dataDir, users) {
       : mimeType === 'image/webp' ? bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP'
       : bytes.subarray(0,5).toString() === '%PDF-';
     if (!validFile) return { status: 400, error: 'O arquivo não corresponde ao formato informado.' };
+    const id = newId(16);
+    const extension = { 'image/jpeg':'.jpg', 'image/png':'.png', 'image/webp':'.webp', 'application/pdf':'.pdf' }[mimeType];
+    const storedFile = id + extension;
+    try { fs.writeFileSync(path.join(proofsDir, storedFile), bytes, { flag: 'wx', mode: 0o600 }); }
+    catch { return { status: 500, error: 'Não consegui armazenar o comprovante com segurança.' }; }
     const proof = {
-      id: newId(16), userId: user.id, name: String(user.name || '').slice(0,80),
+      id, file: storedFile, userId: user.id, name: String(user.name || '').slice(0,80),
       email: String(user.email || '').slice(0,120), plan,
       amount: body.amount !== null && body.amount !== undefined && body.amount !== '' && Number.isFinite(Number(body.amount)) ? Math.max(0, Math.min(Number(body.amount), 1_000_000)) : null,
       transactionId: String(body.transactionId || '').trim().slice(0,100),
       payerName: String(body.payerName || user.name || '').trim().slice(0,100),
       filename: String(body.filename || 'comprovante').replace(/[^\w. -]/g,'').slice(0,100),
-      mimeType, data, status: 'pending', createdAt: Date.now()
+      mimeType, status: 'pending', createdAt: Date.now()
     };
     state.paymentProofs.unshift(proof);
-    state.paymentProofs = state.paymentProofs.slice(0,500);
+    const removed = state.paymentProofs.splice(200);
+    for (const old of removed) { try { fs.unlinkSync(path.join(proofsDir, path.basename(old.file || ''))); } catch { /* arquivo já removido */ } }
     audit({ email: user.email || user.name }, 'pix_proof_submitted', proof.id, plan);
     return { status: 201, ok: true, id: proof.id };
   }
@@ -123,7 +130,8 @@ function createAdminStore(dataDir, users) {
     if (!can(actor,'plans.manage')) return { status: 403, error: 'Sem permissão para consultar comprovantes.' };
     const proof = state.paymentProofs.find((item) => item.id === id);
     if (!proof) return { status: 404, error: 'Comprovante não encontrado.' };
-    return { status: 200, dataUrl: 'data:' + proof.mimeType + ';base64,' + proof.data, filename: proof.filename, mimeType: proof.mimeType };
+    let data; try { data = fs.readFileSync(path.join(proofsDir, path.basename(proof.file || ''))).toString('base64'); } catch { return { status: 404, error: 'O arquivo do comprovante não está disponível.' }; }
+    return { status: 200, dataUrl: 'data:' + proof.mimeType + ';base64,' + data, filename: proof.filename, mimeType: proof.mimeType };
   }
 
   function act(actor, body) {
