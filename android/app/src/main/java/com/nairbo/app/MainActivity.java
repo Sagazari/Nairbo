@@ -243,7 +243,7 @@ public class MainActivity extends Activity {
     private void syncFcmToken() {
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
-            String js = "fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).catch(()=>{});";
+            String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
             runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
         });
     }
