@@ -52,6 +52,7 @@ import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
@@ -78,6 +79,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private static final int PERMISSION_MEDIA = 20;
     private static final int PERMISSION_NOTIFICATIONS = 21;
+    private String pendingCallKey;
+    private String pendingCallTitle;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -104,6 +107,7 @@ public class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+        receiveCallIntent(getIntent());
         applySystemBars(0xFF0B0B0B, false);
 
         if (!BuildConfig.API_URL.startsWith("https://")) {
@@ -123,6 +127,13 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return fromApk(request);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                syncFcmToken();
+                dispatchPendingCall();
             }
 
             @Override
@@ -227,6 +238,40 @@ public class MainActivity extends Activity {
         message.setTextColor(Color.WHITE);
         message.setBackgroundColor(Color.rgb(18, 18, 18));
         setContentView(message);
+    }
+
+    private void syncFcmToken() {
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+            if (token == null || token.isEmpty()) return;
+            String js = "fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).catch(()=>{});";
+            runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+        });
+    }
+
+    private void receiveCallIntent(Intent intent) {
+        if (intent == null) return;
+        String key = intent.getStringExtra("nairbo_call_key");
+        if (key == null || key.isEmpty()) return;
+        pendingCallKey = key;
+        pendingCallTitle = intent.getStringExtra("nairbo_call_title");
+    }
+
+    private void dispatchPendingCall() {
+        if (web == null || pendingCallKey == null || pendingCallKey.isEmpty()) return;
+        String key = JSONObject.quote(pendingCallKey);
+        String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
+        String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
+        web.evaluateJavascript(js, null);
+        pendingCallKey = null;
+        pendingCallTitle = null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        receiveCallIntent(intent);
+        dispatchPendingCall();
     }
 
     private void setupNotificationChannel() {
@@ -534,7 +579,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        stopService(new Intent(this, CallService.class));
+        // Não pare o serviço de chamada ao destruir a Activity: a chamada pode continuar em segundo plano.
         super.onDestroy();
     }
 
