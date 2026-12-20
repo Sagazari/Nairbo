@@ -90,9 +90,18 @@
     ['enterprise', 'Enterprise', 'R$ 199,90', '/mês', 'Governança, controle e gestão para grandes organizações.', ['Tudo do Business', 'Empresas e filiais', 'Matriz de funções e permissões', 'Biblioteca de políticas', 'Auditoria exportável', 'Setup organizacional detalhado', 'Instruções próprias para a IA', 'Controle do que a IA pode ver e fazer'], ['SSO (SAML) e SCIM', 'Verificação em duas etapas', 'Permissões por usuário nos módulos', 'Retenção e residência de dados', 'Suporte com SLA']],
   ];
   P.planos = (ctx) => {
-    const cur = S.data.prefs.plan || 'personal';
+    const cur = S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
     const join = h('section', { class: 'panel join-card', id: 'entrar-membro' }, h('div', { class: 'join-head' }, h('span', { class: 'join-ico' }, icon('user-plus')), h('div', { class: 'grow' }, h('h2', { text: 'Entrar como Membro' }), h('p', { class: 'muted', text: 'Foi chamado para uma sala? Entre sem escolher plano: basta aceitar o convite.' })),
       L.btn(P._join ? 'Esconder convites' : `Ver convites (${window.Rooms.invites.length})`, { kind: 'primary', onclick: async () => { P._join = !P._join; if (P._join) await window.Rooms.notifications(true).catch(() => {}); ctx.rerender(); } })), P._join ? window.People.inviteList(ctx.go, ctx.rerender) : null);
+    const proofPlan = h('select',{class:'select'},[['personal','Personal'],['business','Business'],['enterprise','Enterprise']].map(([v,l])=>h('option',{value:v,text:l}))); proofPlan.value=cur;
+    const proofFile=h('input',{class:'input',type:'file',accept:'image/jpeg,image/png,image/webp,application/pdf'});
+    const proofAmount=h('input',{class:'input',type:'number',min:'0',step:'0.01',placeholder:'Valor pago em R$ (opcional)'});
+    const proofId=h('input',{class:'input',type:'text',maxLength:100,placeholder:'ID da transação (opcional)'});
+    const proofPayer=h('input',{class:'input',type:'text',maxLength:100,placeholder:'Nome de quem fez o Pix'});
+    const proofStatus=h('p',{class:'hint',role:'status'});
+    const proofCard=h('section',{class:'panel pix-proof-card'},h('div',{class:'set-head'},h('h2',{text:'Enviar comprovante Pix'}),h('p',{class:'muted',text:'Se você pagou por Pix e precisa de conferência manual, envie o comprovante. A equipe analisará no Setup Admin.'})),
+      UI.field('Plano relacionado',proofPlan),UI.field('Comprovante (JPG, PNG, WEBP ou PDF)',proofFile),UI.field('Valor pago',proofAmount),UI.field('Nome do pagador',proofPayer),UI.field('ID da transação',proofId),
+      L.btn('Enviar comprovante',{kind:'primary',onclick:async(e)=>{const file=proofFile.files&&proofFile.files[0];if(!file){toast('Escolha o comprovante Pix primeiro.',{error:true});return;}if(file.size>2*1024*1024){toast('O arquivo precisa ter até 2 MB.',{error:true});return;}const btn=e.currentTarget;btn.disabled=true;try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Não consegui ler o comprovante.'));reader.readAsDataURL(file);});await api('POST','/api/payment-proofs',{plan:proofPlan.value,mimeType:file.type,data,filename:file.name,amount:proofAmount.value||null,transactionId:proofId.value,payerName:proofPayer.value});proofStatus.textContent='Comprovante enviado. Aguarde a análise no Setup Admin.';proofFile.value='';proofAmount.value='';proofId.value='';toast('Comprovante enviado para análise.');}catch(err){toast(err.message||'Não consegui enviar o comprovante.',{error:true});}finally{btn.disabled=false;}}}),proofStatus);
     return page('Planos', 'Conheça os planos e escolha como contratar.', [], join, h('div', { class: 'plan-grid' }, PLANS.map(([id, name, price, per, desc, now, soon]) => h('section', { class: 'panel plan-card' + (id === cur ? ' selected' : '') }, h('div', { class: 'plan-top' }, h('h2', { text: name }), id === cur ? h('span', { class: 'tag pos', text: 'Atual' }) : null), h('p', { class: 'muted', text: desc }), h('p', { class: 'plan-price' }, price, h('small', { text: per })),
       L.btn('Assinar ' + name, { kind: 'primary', onclick: async () => {
         try {
@@ -101,7 +110,7 @@
           window.location.assign(result.url);
         } catch (e) { toast(e.message || 'Não foi possível abrir o checkout.', { error: true }); }
       } }),
-      h('ul', { class: 'plan-list' }, now.map((t) => h('li', {}, icon('check'), t))), h('p', { class: 'plan-group-title', text: 'Em breve' }), h('ul', { class: 'plan-list soon' }, soon.map((t) => h('li', {}, icon('timer'), t)))))));
+      h('ul', { class: 'plan-list' }, now.map((t) => h('li', {}, icon('check'), t))), h('p', { class: 'plan-group-title', text: 'Em breve' }), h('ul', { class: 'plan-list soon' }, soon.map((t) => h('li', {}, icon('timer'), t))))),proofCard));
   };
 
   // ---------- Setup ----------
