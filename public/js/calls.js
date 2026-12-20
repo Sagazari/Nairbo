@@ -249,7 +249,7 @@
       try {
         const reg = S && (S.reg || (S.reg = await registration())); if (!reg || !lk) return; const lp = lk.localParticipant;
         const actions = [{ action: 'mute', title: lp.isMicrophoneEnabled ? 'Mutar' : 'Ativar mic' }]; if (lp.isScreenShareEnabled) actions.push({ action: 'stopshare', title: 'Parar tela' }); actions.push({ action: 'leave', title: 'Sair' });
-        await reg.showNotification('Nairbo Calls · ' + S.title, { body: (lp.isMicrophoneEnabled ? 'Microfone ligado' : 'Microfone mutado') + (lp.isScreenShareEnabled ? ' · compartilhando a tela' : '') + ' · toque para voltar', tag: 'nb-call', renotify: false, requireInteraction: true, silent: true, icon: '/assets/mark-paper.png?v=orange2', actions });
+        await reg.showNotification('Nairbo Calls · ' + S.title, { body: (lp.isMicrophoneEnabled ? 'Microfone ligado' : 'Microfone mutado') + (lp.isScreenShareEnabled ? ' · compartilhando a tela' : '') + ' · toque para voltar', tag: 'nb-call', renotify: false, requireInteraction: true, silent: true, icon: '/assets/mark-paper.png?v=novoN1', actions });
       } catch { /* notificação é opcional */ }
     }, 250);
   }
