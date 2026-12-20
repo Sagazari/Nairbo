@@ -134,3 +134,25 @@ body { font-size: 16px; line-height: 1.5; font-feature-settings: "cv11", "ss03";
 .table th, th { font-family: var(--mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
 tr, .row-line, .list-row { border-color: var(--line); }
 ::selection { background: color-mix(in srgb, var(--orange) 35%, transparent); }
+
+/* ---- Passe aconchegante: neutro de verdade (sem laranja nos estados), mais respiro e cantos grandes ---- */
+.ai-page .composer, .composer { border-radius: 26px; padding: 14px 14px 12px; }
+.ai-page .composer:focus-within, .composer:focus-within, .composer.drag, .d-composer:focus-within {
+  border-color: var(--line-strong) !important; box-shadow: 0 0 0 5px color-mix(in srgb, var(--text) 6%, transparent), var(--shadow) !important; }
+.suggest, .idea { border-radius: 18px; padding: 14px 18px; font-size: 15.5px; line-height: 1.4; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+.suggest .icon, .idea .icon, .suggest svg, .idea svg { color: var(--text-3) !important; }
+.suggest:hover, .idea:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.ai-hero { gap: 18px; padding-block: 28px 12px; }
+.ai-hero h1 { font-size: clamp(32px, 8vw, 54px); font-weight: 300; letter-spacing: -.045em; line-height: 1.08; }
+.page { padding-block: 28px; } .page-head { margin-bottom: 26px; }
+.panel { padding: 22px; } .panel + .panel, .stack > * + * { margin-top: 4px; }
+.tab.active, .nav-link.active { background: var(--surface-2); color: var(--text); box-shadow: none; }
+.tab.active .icon, .nav-link.active .icon { color: var(--text); }
+.tab { font-weight: 500; }
+.send, .voice-action, .ai-page .send, .composer .send { background: var(--text) !important; color: var(--bg) !important; }
+.bubble { line-height: 1.65; font-size: 16.5px; }
+.msg-user .bubble, .user .bubble { background: var(--surface-2); border-radius: 20px 20px 6px 20px; padding: 12px 16px; }
+.round, .icon-btn { color: var(--text-2); }
+a.link, .link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+[data-theme="dark"] .bg-fx { opacity: .35; }
+.tab.active{background:var(--surface-2)!important}.tab.active::before,.tab.active::after{background:transparent!important}
