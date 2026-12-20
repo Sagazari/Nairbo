@@ -256,8 +256,8 @@ function createAI({ env, dataDir, store, files, social }) {
   function requestsWebSearch(text) {
     const value = norm(text);
     // Intenção explícita em português e inglês; não depende de o modelo decidir chamar a ferramenta.
-    return /\\b(pesquis\\w*|busc\\w*|procur\\w*|encontr\\w*|investig\\w*|consult\\w*|search\\w*|look\\s*up)\\b/.test(value)
-      || /\\b(tavily|na internet|pela internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes|dados atualizados)\\b/.test(value);
+    return /\b(pesquis\w*|busc\w*|procur\w*|encontr\w*|investig\w*|consult\w*|search\w*|look\s*up)\b/.test(value)
+      || /\b(tavily|na internet|pela internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes|dados atualizados)\b/.test(value);
   }
 
   async function searchWeb(args, signal, send, reply) {
