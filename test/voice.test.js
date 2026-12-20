@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe } = require('../src/voice');
 
 test('remove emojis e normaliza espaços antes de falar', () => {
-  assert.equal(cleanSpeechText('Oi 😊  tudo bem? 👍🏽 🇧🇷 1️⃣ ok'), 'Oi tudo bem? 1 ok');
+  assert.equal(cleanSpeechText('Oi 😊  tudo bem? 👍🏽 🇧🇷 1️⃣ ok'), 'Oi tudo bem? um ok');
 });
 
 test('explica o bloqueio de atividade incomum da ElevenLabs', () => {
@@ -63,4 +63,11 @@ test('Murf Falcon 2.1: resolve Benicio no catálogo pt-BR e recebe áudio MP3 em
   assert.equal(calls[1].url, 'https://global.api.murf.ai/v1/speech/stream');
   assert.equal(calls[1].headers['api-key'], 'secret');
   assert.deepEqual(JSON.parse(calls[1].body), { text: 'Olá', voiceId: 'Benicio', locale: 'pt-BR', model: 'falcon-2.1', format: 'MP3' });
+});
+
+test('humaniza texto para fala: valores, números, markdown e links', () => {
+  const { cleanSpeechText: c } = require('../src/voice');
+  assert.equal(c('Você gastou **R$ 1.234,50** hoje.'), 'Você gastou mil duzentos e trinta e quatro reais e cinquenta centavos hoje.');
+  assert.equal(c('Veja [o relatório](https://x.com/a) e 2.500.000 itens'), 'Veja o relatório e dois milhões e quinhentos mil itens');
+  assert.match(c('- item um\n- item dois'), /^item um, item dois$/);
 });

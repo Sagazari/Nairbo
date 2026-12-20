@@ -75,6 +75,23 @@
 
     // Aparência e privacidade
     const th = S.data.prefs.theme || 'system';
+    // Voz do Scup: escolha entre as vozes pt-BR disponíveis e ouça uma prévia.
+    const voiceSel = h('select', { class: 'select', 'aria-label': 'Voz do Scup' }, h('option', { value: '', text: 'Carregando vozes…' }));
+    const voiceMsg = h('p', { class: 'muted' });
+    api('GET', '/api/voice/voices').then((r) => {
+      let saved = ''; try { saved = localStorage.getItem('nb.voice') || ''; } catch { /* sem armazenamento */ }
+      voiceSel.replaceChildren(h('option', { value: '', text: 'Padrão do Nairbo' }), ...(r.voices || []).map((v) => h('option', { value: v.id, text: v.name + (v.gender ? ' · ' + v.gender : ''), selected: v.id === saved })));
+      if (!(r.voices || []).length) voiceMsg.textContent = 'Nenhuma voz disponível. Confira a MURF_API_KEY no servidor.';
+    }).catch(() => { voiceSel.replaceChildren(h('option', { value: '', text: 'Padrão do Nairbo' })); });
+    voiceSel.addEventListener('change', () => { try { if (voiceSel.value) localStorage.setItem('nb.voice', voiceSel.value); else localStorage.removeItem('nb.voice'); } catch { /* ok */ } });
+    const preview = L.btn('Ouvir prévia', { onclick: async () => {
+      try {
+        const r = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Oi! Eu sou o Scup. Hoje você gastou cento e vinte reais, e ainda sobram trezentos para o mês. Quer ver os detalhes?', voice: voiceSel.value || undefined }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não consegui gerar a prévia.');
+        new Audio(URL.createObjectURL(await r.blob())).play();
+      } catch (e) { toast(e.message, { error: true }); }
+    } });
+    root.append(anchor(section('Voz do Scup', 'Escolha a voz que fala com você. A escolha fica salva neste aparelho.', UI.field('Voz', voiceSel), preview, voiceMsg), 'voz'));
     root.append(anchor(section('Aparência e privacidade', null, h('div', { class: 'field' }, h('span', { class: 'label', text: 'Tema' }), L.segmented([['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']], th, (v) => { S.setPref('theme', v); UI.setTheme(v === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v); try { if (v === 'system') localStorage.removeItem('nb.theme'); } catch { /* ok */ } ctx.rerender(); })),
       (() => { const c = h('input', { type: 'checkbox' }); c.checked = S.data.prefs.hide; c.addEventListener('change', () => { S.setPref('hide', c.checked); }); return h('label', { class: 'check' }, c, h('span', { text: 'Ocultar valores em reais por padrão (útil em lugares públicos)' })); })()), 'aparencia'));
 

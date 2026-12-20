@@ -52,7 +52,7 @@
       if (!value) { voiceText.focus(); return; }
       e.currentTarget.disabled = true; voiceStatus.textContent = 'Preparando o áudio…';
       try {
-        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: value }) });
+        const response = await fetch('/api/voice/speech', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: value, voice: (() => { try { return localStorage.getItem('nb.voice') || undefined; } catch { return undefined; } })() }) });
         if (!response.ok) { const err = await response.json().catch(() => ({})); throw new Error(err.error || 'Não foi possível gerar a voz.'); }
         const blob = await response.blob();
         if (voiceUrl) URL.revokeObjectURL(voiceUrl);
