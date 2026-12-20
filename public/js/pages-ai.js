@@ -76,7 +76,7 @@
     const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(blob); });
     return (await api('POST', '/api/files', { name, data })).file;
   }
-  const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.sql,.xml,.yml,.svg';
+  const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.sql,.xml,.yml,.svg';
   function viewImage(id, name) { modal({ title: name || 'Imagem', body: h('img', { class: 'lightbox', src: '/api/files/' + id, alt: name || 'Imagem' }), actions: [() => h('a', { class: 'btn btn-primary', href: `/api/files/${id}?baixar`, download: name || '', text: 'Baixar' })] }); }
   async function previewHTML(f) {
     try {

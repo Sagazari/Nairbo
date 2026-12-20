@@ -184,3 +184,80 @@ body { letter-spacing: -.012em; }
   .ai-page { min-height: calc(100dvh - var(--header-h) - 120px); }
   .composer { border-radius: 17px; }
 }
+
+
+/* Premium product finish — inspiração de densidade e clareza em ElevenLabs/Tavily.
+   Não altera nem redefine os efeitos Shimmer já existentes. */
+:root {
+  --r-xl: 22px;
+  --panel-edge: color-mix(in srgb, var(--line-strong) 72%, transparent);
+}
+.sidebar { border-right-color: var(--line); }
+.nav-group { margin-bottom: 20px; }
+.nav-link { position: relative; }
+.nav-link.active { background: color-mix(in srgb, var(--surface-2) 82%, var(--orange-soft)); }
+.topbar { box-shadow: 0 1px 0 rgba(0,0,0,.015); }
+#main { width: 100%; }
+.page-head { gap: 12px; }
+.page-head h1 { font-weight: 760; }
+.page-head p, .lead { max-width: 760px; color: var(--text-2); }
+.panel, .tool-card, .wallet-card, .note-card, .shortcut {
+  background: var(--surface);
+  border: 1px solid var(--panel-edge);
+}
+.panel-head { gap: 12px; }
+.panel-head h2 { line-height: 1.35; }
+.stat-grid { align-items: stretch; }
+.stat { min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 15px; }
+.stat strong { font-variant-numeric: tabular-nums; }
+.card-grid { align-items: stretch; }
+.tool-card, .wallet-card, .note-card, .shortcut { box-shadow: none; }
+.tool-card:focus-visible, .wallet-card:focus-visible, .note-card:focus-visible,
+.shortcut:focus-visible, .nav-link:focus-visible, .btn:focus-visible, .icon-btn:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+.btn { transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+.btn:active, .icon-btn:active { transform: translateY(1px); }
+.btn-secondary { border-color: var(--line-strong); background: var(--surface-2); }
+.input, .select, .textarea { background: var(--surface); }
+.table-scroll { border: 1px solid var(--line); border-radius: 13px; }
+.table { border-collapse: separate; border-spacing: 0; }
+.table th { background: var(--surface-2); color: var(--text-2); font-size: 11px; letter-spacing: .035em; }
+.table td, .table th { border-bottom: 1px solid var(--line); }
+.table tr:last-child td { border-bottom: 0; }
+.modal { border: 1px solid var(--line-strong); border-radius: 20px; box-shadow: 0 24px 80px rgba(0,0,0,.32); }
+.composer { background: var(--surface); }
+.composer textarea { line-height: 1.55; }
+.web-research {
+  margin-top: 13px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.web-research-head { display: flex; align-items: center; gap: 9px; min-height: 27px; color: var(--text-2); font-size: 12px; font-weight: 700; }
+.web-research-count { margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.web-research-list { display: grid; gap: 7px; margin-top: 10px; }
+.web-source {
+  display: flex; align-items: center; gap: 11px; min-width: 0;
+  padding: 10px 11px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--surface-2); color: var(--text); text-decoration: none;
+  transition: border-color .16s ease, background .16s ease;
+}
+.web-source:hover { border-color: var(--line-strong); background: var(--surface-3); }
+.web-source-main { display: grid; gap: 3px; min-width: 0; }
+.web-source-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.web-source-main small { color: var(--text-3); font-size: 10px; }
+.web-source-snippet { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--text-2); font-size: 11px; line-height: 1.45; }
+.web-research-pending { display: flex; align-items: center; gap: 9px; margin-top: 12px; color: var(--text-2); font-size: 12px; }
+@media (min-width: 1200px) {
+  #main { padding-top: 36px; }
+  .page { gap: 25px; }
+  .panel { padding: 23px 24px; }
+}
+@media (max-width: 700px) {
+  .web-research { padding: 11px; }
+  .web-source { padding: 9px; }
+  .web-source-snippet { -webkit-line-clamp: 2; }
+}

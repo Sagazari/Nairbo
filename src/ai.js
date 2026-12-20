@@ -21,7 +21,7 @@ const fn = (name, description, properties, required = []) => ({ name, descriptio
 const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal'), tipo: pick(CHANNEL_KINDS, 'Tipo'), assunto: str('Descrição curta') }, required: ['nome', 'tipo'] };
 
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
-const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa quando a pessoa pedir para criar, desenhar, gerar ou ilustrar uma imagem. Não use para apenas explicar imagens.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
+const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa. Se o pedido contiver palavras, nomes, marcas, números ou frases para aparecer na imagem, copie cada caractere exatamente como o usuário escreveu, preserve acentos e pontuação, não traduza nem parafraseie e coloque o texto solicitado entre aspas no prompt.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
 
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
@@ -255,19 +255,21 @@ function createAI({ env, dataDir, store, files, social }) {
 
   function requestsWebSearch(text) {
     const value = norm(text);
-    return /\b(pesquise|pesquisar|pesquisa|busque|buscar|procure|procurar|encontre|encontrar)\b/.test(value)
-      || /\b(na internet|na web|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje)\b/.test(value);
+    // Intenção explícita em português e inglês; não depende de o modelo decidir chamar a ferramenta.
+    return /\b(pesquis\w*|busc\w*|procur\w*|encontr\w*|investig\w*|consult\w*|search\w*|look\s*up)\b/.test(value)
+      || /\b(tavily|na internet|pela internet|na web|online|no github|no git hub|em alta|mais populares|trending|ultimas noticias|noticias de hoje|fontes atuais|fontes recentes|dados atualizados)\b/.test(value);
   }
 
   async function searchWeb(args, signal, send, reply) {
     const query = String(args.consulta || '').trim().slice(0, 500);
     if (!query) return { erro: 'A consulta de pesquisa está vazia.' };
     send({ t: 'websearch', phase: 'start', query });
+    const apiKey = String(env.TAVILY_API_KEY || '').trim();
+    if (!apiKey) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
     const payload = { query, max_results: 6, topic: ['general', 'news', 'finance'].includes(args.topico) ? args.topico : 'general', search_depth: 'basic', include_answer: false, include_raw_content: false };
     if (['day', 'week', 'month', 'year'].includes(args.periodo)) payload.time_range = args.periodo;
-    if (!env.TAVILY_API_KEY) throw Object.assign(new Error('Web search is not configured'), { logs: [{ label: 'Tavily API key missing', detail: 'Configure TAVILY_API_KEY in the server environment (Render) to enable live web search.' }] });
-    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_API_KEY };
-    const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal });
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + apiKey };
+    const response = await fetch('https://api.tavily.com/search', { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]) });
     if (!response.ok) {
       const detail = (await response.text().catch(() => '')).slice(0, 1200);
       throw Object.assign(new Error(response.status === 401 || response.status === 403 ? 'Web search API key invalid' : response.status === 429 ? 'Web search usage limit reached' : 'Web search request failed'), { logs: [{ label: 'Tavily search rejected', detail: 'HTTP ' + response.status + ': ' + detail }] });
@@ -378,7 +380,7 @@ function createAI({ env, dataDir, store, files, social }) {
     try {
       const { data } = store.read(user.id);
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
-      const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
+      const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$|^video\/(mp4|webm)$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, IMAGE_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
