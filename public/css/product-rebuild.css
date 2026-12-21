@@ -141,3 +141,21 @@ body.app-body{font-size:14px}
 .studio-hero .idea{border-radius:12px!important;background:var(--surface)!important;border:1px solid var(--line)!important}
 @media(max-width:700px){.studio-hero{min-height:0;padding:38px 14px 22px!important;border-radius:18px!important;gap:12px!important}.studio-hero::before{inset:auto -45% -8% -45%;height:60%}.studio-hero .idea-row{justify-content:flex-start;width:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.studio-hero .idea{flex:none;white-space:nowrap}.studio-hero h1{font-size:32px!important}.page:has(> .studio-hero){gap:20px}}
 @media(prefers-reduced-motion:reduce){.studio-hero::before,.studio-hero::after{animation:none!important}}
+
+/* Studio: interactive liquid surfaces for shortcuts and action buttons. */
+.studio-hero .idea,.home-command-action,.shortcuts .shortcut{
+ position:relative;isolation:isolate;overflow:hidden;
+ transition:background-color .25s ease,border-color .25s ease,transform .25s ease,color .25s ease!important;
+}
+.studio-hero .idea::before,.home-command-action::before,.shortcuts .shortcut::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;inset:-65% -35%;
+ background:radial-gradient(ellipse at 35% 55%,color-mix(in srgb,var(--orange,#ed5b22) 19%,transparent),transparent 63%);
+ transform:translateX(-65%) rotate(-15deg);opacity:0;
+ transition:transform .55s cubic-bezier(.2,.7,.2,1),opacity .3s ease;
+}
+.studio-hero .idea:hover::before,.studio-hero .idea:focus-visible::before,.home-command-action:hover::before,.home-command-action:focus-visible::before,.shortcuts .shortcut:hover::before,.shortcuts .shortcut:focus-visible::before,
+.studio-hero .idea:active::before,.home-command-action:active::before,.shortcuts .shortcut:active::before{transform:translateX(12%) rotate(12deg);opacity:1}
+.studio-hero .idea:hover,.home-command-action:hover,.shortcuts .shortcut:hover{border-color:color-mix(in srgb,var(--orange,#ed5b22) 45%,var(--line))!important;transform:translateY(-2px)}
+.studio-hero .idea:active,.home-command-action:active,.shortcuts .shortcut:active{transform:scale(.97)}
+.studio-hero .idea:focus-visible,.home-command-action:focus-visible,.shortcuts .shortcut:focus-visible{outline:2px solid var(--orange,#ed5b22);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.studio-hero .idea,.home-command-action,.shortcuts .shortcut,.studio-hero .idea::before,.home-command-action::before,.shortcuts .shortcut::before{transition:none!important;transform:none!important}}
