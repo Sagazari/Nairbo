@@ -1,0 +1,64 @@
+/* Guia de design Nairbo: estrutura, início, atalhos, botões e estados.
+   Carregado por último. Referência: ElevenLabs e Tavily (proposta, não cópia). */
+:root{--guide-side:240px;--guide-top:60px;--guide-max:1080px;--guide-gutter:32px;--ease-ui:cubic-bezier(.2,.7,.2,1)}
+
+/* Estrutura desktop: sidebar 240, topbar 60, conteúdo até 1080 com margens de 32 */
+.shell{grid-template-columns:var(--guide-side) minmax(0,1fr)!important}
+.topbar{height:var(--guide-top)!important;min-height:var(--guide-top)!important;padding:0 var(--guide-gutter)!important}
+#main{padding:0 var(--guide-gutter) 48px!important}
+#main>.page,#main>.page-wrap{max-width:var(--guide-max);margin-inline:auto}
+.page{max-width:var(--guide-max)}
+
+/* Início: sem fios decorativos, sem contêiner gigante */
+.studio-hero::before,.studio-hero::after{display:none!important;content:none!important;animation:none!important}
+.studio-hero{min-height:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:48px 0 8px!important;gap:12px!important;overflow:visible!important;text-align:center}
+.studio-hero>.gem-spark{width:32px;height:32px;margin:0 0 2px}
+.studio-hero h1{font-size:clamp(28px,4.4vw,44px)!important;font-weight:550!important;letter-spacing:-.04em;line-height:1.1;margin:0}
+.studio-hero>p{margin:0;font-size:16px;color:var(--text-3)}
+.studio-hero .composer{max-width:720px!important;width:100%;margin-top:14px!important;border-radius:20px;box-shadow:none!important;border:1px solid var(--line-strong,var(--line))}
+.studio-hero .composer:focus-within{border-color:var(--text-3)}
+
+/* Sugestões: pílulas compactas, quebram linha, sem barra de rolagem grosseira */
+.studio-hero .idea-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:740px;width:100%;overflow:visible!important;padding:0!important}
+.studio-hero .idea,.suggest,.idea{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px!important;border-radius:999px!important;font-size:14.5px!important;line-height:1.3;white-space:normal;text-align:left;flex:0 1 auto!important;background:var(--surface)!important;border:1px solid var(--line)!important}
+.suggests{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;overflow:visible!important}
+
+/* Atalhos: 2 colunas no celular, 4 no desktop, 56px mínimo, rótulo inteiro */
+.shortcuts{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}
+.shortcut{min-height:56px!important;padding:12px 14px!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;text-align:left;border-radius:14px}
+.shortcut span:not(.shortcut-ico){font-size:14px!important;font-weight:550;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;min-width:0;overflow-wrap:anywhere}
+.shortcut-ico{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:transparent!important;border:1px solid var(--line);color:var(--text)!important;box-shadow:none!important}
+.shortcut-ico .icon,.shortcut-ico svg{width:18px;height:18px;color:var(--text)!important}
+.shortcut .icon{color:var(--text-2)!important}
+
+/* Botões e movimento: sutil, 160-220 ms */
+.btn,.shortcut,.idea,.suggest,.tab,.nav-link,.room-card,.tool-card,.panel{transition:background-color .18s var(--ease-ui),border-color .18s var(--ease-ui),color .18s var(--ease-ui),opacity .18s var(--ease-ui)}
+.btn{border-radius:12px;min-height:40px}
+.btn-primary{border-radius:12px}
+.btn-ghost,.btn:not(.btn-primary){background:var(--surface);border:1px solid var(--line)}
+.btn:hover:not(:disabled),.shortcut:hover,.idea:hover,.suggest:hover{transform:none!important;box-shadow:none!important;border-color:var(--line-strong,var(--text-3))}
+.btn:active:not(:disabled),.shortcut:active,.idea:active,.suggest:active,.tab:active{transform:scale(.98);transition-duration:.1s}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.btn.is-loading,.btn[aria-busy="true"]{position:relative;pointer-events:none;opacity:.75}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:10px}
+.rip-host{overflow:hidden}
+
+/* Estados */
+.empty-state,.empty{text-align:center;padding:36px 16px}
+.error-state{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+
+/* Celular: topbar 56, gaveta, até 4 destinos + Menu, safe-area */
+@media(max-width:760px){
+  :root{--guide-gutter:16px}
+  .topbar{height:56px!important;min-height:56px!important;padding:0 12px!important}
+  #main{padding:0 var(--guide-gutter) calc(84px + env(safe-area-inset-bottom))!important}
+  .studio-hero{padding:28px 0 4px!important}
+  .shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .studio-hero .idea-row{justify-content:flex-start}
+  .tabbar{padding-bottom:env(safe-area-inset-bottom)}
+  .tab{min-height:48px;min-width:44px}
+}
+@media(max-width:360px){.shortcut{padding:10px!important;gap:8px!important}.shortcut-ico{width:28px;height:28px}.studio-hero h1{font-size:26px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.studio-hero .idea:first-child,:root[data-theme="dark"] .studio-hero .idea:first-child{background:var(--surface)!important;color:var(--text-2)!important;border-color:var(--line)!important}
+.studio-hero .idea:first-child .icon{color:var(--text-3)!important}
