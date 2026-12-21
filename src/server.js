@@ -354,9 +354,7 @@ function createServer(cfg) {
         const r = await fetch(cfg.google.tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: cfg.google.id, client_secret: cfg.google.secret, redirect_uri: `${baseUrl(req)}/auth/google/callback`, grant_type: 'authorization_code' }), signal: AbortSignal.timeout(15_000) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.id_token) throw new Error('recusado');
-        const c = JSON.parse(Buffer.from(j.id_token.split('.')[1], 'base64url').toString('utf8'));
-        if (c.aud !== cfg.google.id || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss) || c.exp * 1000 < Date.now() || c.email_verified !== true || !c.sub) throw new Error('inválido');
-        g = googleProfile(c);
+        g = googleProfile(await verifyGoogle(j.id_token, nonce));
       } catch { return fail('google_falhou'); }
       const user = googleUser(g);
       setSession(req, res, user);
