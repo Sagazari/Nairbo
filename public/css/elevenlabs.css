@@ -115,3 +115,5 @@ h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.045em}
 .auth-card .input{border-radius:12px}
 .auth-card .btn-primary{background:var(--ink);color:var(--bg)}
 @media(max-width:820px){.auth-brand{border-right:0;border-bottom:1px solid var(--line)}}
+
+:root[data-theme=dark] .auth-brand{--logo-wordmark:url('/assets/wordmark-paper.png?v=novoN1')}
