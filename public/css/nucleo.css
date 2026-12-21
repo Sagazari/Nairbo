@@ -69,3 +69,12 @@
   .imagegen-side{position:static}
   .room-row .room-stats>span:not(.tag){display:none}
 }
+
+/* Subnavegação das áreas (Finanças, Rotina): abas no topo da página */
+.subnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 0 4px;padding-bottom:0}
+.subnav::-webkit-scrollbar{display:none}
+.subnav-link{flex:none;padding:10px 12px;font-size:14px;color:var(--text-3);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .18s,border-color .18s}
+.subnav-link:hover{color:var(--text)}.subnav-link.on{color:var(--text);border-bottom-color:var(--text);font-weight:550}
+.stat-grid.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stat-grid.three .stat strong{font-size:clamp(20px,3vw,28px);letter-spacing:-.03em}
+@media(max-width:560px){.stat-grid.three{grid-template-columns:1fr}}
