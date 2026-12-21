@@ -2,7 +2,11 @@
 const crypto = require('node:crypto');
 
 // Leitura e importação de dados financeiros. Usado pela API pública (Bearer) e pelo importador de extratos (sessão).
-const validDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
+const validDate = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const date = new Date(v + 'T12:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v;
+};
 const reais = (c) => Math.round(c) / 100;
 const publicTx = (t) => ({ id: t.id, date: t.date, description: t.desc, amount: reais(t.cents), type: t.type === 'in' ? 'income' : t.type === 'out' ? 'expense' : 'transfer', category: t.cat, wallet_id: t.wallet, note: t.note || '' });
 
@@ -48,8 +52,11 @@ function createFinanceApi({ store }) {
     if (!Array.isArray(rows) || !rows.length) return { ok: false, status: 400, error: 'Nenhum lançamento para importar.' };
     if (rows.length > 2000) return { ok: false, status: 400, error: 'Importe no máximo 2.000 linhas por vez.' };
     const cur = store.read(uid);
-    const wallet = cur.data.wallets.find((w) => w.id === walletId && !w.archived) || cur.data.wallets.find((w) => !w.archived);
-    if (!wallet) return { ok: false, status: 400, error: 'Crie uma carteira antes de importar.' };
+    const activeWallets = cur.data.wallets.filter((w) => !w.archived);
+    const wallet = walletId ? activeWallets.find((w) => w.id === walletId) : activeWallets[0];
+    if (!wallet) return { ok: false, status: 400, error: walletId
+      ? 'A carteira informada não existe ou está arquivada.'
+      : 'Crie uma carteira antes de importar.' };
     const seen = new Set(cur.data.transactions.filter((t) => t.wallet === wallet.id).map(sig));
     const add = []; let duplicates = 0, invalid = 0;
     for (const r of rows) {

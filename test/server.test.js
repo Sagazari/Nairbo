@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const { createServer, loadConfig } = require('../src/server');
 
 async function start(extra = {}) {
@@ -231,17 +232,36 @@ test('recuperar senha por código enviado ao e-mail verificado', async () => {
 });
 
 // ---------- Google ----------
-function idToken(claims) { return `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`; }
 async function fakeGoogle(claims) {
-  const srv = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id_token: idToken(claims()) })); }); });
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-google-key', alg: 'RS256', use: 'sig' };
+  const jwks = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ keys: [jwk] })); });
+  await new Promise((r) => jwks.listen(0, '127.0.0.1', r));
+  const srv = http.createServer((req, res) => {
+    let body = ''; req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      const nonce = new URLSearchParams(body).get('code') || '';
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'test-google-key' })).toString('base64url');
+      const payload = Buffer.from(JSON.stringify({ ...claims(), nonce })).toString('base64url');
+      const signing = header + '.' + payload;
+      const signature = crypto.sign('RSA-SHA256', Buffer.from(signing), privateKey).toString('base64url');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id_token: signing + '.' + signature }));
+    });
+  });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  return { url: `http://127.0.0.1:${srv.address().port}/token`, close: () => new Promise((r) => { srv.closeAllConnections?.(); srv.close(r); }) };
+  return {
+    url: `http://127.0.0.1:${srv.address().port}/token`,
+    jwksUrl: `http://127.0.0.1:${jwks.address().port}`,
+    close: () => Promise.all([srv, jwks].map((server) => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }))),
+  };
 }
 async function googleLogin(base) {
   const r1 = await fetch(base + '/auth/google', { redirect: 'manual' });
   const loc = new URL(r1.headers.get('location'));
   const oauth = r1.headers.getSetCookie().find((x) => x.startsWith('nb_oauth=')).split(';')[0];
-  const r2 = await fetch(`${base}/auth/google/callback?code=abc&state=${encodeURIComponent(loc.searchParams.get('state'))}`, { redirect: 'manual', headers: { Cookie: oauth } });
+  const code = encodeURIComponent(loc.searchParams.get('nonce') || '');
+  const r2 = await fetch(`${base}/auth/google/callback?code=${code}&state=${encodeURIComponent(loc.searchParams.get('state'))}`, { redirect: 'manual', headers: { Cookie: oauth } });
   return { loc, r2 };
 }
 
@@ -249,11 +269,12 @@ test('Google: botão só aparece configurado, fluxo cria a conta e entra; estado
   const g = await fakeGoogle(() => ({ aud: 'cid', iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 600, email_verified: true, sub: 'g-1', email: 'Maria@Gmail.com', name: 'Maria Souza' }));
   const off = await start();
   try { assert.equal((await (await fetch(off.base + '/api/config')).json()).google, false); assert.match((await fetch(off.base + '/auth/google', { redirect: 'manual' })).headers.get('location'), /google_off/); } finally { await off.close(); }
-  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_AUTH_URL: 'https://accounts.example/auth', GOOGLE_TOKEN_URL: g.url, PUBLIC_URL: 'http://127.0.0.1:9' });
+  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_AUTH_URL: 'https://accounts.example/auth', GOOGLE_TOKEN_URL: g.url, GOOGLE_JWKS_URL: g.jwksUrl, PUBLIC_URL: 'http://127.0.0.1:9' });
   try {
     assert.equal((await (await fetch(s.base + '/api/config')).json()).google, true);
     const { loc, r2 } = await googleLogin(s.base);
     assert.equal(loc.origin + loc.pathname, 'https://accounts.example/auth'); assert.equal(loc.searchParams.get('client_id'), 'cid');
+    assert.ok(loc.searchParams.get('nonce'), 'OAuth deve enviar nonce para o Google');
     assert.equal(loc.searchParams.get('redirect_uri'), 'http://127.0.0.1:9/auth/google/callback');
     assert.equal(r2.status, 302); assert.equal(r2.headers.get('location'), '/app');
     const sess = cookieOf(r2);
@@ -271,7 +292,7 @@ test('Google: token com destinatário errado, vencido ou e-mail não verificado 
   const base = { aud: 'cid', iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 600, email_verified: true, sub: 'g-2', email: 'a@b.com', name: 'A' };
   for (const patch of [{ aud: 'outro' }, { exp: 1 }, { email_verified: false }, { iss: 'https://evil.com' }]) {
     const g = await fakeGoogle(() => ({ ...base, ...patch }));
-    const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url });
+    const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url, GOOGLE_JWKS_URL: g.jwksUrl });
     try { const { r2 } = await googleLogin(s.base); assert.match(r2.headers.get('location'), /google_falhou/, JSON.stringify(patch)); assert.equal(s.server.users.count(), 0); } finally { await s.close(); await g.close(); }
   }
 });
@@ -279,7 +300,7 @@ test('Google: token com destinatário errado, vencido ou e-mail não verificado 
 test('Google: e-mail já verificado em conta existente liga a mesma conta, sem duplicar', async () => {
   const mail = await fakeMail();
   const g = await fakeGoogle(() => ({ aud: 'cid', iss: 'accounts.google.com', exp: Date.now() / 1000 + 600, email_verified: true, sub: 'g-3', email: 'ana@exemplo.com', name: 'Ana G' }));
-  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url, RESEND_API_KEY: 'k', MAIL_FROM: 'n@n.com', RESEND_BASE_URL: mail.url });
+  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url, GOOGLE_JWKS_URL: g.jwksUrl, RESEND_API_KEY: 'k', MAIL_FROM: 'n@n.com', RESEND_BASE_URL: mail.url });
   try {
     const a = await signup(s.base, 'Ana');
     await call(s.base, 'POST', '/api/email/start', { email: 'ana@exemplo.com' }, a);
