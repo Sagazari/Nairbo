@@ -98,6 +98,18 @@
     const hr = new Date().getHours(); const hi = hr < 5 ? 'Boa madrugada' : hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
     const root = h('div', { class: 'page' });
     root.append(L.pageHeader(`${hi}, ${first}`, `${F.weekday(today).replace(/^./, (c) => c.toUpperCase())}, ${F.fmtDate(today)}`, [L.btn('Lançamento', { kind: 'primary', ico: 'plus', onclick: async () => { if (await Actions.newTransaction()) ctx.rerender(); } })]));
+    root.append(h('section', { class: 'home-command' },
+      h('span', { class: 'home-command-kicker', text: 'ESPAÇO DE TRABALHO · NAIRBO' }),
+      h('h2', { text: 'O que você quer organizar hoje?' }),
+      h('p', { text: 'Encontre uma ferramenta ou vá direto para uma ação.' }),
+      h('button', { class: 'home-command-search', type: 'button', onclick: () => document.getElementById('search-pill')?.click() },
+        icon('search'), h('span', { text: 'Buscar ferramentas, carteiras, lançamentos...' }), h('kbd', { text: 'Ctrl K' })),
+      h('div', { class: 'home-command-actions' },
+        h('button', { class: 'home-command-action', type: 'button', onclick: () => ctx.go('relatorios') }, icon('chart'), h('span', { text: 'Ver relatórios' })),
+        h('button', { class: 'home-command-action', type: 'button', onclick: () => ctx.go('tarefas') }, icon('tasks'), h('span', { text: 'Minhas tarefas' })),
+        h('button', { class: 'home-command-action', type: 'button', onclick: async () => { if (await Actions.newWallet()) ctx.rerender(); } }, icon('wallet'), h('span', { text: 'Nova carteira' }))
+      )
+    ));
 
     if (!S.data.wallets.length) {
       root.append(L.card(null, h('div', { class: 'onboard' }, h('h2', { text: 'Vamos começar' }), h('p', { class: 'muted', text: 'Três passos rápidos para deixar o painel com a sua cara.' }),
