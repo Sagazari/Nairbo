@@ -262,7 +262,17 @@ function createServer(cfg) {
       if (m === 'GET' && route === 'transactions') return sendJson(res, 200, financeApi.transactions(uid, q));
       if (m === 'POST' && route === 'transactions/batch') {
         const body = await readJson(req, res, 512 * 1024); if (!body) return;
-        const r = financeApi.importRows(uid, body.wallet_id, (Array.isArray(body.transactions) ? body.transactions : []).map((t) => ({ date: t.date, description: t.description, amount: (t.type === 'expense' || t.type === 'out' ? -1 : 1) * Number(t.amount), category: t.category })));
+        if (!Array.isArray(body.transactions) || !body.transactions.length || body.transactions.length > 2000) {
+          return sendJson(res, 400, { error: 'Envie de 1 a 2.000 lançamentos em transactions.' });
+        }
+        if (body.transactions.some((t) => !t || typeof t !== 'object' || Array.isArray(t) || !['income', 'expense', 'in', 'out'].includes(t.type) || typeof t.amount !== 'number' || !Number.isFinite(t.amount) || t.amount <= 0)) {
+          return sendJson(res, 400, { error: 'Cada lançamento precisa ter type income/expense e amount numérico positivo.' });
+        }
+        const r = financeApi.importRows(uid, body.wallet_id, body.transactions.map((t) => ({
+          date: t.date, description: t.description,
+          amount: (t.type === 'expense' || t.type === 'out' ? -1 : 1) * t.amount,
+          category: t.category
+        })));
         return sendJson(res, r.status, r.ok ? { ok: true, imported: r.imported, duplicates: r.duplicates, invalid: r.invalid } : { error: r.error });
       }
       if (route !== 'transactions') return sendJson(res, 404, { error: 'Endpoint não encontrado. Veja a documentação em /docs.' });
@@ -329,7 +339,7 @@ function createServer(cfg) {
       if (!googleOn) { res.writeHead(302, { Location: '/entrar?erro=google_off' }); return res.end(); }
       const nonce = newId(16);
       appendCookie(res, serializeCookie('nb_oauth', nonce, { secure: isHttps(req), maxAge: 600 }));
-      const q = new URLSearchParams({ client_id: cfg.google.id, redirect_uri: `${baseUrl(req)}/auth/google/callback`, response_type: 'code', scope: 'openid email profile', state: sessions.signState(nonce), prompt: 'select_account' });
+      const q = new URLSearchParams({ client_id: cfg.google.id, redirect_uri: `${baseUrl(req)}/auth/google/callback`, response_type: 'code', scope: 'openid email profile', state: sessions.signState(nonce), nonce, prompt: 'select_account' });
       res.writeHead(302, { Location: `${cfg.google.authUrl}?${q}` }); return res.end();
     }
     if (pathname === '/auth/google/callback' && m === 'GET') {
