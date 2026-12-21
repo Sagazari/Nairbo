@@ -281,3 +281,46 @@ body.app-body{font-size:14px}
 @media(prefers-reduced-motion:reduce){
  .studio-hero::before,.studio-hero .idea,.page:has(> .studio-hero)>.shortcuts .shortcut{animation:none!important;transition:none!important}
 }
+
+/* Mobile studio: no decorative lines behind content; readable navigation. */
+body[data-page="home"] .studio-hero::before,
+body[data-page="home"] .studio-hero::after{content:none!important;display:none!important}
+body[data-page="home"] .studio-hero{border:0!important;background:transparent!important;box-shadow:none!important}
+body[data-page="home"] .studio-hero .idea::before,
+body[data-page="home"] .shortcuts .shortcut::before,
+.tabbar .tab::before{content:none!important;display:none!important}
+body[data-page="home"] .shortcuts .shortcut{background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:none!important;overflow:visible!important}
+body[data-page="home"] .shortcuts .shortcut-ico{background:transparent!important;border:0!important;flex:none!important}
+body[data-page="home"] .shortcuts .shortcut>span:last-child{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+@media(max-width:760px){
+ body.app-body .tabbar{
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  height:auto!important;min-height:62px!important;padding:5px 8px calc(5px + env(safe-area-inset-bottom))!important;
+  gap:2px!important;background:var(--bg)!important;border-top:1px solid var(--line)!important;
+  z-index:40!important;box-shadow:none!important;align-items:center!important;
+ }
+ body.app-body .tabbar .tab{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:3px!important;min-width:0!important;min-height:50px!important;padding:3px 0!important;
+  background:transparent!important;border:0!important;border-radius:8px!important;
+  color:var(--text-3)!important;font-size:11px!important;line-height:1.2!important;
+  text-decoration:none!important;box-shadow:none!important;
+ }
+ body.app-body .tabbar .tab .tab-ico{
+  display:grid!important;place-items:center!important;width:38px!important;height:26px!important;
+  border-radius:9px!important;background:transparent!important;color:inherit!important;
+ }
+ body.app-body .tabbar .tab .icon{width:20px!important;height:20px!important;color:inherit!important}
+ body.app-body .tabbar .tab.active{color:var(--text)!important;font-weight:650!important}
+ body.app-body .tabbar .tab.active .tab-ico{background:var(--surface-3)!important}
+ body.app-body #main{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+ body[data-page="home"] .page:has(> .studio-hero)>.shortcuts{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+ }
+ body[data-page="home"] .shortcuts .shortcut{min-height:52px!important;padding:8px 10px!important;gap:8px!important;border-radius:10px!important}
+ body[data-page="home"] .shortcuts .shortcut-ico{width:24px!important;height:24px!important;min-width:24px!important}
+ body[data-page="home"] .studio-hero .idea-row{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:6px!important}
+ body[data-page="home"] .studio-hero .idea{width:auto!important;min-height:34px!important;padding:6px 10px!important;border-radius:999px!important}
+ body[data-page="home"] .studio-hero .composer{box-sizing:border-box!important;max-width:100%!important}
+}
