@@ -27,7 +27,11 @@ test('API v1: leitura, lote com dedupe e importação de extrato', async (t) => 
   assert.equal(sync.status, 200);
   const stale = await api('data', 'PUT', { baseRev: apiData.rev, data: apiData.data });
   assert.equal(stale.status, 409);
+  assert.equal((await api('transactions?from=2026-99-99')).status, 200, 'data inválida no filtro não pode derrubar a API');
   const rows = [{ type: 'income', amount: 80, description: 'Pix', date: '2026-12-10' }, { type: 'expense', amount: 30.5, description: 'Mercado', date: '2026-12-11', category: 'Alimentação' }];
+  assert.equal((await api('transactions/batch', 'POST', { wallet_id: 'carteira-inexistente', transactions: rows })).status, 400, 'não importa em outra carteira silenciosamente');
+  assert.equal((await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: [null] })).status, 400, 'item nulo é rejeitado');
+  assert.equal((await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: [{ type: 'invalid', amount: 3 }] })).status, 400, 'tipo inválido é rejeitado');
   let r = await (await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: rows })).json();
   assert.equal(r.imported, 2);
   r = await (await api('transactions/batch', 'POST', { wallet_id: wallet.id, transactions: rows })).json();
