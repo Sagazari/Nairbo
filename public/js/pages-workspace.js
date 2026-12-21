@@ -160,7 +160,13 @@
         h('button', { type: 'button', class: 'room-card new rip-host', onclick: () => R.create(ctx.go) }, icon('plus'), h('b', { text: 'Criar sala' }))));
     const invites = R.invites.length ? h('a', { class: 'setup-banner', href: '#/config/convites' }, icon('mail'), h('span', {}, h('b', { text: R.invites.length === 1 ? 'Você tem 1 convite' : `Você tem ${R.invites.length} convites` }), h('br'), 'Toque para ver e entrar na sala.'), icon('chevron')) : null;
     const setup = !S.data.setup.done ? h('a', { class: 'setup-banner', href: '#/setup' }, icon('settings'), h('span', {}, h('b', { text: 'Termine o setup' }), h('br'), 'Deixe a IA e os módulos com a cara da sua organização.'), icon('chevron')) : null;
-    base.prepend(...[hero, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
+    const flag = (k) => { try { return localStorage.getItem('nb.start.' + k) === '1'; } catch { return false; } };
+    const mark = (k) => { try { localStorage.setItem('nb.start.' + k, '1'); } catch { /* sem armazenamento */ } };
+    const steps = [['ia', 'Converse com o Scup', 'Peça um resumo, uma ideia ou uma conta.', flag('ia')], ['importar', 'Importe um extrato', 'Traga o CSV ou OFX do seu banco.', flag('importar')], ['salas', 'Crie uma sala', 'Convide pessoas para conversar e ligar.', R.list.length > 0 || flag('salas')]];
+    const left = steps.filter((x) => !x[3]).length;
+    const start = left && !flag('hide') ? h('section', { class: 'start-card', 'aria-label': 'Comece por aqui' }, h('div', { class: 'start-head' }, h('div', {}, h('h2', { text: 'Comece por aqui' }), h('p', { class: 'muted', text: `${steps.length - left} de ${steps.length} passos concluídos` })), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: (e) => { mark('hide'); e.currentTarget.closest('.start-card').remove(); } }, 'Dispensar')),
+      h('ol', { class: 'start-steps' }, steps.map(([r, t, d, done]) => h('li', { class: done ? 'done' : '' }, h('a', { href: '#/' + r, onclick: () => mark(r) }, h('span', { class: 'start-dot' }, done ? icon('check') : null), h('span', { class: 'start-txt' }, h('b', { text: t }), h('span', { text: d })), icon('chevron')))))) : null;
+    base.prepend(...[hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

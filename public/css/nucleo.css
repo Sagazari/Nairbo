@@ -1,0 +1,71 @@
+/* Onda Núcleo: cada página com estrutura própria (Ferramentas, Imagens, Salas, Início, Scup, menu). */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);font:inherit;font-size:14px;cursor:pointer;transition:background-color .18s,border-color .18s,color .18s}
+.chip:hover{border-color:var(--line-strong,var(--text-3));color:var(--text)}
+.chip.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+
+/* Ferramentas: busca + categorias + lista em linhas */
+.tools-bar{display:grid;gap:12px;margin-bottom:8px}
+.tools-bar .input{max-width:520px}
+.tools-group{margin-top:28px}
+.group-title{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin:0 0 10px}
+.tools-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;border-top:1px solid var(--line)}
+.tool-row{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--text);transition:background-color .18s}
+.tool-row:hover{background:var(--surface-2)}
+.tool-ico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
+.tool-ico .icon{width:18px;height:18px}
+.tool-txt{display:grid;gap:2px;min-width:0;flex:1}
+.tool-txt b{font-weight:550;font-size:15px}
+.tool-txt span{font-size:13.5px;color:var(--text-3);line-height:1.35}
+.tool-row>.icon{color:var(--text-3);width:16px;height:16px}
+
+/* Criar imagem: painel à esquerda, área de criação à direita */
+.imagegen-page{max-width:1080px}
+.imagegen-split{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:24px;align-items:start}
+.imagegen-side{display:grid;gap:16px;position:sticky;top:calc(var(--guide-top,60px) + 16px)}
+.imagegen-examples{display:grid;gap:8px}.imagegen-examples small{color:var(--text-3)}
+.imagegen-controls{display:grid;gap:10px}
+.imagegen-controls .imagegen-submit{width:100%}
+.imagegen-main{display:grid;gap:12px;min-width:0}
+.imagegen-gallery{display:flex;gap:8px;flex-wrap:wrap}
+.imagegen-thumb{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);cursor:pointer}
+.imagegen-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.imagegen-thumb:hover{border-color:var(--text-3)}
+
+/* Salas: lista em linhas */
+.rooms-summary{display:flex;align-items:center;gap:12px;color:var(--text-2);font-size:14px}
+.room-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.room-list li+li{border-top:1px solid var(--line)}
+.room-row{display:flex;align-items:center;gap:14px;padding:14px 16px;text-decoration:none;color:var(--text);transition:background-color .18s}
+.room-row:hover{background:var(--surface-2)}
+.room-txt{display:grid;gap:2px;min-width:0;flex:1}.room-txt b{font-weight:550}.room-txt .muted{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-row .room-stats{flex:none;display:flex;align-items:center;gap:14px;color:var(--text-3);font-size:13px}
+.room-row .room-stats>span:not(.tag){display:inline-flex;align-items:center;gap:4px}
+.room-row>.icon{color:var(--text-3);width:16px;height:16px}
+
+/* Início: comece por aqui */
+.start-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:18px 20px}
+.start-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+.start-head h2{font-size:17px;margin:0}.start-head p{margin:2px 0 0;font-size:13.5px}
+.start-steps{list-style:none;margin:0;padding:0}
+.start-steps li+li{border-top:1px solid var(--line)}
+.start-steps a{display:flex;align-items:center;gap:14px;padding:12px 0;color:var(--text);text-decoration:none}
+.start-dot{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line-strong,var(--text-3));color:var(--bg)}
+.start-steps .done .start-dot{background:var(--text);border-color:var(--text)}
+.start-steps .done b{color:var(--text-3);text-decoration:line-through}
+.start-dot .icon{width:13px;height:13px}
+.start-txt{display:grid;gap:1px;flex:1;min-width:0}.start-txt span{font-size:13.5px;color:var(--text-3)}
+.start-steps a>.icon{color:var(--text-3);width:16px;height:16px}
+
+/* Scup: sugestões como lista, mascote discreto */
+.ai-hero-mark{width:48px!important;height:48px!important}
+.ai-page .suggests{display:grid;grid-template-columns:1fr;gap:0;max-width:720px;margin:18px auto 0;border-top:1px solid var(--line)}
+.ai-page .suggest{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;justify-content:flex-start;min-height:48px;padding:12px 6px!important}
+.ai-page .suggest:hover{background:var(--surface-2)!important}
+
+@media(max-width:760px){
+  .tools-rows{grid-template-columns:1fr}
+  .imagegen-split{grid-template-columns:1fr}
+  .imagegen-side{position:static}
+  .room-row .room-stats>span:not(.tag){display:none}
+}
