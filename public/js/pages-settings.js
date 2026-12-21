@@ -63,6 +63,12 @@
     root.append(anchor(section('Convites', 'Salas para as quais você foi chamado.', invitesBox), 'convites'));
     R.notifications(true).then(() => invitesBox.replaceChildren(window.People.inviteList(ctx.go, ctx.rerender))).catch(() => {});
 
+    // Notificações de chamada (diagnóstico)
+    const pushOut = h('div', { class: 'muted', text: 'Verificando…' });
+    const pushTest = L.btn('Enviar notificação de teste', { onclick: (e) => busy(e.currentTarget, async () => { try { await api('POST', '/api/push/test', {}); say(pushOut, 'Teste enviado. Deve aparecer no celular em alguns segundos.'); } catch (er) { say(pushOut, er.message); } }) });
+    api('GET', '/api/push/status').then((r) => { pushOut.textContent = (r.configured ? 'Servidor: pronto para enviar. ' : 'Servidor: ' + r.reason + ' ') + (r.devices ? `Aparelhos registrados: ${r.devices}.` : 'Nenhum aparelho registrado ainda (abra o app instalado e aceite a permissão).'); }).catch(() => { pushOut.textContent = 'Não foi possível verificar.'; });
+    root.append(anchor(section('Notificações de chamada', 'Avisos de ligação com o app fechado. Se não chegam, aqui você vê o que falta.', pushOut, h('div', {}, pushTest)), 'notificacoes'));
+
     // E-mail
     const needMail = !u.email || !u.emailVerified;
     const emailIn = h('input', { class: 'input', type: 'email', value: u.email, maxlength: 120, autocomplete: 'email', placeholder: 'voce@exemplo.com' }); const em = msg(); const codeBox = h('div', { class: 'form-grid', hidden: true });

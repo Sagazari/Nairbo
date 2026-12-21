@@ -32,6 +32,18 @@ function loadConfig(env = process.env) {
   };
 }
 
+// Aceita o JSON colado com lixo em volta (aspas, chave duplicada, texto depois): corta no primeiro objeto completo.
+function firstJsonObject(text) {
+  const s = String(text || ''); const start = s.indexOf('{'); if (start < 0) return s;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) return s.slice(start, i + 1);
+  }
+  return s.slice(start);
+}
+
 function createFirebaseCallPush(env, users) {
   let messaging = null;
   let initialized = false;
@@ -42,7 +54,7 @@ function createFirebaseCallPush(env, users) {
       let raw = String(env.FIREBASE_SERVICE_ACCOUNT || '').trim();
       if (!raw && env.FIREBASE_SERVICE_ACCOUNT_BASE64) raw = Buffer.from(String(env.FIREBASE_SERVICE_ACCOUNT_BASE64).trim(), 'base64').toString('utf8');
       if (!raw) return null;
-      const credentials = JSON.parse(raw);
+      const credentials = JSON.parse(firstJsonObject(raw));
       if (credentials.project_id && credentials.project_id !== 'nairbo-com') throw new Error('A conta de serviço pertence a outro projeto Firebase.');
       const { getApps, initializeApp, cert } = require('firebase-admin/app');
       const { getMessaging } = require('firebase-admin/messaging');
@@ -53,7 +65,7 @@ function createFirebaseCallPush(env, users) {
     }
     return messaging;
   }
-  return async (target, call) => {
+  const push = async (target, call) => {
     const tokens = [...new Set((Array.isArray(target.fcmTokens) ? target.fcmTokens : []).map((item) => typeof item === 'string' ? item : item && item.token).filter((token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096))].slice(0, 500);
     if (!tokens.length) return;
     const client = getMessagingClient();
@@ -81,6 +93,12 @@ function createFirebaseCallPush(env, users) {
       console.warn('[Firebase] Falha ao enviar notificação de chamada:', error.message || error);
     }
   };
+  push.status = () => {
+    const raw = String(env.FIREBASE_SERVICE_ACCOUNT || env.FIREBASE_SERVICE_ACCOUNT_BASE64 || '').trim();
+    if (!raw) return { configured: false, reason: 'A variável FIREBASE_SERVICE_ACCOUNT não está definida no servidor.' };
+    return getMessagingClient() ? { configured: true } : { configured: false, reason: 'A conta de serviço do Firebase foi recusada (JSON inválido ou de outro projeto). Veja o log do servidor.' };
+  };
+  return push;
 }
 
 async function readRawBody(req, limit = 128 * 1024) {
@@ -476,6 +494,17 @@ function createServer(cfg) {
       user.fcmTokens.push({ token, platform: 'android', updatedAt: Date.now() });
       user.fcmTokens = user.fcmTokens.slice(-5);
       users.save(user);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/push/status' && m === 'GET') {
+      const st = sendCallPush.status ? sendCallPush.status() : { configured: false, reason: 'Notificações indisponíveis.' };
+      return sendJson(res, 200, { ...st, devices: (Array.isArray(user.fcmTokens) ? user.fcmTokens : []).length });
+    }
+    if (pathname === '/api/push/test' && m === 'POST') {
+      const st = sendCallPush.status ? sendCallPush.status() : { configured: false };
+      if (!st.configured) return sendJson(res, 409, { error: st.reason || 'Servidor sem Firebase configurado.' });
+      if (!(Array.isArray(user.fcmTokens) ? user.fcmTokens : []).length) return sendJson(res, 409, { error: 'Este aparelho ainda não registrou notificações. Abra o app instalado (APK), entre na conta e aceite a permissão.' });
+      await sendCallPush(user, { key: '0'.repeat(16), title: 'Teste de notificação', from: { id: user.id, name: 'Nairbo' } });
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === '/api/push/token' && m === 'DELETE') {
