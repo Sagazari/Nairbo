@@ -32,6 +32,18 @@ function loadConfig(env = process.env) {
   };
 }
 
+// Aceita o JSON colado com lixo em volta (aspas, chave duplicada, texto depois): corta no primeiro objeto completo.
+function firstJsonObject(text) {
+  const s = String(text || ''); const start = s.indexOf('{'); if (start < 0) return s;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) return s.slice(start, i + 1);
+  }
+  return s.slice(start);
+}
+
 function createFirebaseCallPush(env, users) {
   let messaging = null;
   let initialized = false;
@@ -42,7 +54,7 @@ function createFirebaseCallPush(env, users) {
       let raw = String(env.FIREBASE_SERVICE_ACCOUNT || '').trim();
       if (!raw && env.FIREBASE_SERVICE_ACCOUNT_BASE64) raw = Buffer.from(String(env.FIREBASE_SERVICE_ACCOUNT_BASE64).trim(), 'base64').toString('utf8');
       if (!raw) return null;
-      const credentials = JSON.parse(raw);
+      const credentials = JSON.parse(firstJsonObject(raw));
       if (credentials.project_id && credentials.project_id !== 'nairbo-com') throw new Error('A conta de serviço pertence a outro projeto Firebase.');
       const { getApps, initializeApp, cert } = require('firebase-admin/app');
       const { getMessaging } = require('firebase-admin/messaging');
