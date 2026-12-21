@@ -300,7 +300,7 @@ test('Google: token com destinatário errado, vencido ou e-mail não verificado 
 test('Google: e-mail já verificado em conta existente liga a mesma conta, sem duplicar', async () => {
   const mail = await fakeMail();
   const g = await fakeGoogle(() => ({ aud: 'cid', iss: 'accounts.google.com', exp: Date.now() / 1000 + 600, email_verified: true, sub: 'g-3', email: 'ana@exemplo.com', name: 'Ana G' }));
-  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url, RESEND_API_KEY: 'k', MAIL_FROM: 'n@n.com', RESEND_BASE_URL: mail.url });
+  const s = await start({ GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_TOKEN_URL: g.url, GOOGLE_JWKS_URL: g.jwksUrl, RESEND_API_KEY: 'k', MAIL_FROM: 'n@n.com', RESEND_BASE_URL: mail.url });
   try {
     const a = await signup(s.base, 'Ana');
     await call(s.base, 'POST', '/api/email/start', { email: 'ana@exemplo.com' }, a);
