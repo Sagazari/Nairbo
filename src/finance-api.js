@@ -52,8 +52,11 @@ function createFinanceApi({ store }) {
     if (!Array.isArray(rows) || !rows.length) return { ok: false, status: 400, error: 'Nenhum lançamento para importar.' };
     if (rows.length > 2000) return { ok: false, status: 400, error: 'Importe no máximo 2.000 linhas por vez.' };
     const cur = store.read(uid);
-    const wallet = cur.data.wallets.find((w) => w.id === walletId && !w.archived) || cur.data.wallets.find((w) => !w.archived);
-    if (!wallet) return { ok: false, status: 400, error: 'Crie uma carteira antes de importar.' };
+    const activeWallets = cur.data.wallets.filter((w) => !w.archived);
+    const wallet = walletId ? activeWallets.find((w) => w.id === walletId) : activeWallets[0];
+    if (!wallet) return { ok: false, status: 400, error: walletId
+      ? 'A carteira informada não existe ou está arquivada.'
+      : 'Crie uma carteira antes de importar.' };
     const seen = new Set(cur.data.transactions.filter((t) => t.wallet === wallet.id).map(sig));
     const add = []; let duplicates = 0, invalid = 0;
     for (const r of rows) {
