@@ -2,7 +2,11 @@
 const crypto = require('node:crypto');
 
 // Leitura e importação de dados financeiros. Usado pela API pública (Bearer) e pelo importador de extratos (sessão).
-const validDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
+const validDate = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const date = new Date(v + 'T12:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v;
+};
 const reais = (c) => Math.round(c) / 100;
 const publicTx = (t) => ({ id: t.id, date: t.date, description: t.desc, amount: reais(t.cents), type: t.type === 'in' ? 'income' : t.type === 'out' ? 'expense' : 'transfer', category: t.cat, wallet_id: t.wallet, note: t.note || '' });
 
