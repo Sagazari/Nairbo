@@ -162,11 +162,25 @@
       root.append(h('div', { class: 'crumbs' }, h('a', { href: '#/ferramentas', text: 'Ferramentas' }), icon('chevron'), h('span', { text: tl.title })));
       root.append(L.pageHeader(tl.title, tl.desc)); root.append(tl.render(ctx)); return root;
     }
-    root.append(L.pageHeader('Ferramentas', 'Calculadoras e utilidades prontas para o dia a dia.'));
-    const q = h('input', { class: 'input', type: 'search', placeholder: 'Buscar ferramenta', 'aria-label': 'Buscar ferramenta' }); root.append(q);
-    const grid = h('div', { class: 'card-grid wide' });
-    const draw = () => { const s = q.value.trim().toLowerCase(); grid.replaceChildren(...TOOLS.filter((t) => !s || (t.title + ' ' + t.desc).toLowerCase().includes(s)).map((t) => h('a', { class: 'panel tool-card rip-host', href: '#/ferramentas/' + t.id }, h('span', { class: 'ico' }, icon(t.ic)), h('b', { text: t.title }), h('span', { class: 'muted', text: t.desc })))); if (!grid.childNodes.length) grid.append(h('p', { class: 'muted', text: 'Nenhuma ferramenta encontrada.' })); };
-    q.addEventListener('input', draw); draw(); root.append(grid); return root;
+    const CATS = [['dinheiro', 'Dinheiro', ['juros', 'meta', 'financiamento', 'reserva', 'hora', 'combustivel', 'dividir']], ['calculo', 'Cálculo e conversão', ['calculadora', 'porcentagem', 'unidades', 'moeda', 'datas']], ['docs', 'Documentos e texto', ['recibo', 'documentos', 'texto', 'senha']]];
+    const catOf = (t) => (CATS.find((c) => c[2].includes(t.id)) || CATS[1])[0];
+    root.append(L.pageHeader('Ferramentas', `${TOOLS.length} utilidades prontas, sem instalar nada.`));
+    const q = h('input', { class: 'input', type: 'search', placeholder: 'Buscar ferramenta', 'aria-label': 'Buscar ferramenta' });
+    let cat = 'todas';
+    const chips = h('div', { class: 'chips', role: 'tablist', 'aria-label': 'Categorias' }, [['todas', 'Todas'], ...CATS.map((c) => [c[0], c[1]])].map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'chip' + (k === cat ? ' on' : ''), 'data-k': k, text: l, onclick: (e) => { cat = k; chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x.dataset.k === k)); draw(); } })));
+    root.append(h('div', { class: 'tools-bar' }, q, chips));
+    const out = h('div', { class: 'tools-list' });
+    const draw = () => {
+      const s = q.value.trim().toLowerCase(); out.replaceChildren();
+      for (const [k, label] of CATS) {
+        if (cat !== 'todas' && cat !== k) continue;
+        const items = TOOLS.filter((t) => catOf(t) === k && (!s || (t.title + ' ' + t.desc).toLowerCase().includes(s)));
+        if (!items.length) continue;
+        out.append(h('section', { class: 'tools-group' }, h('h2', { class: 'group-title', text: label }), h('div', { class: 'tools-rows' }, items.map((t) => h('a', { class: 'tool-row rip-host', href: '#/ferramentas/' + t.id }, h('span', { class: 'tool-ico' }, icon(t.ic)), h('span', { class: 'tool-txt' }, h('b', { text: t.title }), h('span', { text: t.desc })), icon('chevron'))))));
+      }
+      if (!out.childNodes.length) out.append(L.emptyState('search', 'Nenhuma ferramenta encontrada', 'Tente outra palavra ou veja todas as categorias.'));
+    };
+    q.addEventListener('input', draw); draw(); root.append(out); root.classList.add('page-tools'); return root;
   };
   window.TOOLS = TOOLS;
 })();

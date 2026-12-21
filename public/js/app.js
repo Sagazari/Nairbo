@@ -7,7 +7,8 @@
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
   const MAIN = () => F_('', 'ia', 'imagens', 'salas', 'ferramentas');
-  const END = () => [...F_('suporte', 'planos', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : []), ...F_('config')];
+  const MORE = () => [...F_('planos', 'suporte', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : [])];
+  const END = () => [...F_('config')];
   function groups() {
     const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
     return [
@@ -19,7 +20,7 @@
       ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
     ].filter(Boolean);
   }
-  const allItems = () => [...MAIN(), ...groups().flatMap((g) => g.items), ...END()];
+  const allItems = () => [...MAIN(), ...groups().flatMap((g) => g.items), ...MORE(), ...END()];
   const openState = (() => { try { return JSON.parse(localStorage.getItem('nb.menu')) || {}; } catch { return {}; } })();
   const saveOpen = () => { try { localStorage.setItem('nb.menu', JSON.stringify(openState)); } catch { /* sem armazenamento */ } };
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
@@ -65,11 +66,11 @@
       h('button', { type: 'button', class: 'create-btn rip-host', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
       h('div', { class: 'nav-block' }, MAIN().map(main)),
       h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Suas salas' }), rooms, h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))),
-      h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Áreas' }), groups().map((g) => {
+      h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Organizar' }), groups().map((g) => {
         const has = g.items.some(([r]) => r === cur);
         return folder(g.id, has, h('summary', { class: 'nav-link' }, icon(g.ico), h('span', { class: 'grow', text: g.title }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, g.items.map((i) => link(i))));
       })),
-      h('div', { class: 'nav-block nav-end' }, END().map(main)),
+      h('div', { class: 'nav-block nav-end' }, folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))), END().map(main)),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
     const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['lancamentos', 'Finanças', 'wallet']];
     tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host' + (on ? ' active' : ''), href: '#/' + r }, h('span', { class: 'tab-ico' }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), r === 'salas' ? badge(R.invites.length) : null), h('span', { text: t })); }), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, h('span', { class: 'tab-ico' }, icon('menu')), h('span', { text: 'Menu' })));

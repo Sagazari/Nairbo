@@ -64,8 +64,9 @@
     try { await R.load(); } catch (e) { oops(e); }
     return page('Salas',
       L.pageHeader('Salas', 'Espaços com canais, membros e permissões. Convide qualquer pessoa que tenha conta.', [L.btn('Criar sala', { kind: 'primary', ico: 'plus', onclick: () => newRoom(ctx.go) })]),
+      h('div', { class: 'rooms-summary' }, h('span', {}, h('b', { text: String(R.list.length) }), R.list.length === 1 ? ' sala' : ' salas'), R.invites.length ? h('span', { class: 'tag warn', text: R.invites.length === 1 ? '1 convite' : R.invites.length + ' convites' }) : null),
       R.invites.length ? L.card('Convites para você', inviteList(ctx.go, ctx.rerender)) : null,
-      R.list.length ? h('div', { class: 'room-grid' }, R.list.map((r) => { const cover = h('span', { class: 'room-cover' }); cover.style.setProperty('--room', S.COLORS[r.color] || S.COLORS.orange); return h('a', { class: 'room-card rip-host', href: '#/sala/' + r.id }, cover, roomIcon(r, 'lg'), h('b', { text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' }), h('span', { class: 'room-meta' }, h('span', {}, icon('users'), `${r.members}`), h('span', {}, icon('hash'), `${r.channels.length}`), h('span', { class: 'tag', text: ROLES[r.role] }))); }))
+      R.list.length ? h('ul', { class: 'room-list' }, R.list.map((r) => h('li', {}, h('a', { class: 'room-row rip-host', href: '#/sala/' + r.id }, roomIcon(r, 'lg'), h('span', { class: 'room-txt' }, h('b', { text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' })), h('span', { class: 'room-stats' }, h('span', { title: 'Membros' }, icon('users'), `${r.members}`), h('span', { title: 'Canais' }, icon('hash'), `${r.channels.length}`), h('span', { class: 'tag', text: ROLES[r.role] })), icon('chevron')))))
         : L.card(null, L.emptyState('users', 'Nenhuma sala ainda', 'Crie a primeira sala, aceite um convite ou peça para a IA: "crie a sala Time com chat e anúncios".', L.btn('Criar sala', { kind: 'primary', onclick: () => newRoom(ctx.go) }))));
   };
 

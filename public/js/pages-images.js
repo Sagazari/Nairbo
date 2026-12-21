@@ -12,10 +12,14 @@
       h('div', { class: 'imagegen-placeholder' }, h('span', { class: 'imagegen-shimmer' }), h('span', { class: 'imagegen-placeholder-mark' }, icon('camera')), h('span', { class: 'imagegen-placeholder-text', text: 'Sua imagem aparecerá aqui' })));
     const status = h('p', { class: 'imagegen-status', role: 'status', text: 'Descreva sua ideia para começar.' });
     const actions = h('div', { class: 'imagegen-actions' });
+    const EXAMPLES = ['Um gato astronauta flutuando em uma estação espacial, estilo cinematográfico', 'Logotipo minimalista de uma cafeteria, traços limpos, fundo claro', 'Cozinha aconchegante ao amanhecer, luz suave, fotografia realista', 'Ilustração plana de uma cidade futurista ao pôr do sol'];
+    const examples = h('div', { class: 'imagegen-examples' }, h('small', { text: 'Ideias para começar' }), h('div', { class: 'chips' }, EXAMPLES.map((t) => h('button', { type: 'button', class: 'chip', text: t.split(',')[0], title: t, onclick: () => { prompt.value = t; prompt.focus(); } }))));
+    const gallery = h('div', { class: 'imagegen-gallery', 'aria-label': 'Imagens desta sessão' });
     const node = h('section', { class: 'page imagegen-page' },
-      h('header', { class: 'imagegen-header' }, h('span', { class: 'imagegen-eyebrow', text: 'NAIRBO STUDIO' }), h('h1', { text: 'Crie qualquer imagem.' }), h('p', { text: 'Transforme uma ideia em imagem com inteligência artificial.' })),
-      h('div', { class: 'panel imagegen-controls' }, h('label', { class: 'imagegen-label', text: 'O que você quer criar?' }), prompt, h('div', { class: 'imagegen-control-row' }, ratio, generate)),
-      stage, status, actions);
+      h('header', { class: 'imagegen-header' }, h('span', { class: 'imagegen-eyebrow', text: 'NAIRBO STUDIO' }), h('h1', { text: 'Crie qualquer imagem.' }), h('p', { text: 'Descreva a ideia e veja o resultado na hora.' })),
+      h('div', { class: 'imagegen-split' },
+        h('div', { class: 'imagegen-side' }, h('div', { class: 'panel imagegen-controls' }, h('label', { class: 'imagegen-label', text: 'O que você quer criar?' }), prompt, h('label', { class: 'imagegen-label', text: 'Proporção' }), ratio, generate), examples),
+        h('div', { class: 'imagegen-main' }, stage, status, actions, gallery)));
     node.dataset.title = 'Criar imagem';
 
     let busy = false, currentUrl = '';
@@ -27,7 +31,6 @@
     async function run() {
       const text = prompt.value.trim();
       if (!text || busy) { if (!text) { prompt.focus(); toast('Descreva a imagem primeiro.'); } return; }
-      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
       stage.className = 'imagegen-stage is-loading';
       stage.replaceChildren(h('div', { class: 'imagegen-placeholder' }, h('span', { class: 'imagegen-shimmer' }), h('span', { class: 'imagegen-placeholder-mark' }, icon('camera')), h('span', { class: 'imagegen-placeholder-text', text: 'Criando sua imagem…' })));
       actions.replaceChildren(); status.textContent = 'Preparando a criação…';
@@ -43,6 +46,7 @@
         const download = h('a', { class: 'btn btn-secondary', href: currentUrl, download: 'nairbo-imagem.' + (result.mimeType === 'image/jpeg' ? 'jpg' : result.mimeType === 'image/webp' ? 'webp' : 'png') }, icon('download'), 'Baixar imagem');
         const again = h('button', { type: 'button', class: 'btn btn-ghost', onclick: run }, icon('spark'), 'Gerar outra');
         actions.replaceChildren(download, again);
+        const th = h('button', { type: 'button', class: 'imagegen-thumb', 'aria-label': 'Ver imagem: ' + text.slice(0, 60) }, h('img', { src: currentUrl, alt: '' })); const keep = currentUrl; th.addEventListener('click', () => { image.src = keep; download.href = keep; }); gallery.prepend(th); while (gallery.children.length > 8) gallery.lastChild.remove(); currentUrl = '';
       } catch (error) {
         stage.className = 'imagegen-stage is-error';
         stage.replaceChildren(h('div', { class: 'imagegen-error' }, icon('alert-circle'), h('b', { text: 'Não foi possível gerar a imagem' }), h('p', { text: error.message || 'Tente novamente.' }), h('button', { type: 'button', class: 'btn btn-secondary', onclick: run }, icon('spark'), 'Tentar novamente')));
