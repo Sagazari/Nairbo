@@ -3,7 +3,7 @@ services:
     name: nairbo
     runtime: node
     plan: free
-    buildCommand: "node tools/voz-setup.js || echo voz local sera instalada ao iniciar"
+    buildCommand: "npm install --omit=dev"
     startCommand: node server.js
     healthCheckPath: /health
     envVars:
@@ -41,6 +41,58 @@ services:
         sync: false
       # E-mails (confirmados na conta) de quem responde os chamados de suporte, separados por vírgula.
       - key: SUPPORT_EMAILS
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_BASE64
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_STT_MODEL
+        sync: false
+      - key: MURF_API_KEY
+        sync: false
+      - key: MURF_VOICE_ID
+        sync: false
+      - key: MURF_LOCALE
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: KIWIFY_WEBHOOK_TOKEN
+        sync: false
+      - key: PLANO_PERSONAL
+        sync: false
+      - key: PLANO_BUSINESS
+        sync: false
+      - key: PLANO_ENTERPRISE
+        sync: false
+      - key: GEMINI_BASE_URL
+        sync: false
+      - key: GEMINI_IMAGE_MODEL
+        sync: false
+      - key: NAIRBO_STT_MODEL
+        sync: false
+      - key: ZAI_API_KEY
+        sync: false
+      - key: ZAI_MODEL
+        sync: false
+      - key: ZAI_BASE_URL
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      - key: HF_MODEL
+        sync: false
+      - key: HF_BASE_URL
         sync: false
     # Para as contas e os dados NÃO sumirem a cada reinício, use um plano pago com disco:
     #   plan: starter
