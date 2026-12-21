@@ -78,3 +78,14 @@
 .stat-grid.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .stat-grid.three .stat strong{font-size:clamp(20px,3vw,28px);letter-spacing:-.03em}
 @media(max-width:560px){.stat-grid.three{grid-template-columns:1fr}}
+
+/* Fonte da IA: Ganmaire (só tem peso Medium, então sem negrito sintético) */
+@font-face{font-family:"Ganmaire";src:url("/fonts/Ganmaire-Medium.ttf") format("truetype");font-weight:400 700;font-style:normal;font-display:swap}
+.ai-page,.ai-page :where(h1,h2,h3,h4,p,li,span,button,a,label,small,strong,b,em,input,textarea,select,summary),
+.msg,.msg :where(h1,h2,h3,h4,p,li,span,a,strong,b,em,td,th),
+.thinking,.thinking :where(span){font-family:"Ganmaire","Inter",system-ui,sans-serif;font-synthesis:none}
+.ai-page :where(code,pre,kbd,samp,.mono),.msg :where(code,pre,kbd,samp){font-family:var(--mono,"JetBrains Mono",ui-monospace,monospace)}
+.ai-page :where(strong,b,h1,h2,h3,h4){font-weight:500}
+.ai-hero h1{font-weight:500;letter-spacing:-.035em}
+/* o shimmer da IA usa peso 600 original; sem peso 600 na fonte, mantém 500 para não engrossar */
+.shimmer-text{font-weight:500}

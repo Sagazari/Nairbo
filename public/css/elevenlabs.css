@@ -122,5 +122,5 @@ h1,h2,h3{font-family:Inter,system-ui,sans-serif;letter-spacing:-.045em}
 .ai-aurora{background:var(--surface-2);box-shadow:none}
 .ai-aurora i,.ai-aurora-sweep,.ai-aurora-grain,.plan-aurora:before,.plan-aurora:after,.plan-aurora i{display:none!important;animation:none!important}
 .plan-aurora{height:28px;background:var(--surface-2)}
-.ai-shine-text,.shimmer-text{background:none!important;color:var(--text)!important;animation:none!important}
+/* shimmer original da IA preservado: não sobrescrever .shimmer-text nem .ai-shine-text */
 .ai-image-card.is-revealing .ai-image-result{filter:none;transform:none;opacity:1}
