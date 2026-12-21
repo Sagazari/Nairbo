@@ -35,6 +35,7 @@
     if (my !== seq) return;
     const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
     const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = (window.I18n ? window.I18n.t(title) : title) + ' | Nairbo';
+    try { const g = groups().find((x) => (x.id === 'fin' || x.id === 'rot') && x.items.some(([r]) => r === key)); if (g && node.classList && node.classList.contains('page') && !node.querySelector(':scope > .subnav')) node.prepend(h('nav', { class: 'subnav', 'aria-label': g.title }, g.items.map(([r, t]) => h('a', { class: 'subnav-link' + (r === key ? ' on' : ''), href: '#/' + r, 'aria-current': r === key ? 'page' : null, text: t })))); } catch { /* sem subnav */ }
     const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; document.body.classList.remove('pop-open'); buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
 
