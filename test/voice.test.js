@@ -71,3 +71,9 @@ test('humaniza texto para fala: valores, números, markdown e links', () => {
   assert.equal(c('Veja [o relatório](https://x.com/a) e 2.500.000 itens'), 'Veja o relatório e dois milhões e quinhentos mil itens');
   assert.match(c('- item um\n- item dois'), /^item um, item dois$/);
 });
+
+
+test('pronúncia das marcas somente no áudio', () => {
+  assert.equal(cleanSpeechText('A Nairbo foi criada pela Empathic.'), 'A Nêirbo foi criada pela Empétchiqui.');
+  assert.equal(cleanSpeechText('Nairboo e Nairbo'), 'Nêirbo e Nêirbo');
+});
