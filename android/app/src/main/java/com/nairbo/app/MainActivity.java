@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
     private static final int PERMISSION_NOTIFICATIONS = 21;
     private String pendingCallKey;
     private String pendingCallTitle;
+    private String pendingCallAction;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -254,6 +255,7 @@ public class MainActivity extends Activity {
         if (key == null || key.isEmpty()) return;
         pendingCallKey = key;
         pendingCallTitle = intent.getStringExtra("nairbo_call_title");
+        pendingCallAction = intent.getStringExtra("nairbo_call_action");
     }
 
     private void dispatchPendingCall() {
@@ -262,8 +264,14 @@ public class MainActivity extends Activity {
         String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
         String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
         web.evaluateJavascript(js, null);
+        if (pendingCallAction != null) {
+            String action = JSONObject.quote(pendingCallAction);
+            String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",action:" + action + "}}));";
+            web.evaluateJavascript(actionJs, null);
+        }
         pendingCallKey = null;
         pendingCallTitle = null;
+        pendingCallAction = null;
     }
 
     @Override
