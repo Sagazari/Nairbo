@@ -16,6 +16,7 @@
       { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
       biz && { id: 'com', title: 'Comercial', ico: 'briefcase', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
+      { id: 'imob', title: 'Imobiliário', ico: 'home', items: [mod('imobiliario', 'Central imobiliária', 'home')] },
       biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), ['api-keys', 'Chaves API', 'key']] },
       ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
     ].filter(Boolean);
