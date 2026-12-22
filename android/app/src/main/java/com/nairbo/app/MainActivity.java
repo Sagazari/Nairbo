@@ -261,13 +261,14 @@ public class MainActivity extends Activity {
     private void dispatchPendingCall() {
         if (web == null || pendingCallKey == null || pendingCallKey.isEmpty()) return;
         String key = JSONObject.quote(pendingCallKey);
-        String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
-        String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
-        web.evaluateJavascript(js, null);
         if (pendingCallAction != null) {
             String action = JSONObject.quote(pendingCallAction);
             String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",action:" + action + "}}));";
             web.evaluateJavascript(actionJs, null);
+        } else {
+            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
+            String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
+            web.evaluateJavascript(js, null);
         }
         pendingCallKey = null;
         pendingCallTitle = null;
