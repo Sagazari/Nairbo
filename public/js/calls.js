@@ -348,5 +348,22 @@
     if (detail.key) open(String(detail.key), String(detail.title || 'Chamada'));
   });
 
+  window.addEventListener('nairbo:incoming-call-action', async (event) => {
+    const detail = event && event.detail ? event.detail : {};
+    if (!detail.key) return;
+    const key = String(detail.key);
+    if (detail.action === 'answer') {
+      open(key, String(detail.title || 'Chamada'));
+    } else if (detail.action === 'decline') {
+      try {
+        await fetch('/api/calls/ring/dismiss', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key })
+        });
+      } catch { /* a notificação nativa já foi dispensada */ }
+    }
+  });
+
   window.NairboCalls = { open, leave, badge, active: () => (S ? S.key : null) };
 })();

@@ -1,6 +1,7 @@
 package com.nairbo.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.DownloadManager;
@@ -21,6 +22,7 @@ import android.os.Environment;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
@@ -81,6 +83,8 @@ public class MainActivity extends Activity {
     private static final int PERMISSION_NOTIFICATIONS = 21;
     private String pendingCallKey;
     private String pendingCallTitle;
+    private String pendingCallAction;
+    private boolean fullScreenPermissionPromptShown = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -254,16 +258,25 @@ public class MainActivity extends Activity {
         if (key == null || key.isEmpty()) return;
         pendingCallKey = key;
         pendingCallTitle = intent.getStringExtra("nairbo_call_title");
+        pendingCallAction = intent.getStringExtra("nairbo_call_action");
     }
 
     private void dispatchPendingCall() {
         if (web == null || pendingCallKey == null || pendingCallKey.isEmpty()) return;
         String key = JSONObject.quote(pendingCallKey);
-        String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
-        String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
-        web.evaluateJavascript(js, null);
+        if (pendingCallAction != null) {
+            String action = JSONObject.quote(pendingCallAction);
+            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
+            String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",title:" + title + ",action:" + action + "}}));";
+            web.evaluateJavascript(actionJs, null);
+        } else {
+            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
+            String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
+            web.evaluateJavascript(js, null);
+        }
         pendingCallKey = null;
         pendingCallTitle = null;
+        pendingCallAction = null;
     }
 
     @Override
@@ -272,6 +285,31 @@ public class MainActivity extends Activity {
         setIntent(intent);
         receiveCallIntent(intent);
         dispatchPendingCall();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT >= 34 && !fullScreenPermissionPromptShown
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null && !manager.canUseFullScreenIntent()) {
+                fullScreenPermissionPromptShown = true;
+                new AlertDialog.Builder(this)
+                        .setTitle("Ativar chamadas em tela cheia")
+                        .setMessage("Permita que a Nairbo abra a tela de chamada quando alguém ligar, mesmo com o celular bloqueado.")
+                        .setPositiveButton("Abrir configurações", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                        Uri.parse("package:" + getPackageName())));
+                            } catch (RuntimeException ignored) {
+                                toast("Ative a permissão de tela cheia nas configurações da Nairbo.");
+                            }
+                        })
+                        .setNegativeButton("Agora não", null)
+                        .show();
+            }
+        }
     }
 
     private void setupNotificationChannel() {
