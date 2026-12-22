@@ -301,8 +301,8 @@
   }
 
   async function open(roomKey, title) {
-    if (S) { if (S.key === roomKey) { setMini(false); return; } notify('Você já está em outra chamada. Saia dela primeiro.'); return; }
-    const LK = window.LivekitClient; if (!LK) { notify('O módulo de chamadas não carregou. Atualize a página.', true); return; }
+    if (S) { if (S.key === roomKey) { setMini(false); return true; } notify('Você já está em outra chamada. Saia dela primeiro.'); return false; }
+    const LK = window.LivekitClient; if (!LK) { notify('O módulo de chamadas não carregou. Atualize a página.', true); return false; }
     title = String(title || 'Chamada');
     S = { key: roomKey, title, tiles: new Map(), facing: 'user', start: Date.now(), frame: 0 };
     Object.assign(S, build(title));
@@ -314,6 +314,9 @@
     try { S.wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { S.wake = null; }
     navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', onWorker);
     const mine = S;
+    // Inicia o foreground service enquanto a Activity ainda está visível;
+    // Android 14+ pode bloquear um serviço de microfone iniciado já em segundo plano.
+    keepAlive(true, title);
     try {
       const token = await apiToken(roomKey); if (S !== mine) return;
       S.speaker = true; native({ type: 'audio', speaker: true });
@@ -336,11 +339,16 @@
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
       S.status.hidden = true;
       try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
-      keepAlive(true, title);
+      native({ type: 'callNotification', key: roomKey, state: 'connected' });
       syncAll(); S.raf = requestAnimationFrame(loop);
       try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Nairbo Calls', artist: title }); navigator.mediaSession.setActionHandler('hangup', leave); navigator.mediaSession.setActionHandler('togglemicrophone', toggleMic); navigator.mediaSession.setActionHandler('togglecamera', toggleCam); } } catch { /* ok */ }
       document.dispatchEvent(new CustomEvent('nb:call', { detail: { active: true, key: roomKey } }));
-    } catch (e) { if (S === mine) { notify(e.message || 'Falha ao conectar à chamada.', true); await leave(); } }
+      return true;
+    } catch (e) {
+      native({ type: 'callNotification', key: roomKey, state: 'failed' });
+      if (S === mine) { notify(e.message || 'Falha ao conectar à chamada.', true); await leave(); }
+      return false;
+    }
   }
 
   window.addEventListener('nairbo:incoming-call', (event) => {
@@ -348,22 +356,25 @@
     if (detail.key) open(String(detail.key), String(detail.title || 'Chamada'));
   });
 
+  async function answerIncoming(key, title) {
+    return await open(String(key), String(title || 'Chamada'));
+  }
+  async function declineIncoming(key) {
+    try {
+      const response = await fetch('/api/calls/ring/dismiss', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: String(key) })
+      });
+      return response.ok;
+    } catch { return false; }
+  }
   window.addEventListener('nairbo:incoming-call-action', async (event) => {
     const detail = event && event.detail ? event.detail : {};
     if (!detail.key) return;
-    const key = String(detail.key);
-    if (detail.action === 'answer') {
-      open(key, String(detail.title || 'Chamada'));
-    } else if (detail.action === 'decline') {
-      try {
-        await fetch('/api/calls/ring/dismiss', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key })
-        });
-      } catch { /* a notificação nativa já foi dispensada */ }
-    }
+    if (detail.action === 'answer') await answerIncoming(detail.key, detail.title);
+    else if (detail.action === 'decline') await declineIncoming(detail.key);
   });
 
-  window.NairboCalls = { open, leave, badge, active: () => (S ? S.key : null) };
+  window.NairboCalls = { open, answerIncoming, declineIncoming, leave, badge, active: () => (S ? S.key : null) };
 })();

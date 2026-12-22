@@ -11,7 +11,7 @@ public class NairboCallActionReceiver extends BroadcastReceiver {
         String action = intent.getStringExtra("nairbo_call_action");
         if (key == null || action == null) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager != null) manager.cancel(key.hashCode());
+        if (manager != null && "decline".equals(action)) manager.cancel(key.hashCode());
         Intent open = new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("nairbo_call_key", key)

@@ -51,12 +51,14 @@ public class NairboMessagingService extends FirebaseMessagingService {
                 .setContentTitle("Chamada de " + from).setContentText(title)
                 .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setPriority(Notification.PRIORITY_MAX).setOngoing(true).setAutoCancel(false)
-                .setFullScreenIntent(fullScreen, true).setContentIntent(fullScreen)
-                .addAction(new Notification.Action.Builder(null, "Recusar", decline).build())
-                .addAction(new Notification.Action.Builder(null, "Atender", answer).build());
+                .setFullScreenIntent(fullScreen, true).setContentIntent(fullScreen);
         if (Build.VERSION.SDK_INT >= 31) {
             Person caller = new Person.Builder().setName(from).setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher)).build();
+            // CallStyle já cria exatamente os botões Atender e Recusar. Não adicionar ações extras.
             builder.setStyle(Notification.CallStyle.forIncomingCall(caller, decline, answer));
+        } else {
+            builder.addAction(new Notification.Action.Builder(null, "Recusar", decline).build())
+                    .addAction(new Notification.Action.Builder(null, "Atender", answer).build());
         }
         manager.notify(notificationId, builder.build());
     }
