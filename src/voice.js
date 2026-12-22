@@ -37,6 +37,8 @@ function money(str) {
 // Deixa o texto natural para falar: sem markdown, links ou símbolos, com valores e números por extenso e pausas nas listas.
 function humanizeForSpeech(text) {
   let t = String(text || '');
+  // Grafia fonética apenas no áudio; a resposta escrita mantém as marcas.
+  t = t.replace(/\bNairboo?\b/gi, 'Nêirbo').replace(/\bEmpathic\b/gi, 'Empétchiqui');
   t = t.replace(/```[\s\S]*?```/g, ' (trecho de código omitido). ').replace(/`([^`]+)`/g, '$1');
   t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'o link').replace(/www\.\S+/g, 'o site');
   t = t.replace(/^\s{0,3}#{1,6}\s*(.+)$/gm, '$1.').replace(/(\*\*|__|~~)/g, '').replace(/(^|\s)[*_](\S[^*_\n]*?)[*_](?=\s|[.,!?]|$)/g, '$1$2');
