@@ -264,14 +264,20 @@ public class MainActivity extends Activity {
     private void dispatchPendingCall() {
         if (web == null || pendingCallKey == null || pendingCallKey.isEmpty()) return;
         String key = JSONObject.quote(pendingCallKey);
+        String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
         if (pendingCallAction != null) {
             String action = JSONObject.quote(pendingCallAction);
-            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
-            String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",title:" + title + ",action:" + action + "}}));";
+            // O clique pode chegar antes de calls.js terminar de carregar. Aguarda a API da chamada.
+            String actionJs = "(function(){var n=0;var t=setInterval(function(){"
+                    + "if(window.NairboCalls){clearInterval(t);"
+                    + "if(" + action + "==='answer' && window.NairboCalls.answerIncoming){window.NairboCalls.answerIncoming(" + key + "," + title + ");}"
+                    + "else if(" + action + "==='decline' && window.NairboCalls.declineIncoming){window.NairboCalls.declineIncoming(" + key + ");}"
+                    + "}else if(++n>=40){clearInterval(t);}},150);})();";
             web.evaluateJavascript(actionJs, null);
         } else {
-            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
-            String js = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:" + key + ",title:" + title + "}}));";
+            String js = "(function(){var n=0;var t=setInterval(function(){"
+                    + "if(window.NairboCalls){clearInterval(t);window.dispatchEvent(new CustomEvent('nairbo:incoming-call',{detail:{key:"
+                    + key + ",title:" + title + "}}));}else if(++n>=40){clearInterval(t);}},150);})();";
             web.evaluateJavascript(js, null);
         }
         pendingCallKey = null;
@@ -436,12 +442,24 @@ public class MainActivity extends Activity {
     private void onMessage(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
         switch (message.optString("type")) {
             case "google": signInWithGoogle(message.getString("clientId"), message.getString("nonce"), reply); break;
+            case "callNotification": {
+                String key = message.optString("key", "");
+                if (!key.isEmpty() && "connected".equals(message.optString("state"))) {
+                    NotificationManager manager = getSystemService(NotificationManager.class);
+                    if (manager != null) manager.cancel(key.hashCode());
+                } else if ("failed".equals(message.optString("state"))) {
+                    NotificationManager manager = getSystemService(NotificationManager.class);
+                    if (manager != null && !key.isEmpty()) manager.cancel(key.hashCode());
+                    toast("Não foi possível conectar à chamada. Tente novamente.");
+                }
+                break;
+            }
             case "call": {
                 Intent service = new Intent(this, CallService.class).putExtra("title", message.optString("title", "Chamada"));
                 try {
                     if (message.optBoolean("on")) startForegroundService(service); else stopService(service);
-                } catch (RuntimeException ignored) {
-                    // sem permissão de microfone ou app em segundo plano: a chamada segue só enquanto o app estiver aberto
+                } catch (RuntimeException error) {
+                    toast("Não foi possível manter a chamada em segundo plano. Verifique a permissão de microfone.");
                 }
                 break;
             }
