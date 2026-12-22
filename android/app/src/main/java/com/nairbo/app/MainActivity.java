@@ -263,7 +263,8 @@ public class MainActivity extends Activity {
         String key = JSONObject.quote(pendingCallKey);
         if (pendingCallAction != null) {
             String action = JSONObject.quote(pendingCallAction);
-            String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",action:" + action + "}}));";
+            String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
+            String actionJs = "window.dispatchEvent(new CustomEvent('nairbo:incoming-call-action',{detail:{key:" + key + ",title:" + title + ",action:" + action + "}}));";
             web.evaluateJavascript(actionJs, null);
         } else {
             String title = JSONObject.quote(pendingCallTitle == null ? "Chamada" : pendingCallTitle);
