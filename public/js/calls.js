@@ -314,6 +314,9 @@
     try { S.wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { S.wake = null; }
     navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', onWorker);
     const mine = S;
+    // Inicia o foreground service enquanto a Activity ainda está visível;
+    // Android 14+ pode bloquear um serviço de microfone iniciado já em segundo plano.
+    keepAlive(true, title);
     try {
       const token = await apiToken(roomKey); if (S !== mine) return;
       S.speaker = true; native({ type: 'audio', speaker: true });
@@ -336,7 +339,6 @@
       await lk.connect(token.url, token.token); if (S !== mine) { lk.disconnect(); return; }
       S.status.hidden = true;
       try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
-      keepAlive(true, title);
       native({ type: 'callNotification', key: roomKey, state: 'connected' });
       syncAll(); S.raf = requestAnimationFrame(loop);
       try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Nairbo Calls', artist: title }); navigator.mediaSession.setActionHandler('hangup', leave); navigator.mediaSession.setActionHandler('togglemicrophone', toggleMic); navigator.mediaSession.setActionHandler('togglecamera', toggleCam); } } catch { /* ok */ }
