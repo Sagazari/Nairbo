@@ -330,7 +330,7 @@
     paintChannels();
     const fill = () => {
       const i = S.data.catalog.find((x) => x.id === itemSel.value); if (!i) return;
-      brief.value = [`${kit.one[0].toUpperCase() + kit.one.slice(1)}: ${i.name}`, i.cat && `Categoria: ${i.cat}`, i.cents && `Preço: ${F.fmtMoney(i.cents)}${i.old ? ' (antes ' + F.fmtMoney(i.old) + ')' : ''}`, ...[i.f1, i.f2, i.f3].map((v, n) => v && `${kit.fields[n]}: ${v}`), i.desc && `Detalhes: ${i.desc}`, S.data.setup.org && `Negócio: ${S.data.setup.org}`].filter(Boolean).join('\\n');
+      brief.value = [`${kit.one[0].toUpperCase() + kit.one.slice(1)}: ${i.name}`, i.cat && `Categoria: ${i.cat}`, i.cents && `Preço: ${F.fmtMoney(i.cents)}${i.old ? ' (antes ' + F.fmtMoney(i.old) + ')' : ''}`, ...[i.f1, i.f2, i.f3].map((v, n) => v && `${kit.fields[n]}: ${v}`), i.desc && `Detalhes: ${i.desc}`, S.data.setup.org && `Negócio: ${S.data.setup.org}`].filter(Boolean).join('\n');
     };
     itemSel.addEventListener('change', fill);
     const gen = async (e) => {
@@ -346,12 +346,12 @@
         'Informações fornecidas pelo negócio:',
         brief.value.trim(),
         'Crie conteúdo somente para os canais selecionados. Adapte linguagem, tamanho e formato a cada plataforma. Não afirme que publicou ou programou os conteúdos.'
-      ].join('\\n\\n');
+      ].join('\n\n');
       out.replaceChildren(h('div', { class: 'sx-writing' }, h('span', { class: 'shimmer-text', text: 'Planejando sua campanha' })));
       await busy(e.currentTarget, async () => {
         try {
           const text = await writeText('campanha', campaignBrief, toneSel.value);
-          const area = h('textarea', { class: 'textarea sx-result', rows: Math.min(28, Math.max(12, text.split('\\n').length + 3)), 'aria-label': 'Campanha gerada' }); area.value = text;
+          const area = h('textarea', { class: 'textarea sx-result', rows: Math.min(28, Math.max(12, text.split('\n').length + 3)), 'aria-label': 'Campanha gerada' }); area.value = text;
           out.replaceChildren(h('section', { class: 'sx-card nb-campaign-result' },
             h('header', {}, h('div', {}, h('p', { class: 'sx-kicker', text: 'Sua campanha está pronta' }), h('h2', { text: 'Conteúdo por plataforma' })), h('span', { class: 'muted', text: chosen.join(' · ') })),
             area,
