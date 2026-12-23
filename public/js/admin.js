@@ -32,7 +32,7 @@
           if(planSel) planSel.value=u.plan||'free';
           const actions=h('div',{class:'adm-actions'},planSel,
             data.permissions.includes('users.verify')?iconBtn(u.verified?'Remover selo':'Verificar','badge-check',()=>act(u.verified?'unverify':'verify',u.id)):null,
-            data.permissions.includes('users.ban')?iconBtn(u.banned?'Desbanir':'Banir',u.banned?'unlock':'ban',()=>act(u.banned?'unban':'ban',u.id),u.banned?'':'danger'):null,
+            data.permissions.includes('users.ban')?iconBtn(u.banned?'Desbanir':'Banir',u.banned?'unlock':'ban',async()=>{const ok=await confirmBox(u.banned?'Desbanir conta':'Confirmar banimento',u.banned?`Deseja desbloquear a conta de ${u.name}?`:`Tem certeza de que deseja banir ${u.name}? A pessoa perderá acesso à conta.`,u.banned?'Desbanir':'Banir',!u.banned);if(ok)await act(u.banned?'unban':'ban',u.id);},u.banned?'':'danger'):null,
             data.superAdmin&&data.permissions.includes('admins.manage')&&!u.superAdmin?iconBtn(u.admin?'Editar admin':'Tornar admin','shield',()=>adminForm(u)):null);
           return h('article',{class:'adm-row'},identity,status,actions);
         });
