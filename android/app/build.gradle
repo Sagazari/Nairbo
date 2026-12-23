@@ -14,13 +14,13 @@ android {
     productFlavors {
         nairbo {
             dimension 'edition'
-            manifestPlaceholders = [appLabel: 'Nairbo']
+            manifestPlaceholders = [appLabel: 'Nairbo', appIcon: '@mipmap/ic_launcher']
             buildConfigField 'boolean', 'IS_SCUP', 'false'
         }
         scup {
             dimension 'edition'
             applicationId 'com.scup.app'
-            manifestPlaceholders = [appLabel: 'Scup']
+            manifestPlaceholders = [appLabel: 'Scup', appIcon: '@drawable/ic_scup_launcher']
             buildConfigField 'boolean', 'IS_SCUP', 'true'
         }
     }
