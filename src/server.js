@@ -10,6 +10,7 @@ const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publi
 const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
+const { createVitrine } = require('./vitrine');
 const { createAI } = require('./ai');
 const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
@@ -119,6 +120,7 @@ function createServer(cfg) {
   const sessions = createSessions(secret);
   const mailer = createMailer(cfg.env);
   const files = createFileStore(cfg.dataDir);
+  const vitrine = createVitrine({ dataDir: cfg.dataDir, files, store });
   const sendCallPush = createFirebaseCallPush(cfg.env, users);
   const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u), sendCallPush });
   const presenceCache = new Map();
@@ -247,6 +249,17 @@ function createServer(cfg) {
       const user = (pathname === '/app' || pathname === '/entrar') ? currentUser(req, res) : null;
       if (pathname === '/app' && !user) { res.writeHead(302, { Location: '/entrar' }); return res.end(); }
       if (pathname === '/entrar' && user) { res.writeHead(302, { Location: '/app' }); return res.end(); }
+      const vp = pathname.match(/^\/v\/([a-z0-9-]{3,40})(?:\/(img)\/([a-f0-9]{24}))?\/?$/);
+      if (vp) {
+        if (vp[2]) {
+          const f = vitrine.image(vp[1], vp[3]);
+          if (!f) { res.writeHead(404); return res.end(); }
+          res.writeHead(200, { 'Content-Type': f.mime, 'Content-Length': f.size, 'Cache-Control': 'public, max-age=3600' });
+          return res.end(m === 'HEAD' ? undefined : f.buf);
+        }
+        const html = vitrine.page(vp[1], baseUrl(req));
+        if (html) { if (m === 'GET') vitrine.hit(vp[1]); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': Buffer.byteLength(html) }); return res.end(m === 'HEAD' ? undefined : html); }
+      }
       if (await serveStatic(req, res, pathname)) return;
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(PUBLIC_DIR, '404.html')));
@@ -322,6 +335,12 @@ function createServer(cfg) {
     }
 
     // ---------- públicas ----------
+    const vl = pathname.match(/^\/api\/vitrine\/([a-z0-9-]{3,40})\/lead$/);
+    if (vl && m === 'POST') {
+      const b = await readJson(req, res, 4096); if (!b) return;
+      const r = vitrine.addLead(vl[1], clientIp(req), b);
+      return sendJson(res, r.status, r.error ? { error: r.error } : { ok: true });
+    }
     if (pathname === '/api/config' && m === 'GET') return sendJson(res, 200, { google: googleOn, googleClientId: cfg.google.id, mail: mailer.enabled });
 
     if (pathname === '/api/auth/register' && m === 'POST') {
@@ -802,11 +821,17 @@ function createServer(cfg) {
     }
     if (pathname === '/api/sessions/revoke' && m === 'POST') { user.sessionVersion = (user.sessionVersion || 0) + 1; users.save(user); setSession(req, res, user); return sendJson(res, 200, { ok: true }); }
 
+    if (pathname === '/api/vitrine/status' && m === 'GET') return sendJson(res, 200, vitrine.status(user.id));
+    if (pathname === '/api/vitrine/slug' && m === 'GET') return sendJson(res, 200, vitrine.slugFree(user.id, String(url.searchParams.get('s') || '')));
+    if (pathname === '/api/vitrine/publish' && m === 'POST') { const r = vitrine.publish(user.id); return sendJson(res, r.ok ? 200 : 400, r); }
+    if (pathname === '/api/vitrine/unpublish' && m === 'POST') return sendJson(res, 200, vitrine.unpublish(user.id));
+    if (pathname === '/api/vitrine/inbox' && m === 'GET') return sendJson(res, 200, { leads: vitrine.inbox(user.id) });
+    if (pathname === '/api/vitrine/ack' && m === 'POST') { const b = await readJson(req, res, 16 * 1024); if (!b) return; return sendJson(res, 200, vitrine.ack(user.id, (Array.isArray(b.ids) ? b.ids : []).map(String).slice(0, 300))); }
     if (pathname === '/api/account/delete' && m === 'POST') {
       const b = await readJson(req, res, 2048); if (!b) return;
       if (b.confirm !== 'EXCLUIR') return sendJson(res, 400, { error: 'Digite EXCLUIR para confirmar.' });
       if (user.password && !(await verifyPassword(String(b.password || ''), user.password))) return sendJson(res, 403, { error: 'A senha está incorreta.' });
-      social.removeUser(user.id); store.remove(user.id); files.removeAll(user.id); ai.removeAll(user.id); users.remove(user.id); clearSession(req, res);
+      social.removeUser(user.id); vitrine.removeUser(user.id); store.remove(user.id); files.removeAll(user.id); ai.removeAll(user.id); users.remove(user.id); clearSession(req, res);
       return sendJson(res, 200, { ok: true });
     }
 

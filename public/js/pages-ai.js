@@ -108,14 +108,14 @@
     { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
     { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
   ];
-  function composer({ onSend, onStop, onVoice, onModelChange, model = 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
+  function composer({ onSend, onStop, onVoice, onModelChange, model = (S.data.prefs && S.data.prefs.aiModel) || 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
     let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
     const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo do Scup' });
     const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
     const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
     const paintModelPicker = () => {
       const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
-      modelButton.replaceChildren(spark(), h('span', { text: active.name }), icon('chevron-down'));
+      modelButton.replaceChildren(h('i', { class: 'model-dot ' + active.id, 'aria-hidden': 'true' }), h('span', { text: active.name }), icon('chevron-down'));
       modelMenu.replaceChildren(...MODEL_OPTIONS.map((option) => h('button', {
         type: 'button', class: 'model-option' + (option.id === selectedModel ? ' selected' : ''),
         role: 'menuitemradio', 'aria-checked': String(option.id === selectedModel),
@@ -123,7 +123,7 @@
           selectedModel = option.id; modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false');
           paintModelPicker(); if (onModelChange) onModelChange(selectedModel);
         },
-      }, h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
+      }, h('i', { class: 'model-dot ' + option.id, 'aria-hidden': 'true' }), h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
     };
     modelButton.addEventListener('click', () => {
       modelMenu.hidden = !modelMenu.hidden;
@@ -201,7 +201,7 @@
       if (want) conv = (await api('GET', '/api/ai/chats/' + encodeURIComponent(want))).chat;
     } catch (e) { toast(e.message, { error: true }); }
     let chatId = conv ? conv.id : '';
-    let selectedModel = conv && conv.model ? conv.model : 'atrium';
+    let selectedModel = conv && conv.model ? conv.model : ((S.data.prefs && S.data.prefs.aiModel) || 'atrium');
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Scup';

@@ -70,7 +70,7 @@
     auditoria: () => { const list = [...S.data.audit].sort((a, b) => b.ts - a.ts); return page('Auditoria', 'Histórico do que foi criado e excluído (últimos 500).', [L.btn('Exportar CSV', { ico: 'download', onclick: () => L.download('nairbo-auditoria.csv', '﻿' + list.map((a) => [new Date(a.ts).toLocaleString('pt-BR'), a.text].map(F.csvCell).join(';')).join('\n'), 'text/csv') })], L.card(null, list.length ? h('ul', { class: 'rows' }, list.slice(0, 200).map((a) => h('li', { class: 'row-line' }, h('span', { text: a.text }), h('time', { class: 'muted', text: new Date(a.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) })))) : h('p', { class: 'muted', text: 'Nenhuma atividade ainda.' }))); },
     analises: () => {
       const d = S.data, mk = F.today().slice(0, 7), t = S.monthTotals(mk); const months = S.lastMonths(6);
-      const won = d.records.filter((r) => r.type === 'cliente' && r.status === 'Ganho').reduce((s, r) => s + (r.cents || 0), 0);
+      const won = d.deals.filter((r) => r.stage === 'ganho').reduce((s, r) => s + (r.cents || 0), 0);
       const metric = (a, b) => h('div', { class: 'metric-card' }, h('small', { text: a }), h('strong', { text: b }));
       return page('Análises', 'Números calculados a partir dos seus dados.', [], h('div', { class: 'metric-grid' }, metric('Saldo total', S.money(S.totalBalance())), metric('Resultado do mês', S.money(t.net)), metric('Vendas ganhas', S.money(won)), metric('Tarefas abertas', String(d.tasks.filter((x) => !x.done).length)), metric('Projetos', String(d.records.filter((r) => r.type === 'projeto').length)), metric('Aprovações pendentes', String(d.records.filter((r) => r.type === 'aprovacao' && r.status === 'Pendente').length)), metric('Salas', String(window.Rooms.list.length))),
         L.card('Receitas e despesas (6 meses)', L.barChart(months.map((k) => { const x = S.monthTotals(k); return { label: F.monthShort(k), values: [x.inc, x.out] }; }), { fmt: S.money })));
@@ -151,8 +151,10 @@
     const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
     const box = AI.composer({ placeholder: 'Pergunte ou peça qualquer coisa', onSend: send });
     const hour = new Date().getHours(); const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    const hero = h('section', { class: 'studio-hero' }, AI.spark('gem-spark'), h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
-      h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))));
+    const hero = h('section', { class: 'studio-hero fold-hero' }, h('div', { class: 'fold-lift' }, h('div', { class: 'fold-paper' }, AI.spark('gem-spark'), h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
+      h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))))));
+    const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    const masthead = h('header', { class: 'masthead' }, h('small', { text: dateLine }), h('b', { text: 'Nairbo Diário' }), h('small', { text: 'Finanças · Rotina · IA' }));
     const shortcuts = h('nav', { class: 'shortcuts', 'aria-label': 'Atalhos' }, SHORTCUTS.map(([r, t, ic, color]) => { const b = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic)); b.style.setProperty('--tone', S.COLORS[color]); return h('a', { class: 'shortcut rip-host', href: '#/' + r }, b, h('span', { text: t })); }));
     const R = window.Rooms;
     const recent = h('section', { class: 'studio-sec' }, h('div', { class: 'sec-head' }, h('h2', { text: 'Suas salas' }), h('a', { class: 'link', href: '#/salas', text: 'Ver todas' })),
@@ -166,7 +168,7 @@
     const left = steps.filter((x) => !x[3]).length;
     const start = left && !flag('hide') ? h('section', { class: 'start-card', 'aria-label': 'Comece por aqui' }, h('div', { class: 'start-head' }, h('div', {}, h('h2', { text: 'Comece por aqui' }), h('p', { class: 'muted', text: `${steps.length - left} de ${steps.length} passos concluídos` })), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: (e) => { mark('hide'); e.currentTarget.closest('.start-card').remove(); } }, 'Dispensar')),
       h('ol', { class: 'start-steps' }, steps.map(([r, t, d, done]) => h('li', { class: done ? 'done' : '' }, h('a', { href: '#/' + r, onclick: () => mark(r) }, h('span', { class: 'start-dot' }, done ? icon('check') : null), h('span', { class: 'start-txt' }, h('b', { text: t }), h('span', { text: d })), icon('chevron')))))) : null;
-    base.prepend(...[hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
+    base.prepend(...[masthead, hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

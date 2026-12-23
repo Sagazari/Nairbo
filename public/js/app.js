@@ -2,11 +2,11 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
-  const MAIN = () => F_('', 'ia', 'imagens', 'salas', 'ferramentas');
+  const MAIN = () => F_('', 'ia', 'modelos', 'imagens', 'salas', 'ferramentas');
   const MORE = () => [...F_('planos', 'suporte', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : [])];
   const END = () => [...F_('config')];
   function groups() {
@@ -15,7 +15,8 @@
       { id: 'fin', title: 'Finanças', ico: 'wallet', items: F_('lancamentos', 'importar', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
       { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard')] },
-      biz && { id: 'com', title: 'Comercial', ico: 'briefcase', items: [mod('crm', 'CRM e clientes', 'contact'), mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
+      { id: 'vendas', title: 'Vendas e divulgação', ico: 'target', items: [['vendas', 'Painel de vendas', 'chart'], ['catalogo', (S.data.setup && NB.KITS[S.data.setup.kit] ? NB.KITS[S.data.setup.kit].plural : 'Catálogo'), 'package'], ['funil', 'Funil de clientes', 'contact'], ['propostas', 'Propostas', 'receipt'], ['divulgar', 'Divulgar com IA', 'spark'], ['vitrine', 'Vitrine online', 'globe']] },
+      biz && { id: 'com', title: 'Operação', ico: 'truck', items: [mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package')] },
       { id: 'imob', title: 'Imobiliário', ico: 'home', items: [mod('imobiliario', 'Central imobiliária', 'home')] },
       biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), ['api-keys', 'Chaves API', 'key']] },
       ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('analises', 'Análises', 'chart'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
@@ -36,7 +37,7 @@
     if (my !== seq) return;
     const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
     const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = (window.I18n ? window.I18n.t(title) : title) + ' | Nairbo';
-    try { const g = groups().find((x) => (x.id === 'fin' || x.id === 'rot') && x.items.some(([r]) => r === key)); if (g && node.classList && node.classList.contains('page') && !node.querySelector(':scope > .subnav')) node.prepend(h('nav', { class: 'subnav', 'aria-label': g.title }, g.items.map(([r, t]) => h('a', { class: 'subnav-link' + (r === key ? ' on' : ''), href: '#/' + r, 'aria-current': r === key ? 'page' : null, text: t })))); } catch { /* sem subnav */ }
+    try { const g = groups().find((x) => (x.id === 'fin' || x.id === 'rot' || x.id === 'vendas') && x.items.some(([r]) => r === key)); if (g && node.classList && node.classList.contains('page') && !node.querySelector(':scope > .subnav')) node.prepend(h('nav', { class: 'subnav', 'aria-label': g.title }, g.items.map(([r, t]) => h('a', { class: 'subnav-link' + (r === key ? ' on' : ''), href: '#/' + r, 'aria-current': r === key ? 'page' : null, text: t })))); } catch { /* sem subnav */ }
     const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; document.body.classList.remove('pop-open'); buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
 
