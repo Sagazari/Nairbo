@@ -20,7 +20,7 @@ const { createFinanceApi } = require('./finance-api');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const PAGES = { '/financas': 'financas.html', '/gestao-empresarial': 'gestao-empresarial.html', '/inteligencia-artificial': 'inteligencia-artificial.html', '/precos': 'precos.html', '/avaliacoes': 'avaliacoes.html',  '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html' };
+const PAGES = { '/financas': 'financas.html', '/gestao-empresarial': 'gestao-empresarial.html', '/inteligencia-artificial': 'inteligencia-artificial.html', '/precos': 'precos.html', '/avaliacoes': 'avaliacoes.html',  '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html', '/banido': 'banido.html' };
 
 function loadConfig(env = process.env) {
   return {
@@ -143,6 +143,17 @@ function createServer(cfg) {
 
   function setSession(req, res, user) { appendCookie(res, serializeCookie('nb_session', sessions.sign(user.id, user.sessionVersion), { secure: isHttps(req), maxAge: sessions.days * 86400 })); }
   function clearSession(req, res) { appendCookie(res, serializeCookie('nb_session', '', { secure: isHttps(req), maxAge: 0 })); }
+  function banFromSession(req) {
+    const p = sessions.verify(parseCookies(req.headers.cookie).nb_session);
+    const u = p && users.get(p.u);
+    return u && admin.isBanned(u) ? admin.banInfo(u) : null;
+  }
+  function banLocation(info) {
+    const q = new URLSearchParams({ motivo: info.reason || 'Sua conta está temporariamente ou permanentemente suspensa.' });
+    if (info.banUntil) q.set('ate', new Date(info.banUntil).toISOString());
+    if (info.permanent) q.set('permanente','1');
+    return '/banido?' + q.toString();
+  }
   function currentUser(req, res) {
     const p = sessions.verify(parseCookies(req.headers.cookie).nb_session);
     const u = p && users.get(p.u);
@@ -247,6 +258,8 @@ function createServer(cfg) {
 
       if (m !== 'GET' && m !== 'HEAD') { res.writeHead(405); return res.end(); }
       const user = (pathname === '/app' || pathname === '/entrar') ? currentUser(req, res) : null;
+      const ban = (pathname === '/app' || pathname === '/entrar') ? banFromSession(req) : null;
+      if (ban && (pathname === '/app' || pathname === '/entrar')) { res.writeHead(302, { Location: banLocation(ban) }); return res.end(); }
       if (pathname === '/app' && !user) { res.writeHead(302, { Location: '/entrar' }); return res.end(); }
       if (pathname === '/entrar' && user) { res.writeHead(302, { Location: '/app' }); return res.end(); }
       const vp = pathname.match(/^\/v\/([a-z0-9-]{3,40})(?:\/(img)\/([a-f0-9]{24}))?\/?$/);
@@ -364,6 +377,7 @@ function createServer(cfg) {
       const user = key && typeof b.password === 'string' ? users.byLogin(key) : null;
       const okPw = await verifyPassword(typeof b.password === 'string' ? b.password : '', user ? user.password : dummyHash);
       if (!user || !user.password || !okPw) return sendJson(res, 401, { error: 'Nome ou senha incorretos.' });
+      if (admin.isBanned(user)) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban: admin.banInfo(user) });
       L.login.reset(`${ip}|${key}`);
       setSession(req, res, user);
       return sendJson(res, 200, { user: publicUser(user) });
@@ -394,6 +408,7 @@ function createServer(cfg) {
         g = googleProfile(await verifyGoogle(j.id_token, nonce));
       } catch { return fail('google_falhou'); }
       const user = googleUser(g);
+      if (admin.isBanned(user)) { res.writeHead(302, { Location: banLocation(admin.banInfo(user)) }); return res.end(); }
       setSession(req, res, user);
       res.writeHead(302, { Location: '/app' }); return res.end();
     }
@@ -413,6 +428,7 @@ function createServer(cfg) {
       appendCookie(res, serializeCookie('nb_gnonce', '', { secure: isHttps(req), maxAge: 0 }));
       let g; try { g = googleProfile(await verifyGoogle(b.idToken, nonce)); } catch { return sendJson(res, 401, { error: 'O Google não confirmou o login. Tente de novo.' }); }
       const user = googleUser(g);
+      if (admin.isBanned(user)) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban: admin.banInfo(user) });
       setSession(req, res, user);
       return sendJson(res, 200, { user: publicUser(user) });
     }
@@ -445,7 +461,7 @@ function createServer(cfg) {
 
     // ---------- com login ----------
     const user = currentUser(req, res);
-    if (!user) return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' });
+    if (!user) { const ban = banFromSession(req); if (ban) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban }); return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' }); }
 
 
     // Links de checkout configurados no servidor; nunca aceitar URLs do navegador.
