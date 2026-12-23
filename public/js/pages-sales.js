@@ -301,31 +301,85 @@
     software: ['Anúncio para teste grátis do seu produto', 'Roteiro de Reels mostrando uma função em 20 segundos', 'E-mail para quem testou e não assinou', 'Post sobre um problema que seu software resolve'],
   };
   P.divulgar = (ctx) => gate(ctx, (kit) => {
-    let kind = 'post', tone = 'Amigável';
-    const typeBox = h('div', { class: 'sx-types', role: 'radiogroup', 'aria-label': 'Tipo de texto' });
+    const channels = [
+      ['Instagram', 'camera', 'Posts, Stories e Reels'],
+      ['TikTok', 'play', 'Vídeos curtos'],
+      ['Facebook', 'users', 'Publicações e anúncios'],
+      ['Google Ads', 'search', 'Pesquisa e anúncios'],
+      ['LinkedIn', 'briefcase', 'Conteúdo profissional'],
+      ['WhatsApp', 'message-circle', 'Mensagens e relacionamento'],
+    ];
+    const selected = new Set(['Instagram', 'TikTok', 'Facebook']);
+    const channelBox = h('div', { class: 'nb-campaign-channels', role: 'group', 'aria-label': 'Canais da campanha' });
     const itemSel = h('select', { class: 'select', 'aria-label': kit.one }, h('option', { value: '', text: `Sem ${kit.one} específico` }), S.data.catalog.map((i) => h('option', { value: i.id, text: i.name })));
-    const brief = h('textarea', { class: 'textarea', rows: 5, maxlength: 3000, placeholder: 'Conte o que quer divulgar: o que é, para quem, preço, prazo, diferencial...' });
-    const toneSel = h('select', { class: 'select', 'aria-label': 'Tom' }, TONES.map((t) => h('option', { value: t, text: t, selected: t === tone })));
+    const objective = h('select', { class: 'select', 'aria-label': 'Objetivo da campanha' },
+      ['Atrair novos clientes', 'Gerar vendas', 'Divulgar um produto ou serviço', 'Fortalecer a marca', 'Receber mensagens e orçamentos', 'Divulgar uma inauguração ou evento'].map((v) => h('option', { value: v, text: v })));
+    const audience = h('input', { class: 'input', maxlength: 180, placeholder: 'Ex.: pessoas da minha cidade que procuram esse serviço', 'aria-label': 'Público-alvo' });
+    const offer = h('input', { class: 'input', maxlength: 180, placeholder: 'Ex.: condição especial (opcional)', 'aria-label': 'Oferta ou diferencial' });
+    const brief = h('textarea', { class: 'textarea', rows: 5, maxlength: 2500, placeholder: 'Descreva o que sua empresa oferece, seus diferenciais, localização e o que o cliente deve fazer...' });
+    const toneSel = h('select', { class: 'select', 'aria-label': 'Tom da campanha' }, TONES.map((t) => h('option', { value: t, text: t, selected: t === 'Profissional' })));
     const out = h('div', { class: 'sx-out' });
-    const fill = () => { const i = S.data.catalog.find((x) => x.id === itemSel.value); if (!i) return; brief.value = [`${kit.one[0].toUpperCase() + kit.one.slice(1)}: ${i.name}`, i.cat && `Categoria: ${i.cat}`, i.cents && `Preço: ${F.fmtMoney(i.cents)}${i.old ? ' (antes ' + F.fmtMoney(i.old) + ')' : ''}`, ...[i.f1, i.f2, i.f3].map((v, n) => v && `${kit.fields[n]}: ${v}`), i.desc && `Detalhes: ${i.desc}`, S.data.setup.org && `Negócio: ${S.data.setup.org}`].filter(Boolean).join('\n'); };
+    const paintChannels = () => channelBox.replaceChildren(...channels.map(([name, ico, hint]) => {
+      const active = selected.has(name);
+      return h('button', { type: 'button', class: 'nb-campaign-channel' + (active ? ' on' : ''), 'aria-pressed': String(active), onclick: () => {
+        if (selected.has(name)) { if (selected.size === 1) return toast('Selecione pelo menos um canal.', { error: true }); selected.delete(name); }
+        else selected.add(name);
+        paintChannels();
+      } }, icon(ico), h('span', {}, h('b', { text: name }), h('small', { text: hint })), h('span', { class: 'nb-campaign-check' }, active ? icon('check') : ''));
+    }));
+    paintChannels();
+    const fill = () => {
+      const i = S.data.catalog.find((x) => x.id === itemSel.value); if (!i) return;
+      brief.value = [`${kit.one[0].toUpperCase() + kit.one.slice(1)}: ${i.name}`, i.cat && `Categoria: ${i.cat}`, i.cents && `Preço: ${F.fmtMoney(i.cents)}${i.old ? ' (antes ' + F.fmtMoney(i.old) + ')' : ''}`, ...[i.f1, i.f2, i.f3].map((v, n) => v && `${kit.fields[n]}: ${v}`), i.desc && `Detalhes: ${i.desc}`, S.data.setup.org && `Negócio: ${S.data.setup.org}`].filter(Boolean).join('\\n');
+    };
     itemSel.addEventListener('change', fill);
-    const paintTypes = () => typeBox.replaceChildren(...WRITERS.map((w) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(w.id === kind), class: 'sx-type' + (w.id === kind ? ' on' : ''), onclick: () => { kind = w.id; paintTypes(); } }, icon(w.icon), h('span', {}, h('b', { text: w.label }), h('small', { text: w.hint })))));
-    paintTypes();
     const gen = async (e) => {
-      if (brief.value.trim().length < 3) { toast('Conte o que você quer divulgar.', { error: true }); brief.focus(); return; }
-      out.replaceChildren(h('div', { class: 'sx-writing' }, h('span', { class: 'shimmer-text', text: 'Escrevendo' })));
+      if (brief.value.trim().length < 3) { toast('Descreva o que você quer divulgar.', { error: true }); brief.focus(); return; }
+      const chosen = channels.filter(([name]) => selected.has(name)).map(([name]) => name);
+      const campaignBrief = [
+        'PACOTE DE CAMPANHA MULTIPLATAFORMA',
+        'Canais selecionados: ' + chosen.join(', '),
+        'Objetivo: ' + objective.value,
+        'Público-alvo: ' + (audience.value.trim() || '[não informado; não inventar]'),
+        'Oferta ou diferencial: ' + (offer.value.trim() || '[não informado; não inventar]'),
+        'Tom: ' + toneSel.value,
+        'Informações fornecidas pelo negócio:',
+        brief.value.trim(),
+        'Crie conteúdo somente para os canais selecionados. Adapte linguagem, tamanho e formato a cada plataforma. Não afirme que publicou ou programou os conteúdos.'
+      ].join('\\n\\n');
+      out.replaceChildren(h('div', { class: 'sx-writing' }, h('span', { class: 'shimmer-text', text: 'Planejando sua campanha' })));
       await busy(e.currentTarget, async () => {
         try {
-          const text = await writeText(kind, brief.value, toneSel.value); const area = h('textarea', { class: 'textarea sx-result', rows: Math.min(18, text.split('\n').length + 3), 'aria-label': 'Texto gerado' }); area.value = text;
-          out.replaceChildren(h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: WRITERS.find((w) => w.id === kind).label }), h('span', { class: 'muted', text: 'Edite à vontade' })), area,
-            h('div', { class: 'sx-result-actions' }, L.btn('Copiar', { ico: 'copy', kind: 'primary', onclick: () => copy(area.value) }), L.btn('WhatsApp', { ico: 'message-circle', onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(area.value), '_blank', 'noopener') }), L.btn('Gerar outra versão', { ico: 'reset', onclick: gen }), L.btn('Criar imagem', { ico: 'image', onclick: () => ctx.go('imagens') }))));
+          const text = await writeText('campanha', campaignBrief, toneSel.value);
+          const area = h('textarea', { class: 'textarea sx-result', rows: Math.min(28, Math.max(12, text.split('\\n').length + 3)), 'aria-label': 'Campanha gerada' }); area.value = text;
+          out.replaceChildren(h('section', { class: 'sx-card nb-campaign-result' },
+            h('header', {}, h('div', {}, h('p', { class: 'sx-kicker', text: 'Sua campanha está pronta' }), h('h2', { text: 'Conteúdo por plataforma' })), h('span', { class: 'muted', text: chosen.join(' · ') })),
+            area,
+            h('div', { class: 'sx-result-actions' },
+              L.btn('Copiar campanha', { ico: 'copy', kind: 'primary', onclick: () => copy(area.value) }),
+              L.btn('Enviar pelo WhatsApp', { ico: 'message-circle', onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(area.value), '_blank', 'noopener') }),
+              L.btn('Criar imagem', { ico: 'image', onclick: () => ctx.go('imagens') }),
+              L.btn('Gerar outra versão', { ico: 'reset', onclick: gen }))));
+          flag('ia', true);
         } catch (err) { out.replaceChildren(h('p', { class: 'error-text', text: err.message })); }
       });
     };
-    return page('Divulgar com IA', 'Textos prontos para vender: posts, anúncios, mensagens e respostas.', [],
-      h('div', { class: 'sx-cols wide' }, h('div', { class: 'sx-stack' }, h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: '1. O que escrever?' })), typeBox),
-        h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: '2. Sobre o quê?' })), field(kit.one[0].toUpperCase() + kit.one.slice(1) + ' do catálogo', itemSel), field('Detalhes', brief), field('Tom', toneSel), h('div', { class: 'sx-gen' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: gen }, window.AI ? window.AI.spark('icon') : null, 'Gerar texto')))),
-        h('div', { class: 'sx-stack' }, out, h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: 'Ideias para hoje' })), h('ul', { class: 'sx-ideas' }, (IDEAS[kit.id] || IDEAS.empresas).map((t) => h('li', {}, h('button', { type: 'button', onclick: () => { brief.value = t + (S.data.setup.org ? `\nNegócio: ${S.data.setup.org}` : ''); brief.focus(); } }, icon('spark'), h('span', { text: t })))))))));
+    return page('Divulgação com IA', 'Planeje uma campanha e gere materiais adaptados para cada rede, em um só lugar.', [],
+      h('section', { class: 'nb-campaign-hero' },
+        h('div', {}, h('p', { class: 'sx-kicker', text: 'NAIRBO · MARKETING INTELIGENTE' }),
+          h('h2', { text: 'Sua próxima campanha começa com uma ideia.' }),
+          h('p', { text: 'A IA transforma as informações do seu negócio em conteúdo pronto para revisar, adaptar e compartilhar.' })),
+        h('div', { class: 'nb-campaign-orbit', 'aria-hidden': 'true' }, h('span', {}, icon('spark')), h('i'), h('i'), h('i'))),
+      h('div', { class: 'nb-campaign-layout' },
+        h('div', { class: 'sx-stack' },
+          h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: '1. Onde você quer divulgar?' }), h('span', { class: 'muted', text: 'Escolha um ou mais canais' })), channelBox),
+          h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: '2. Qual resultado você busca?' })), field('Objetivo', objective), field('Público que deseja alcançar', audience), field('Oferta ou diferencial (opcional)', offer)),
+          h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: '3. Conte sobre o negócio' })), field(kit.one[0].toUpperCase() + kit.one.slice(1) + ' do catálogo', itemSel), field('Informações e briefing', brief), field('Estilo de comunicação', toneSel),
+            h('div', { class: 'sx-gen' }, h('button', { type: 'button', class: 'btn btn-primary nb-campaign-generate', onclick: gen }, window.AI ? window.AI.spark('icon') : null, ' Criar campanha com IA')))),
+        h('div', { class: 'sx-stack nb-campaign-side' }, out,
+          h('section', { class: 'sx-card' }, h('header', {}, h('h2', { text: 'O que a Nairbo prepara' })), h('ul', { class: 'nb-campaign-benefits' },
+            ['Legendas e publicações para Instagram e Facebook', 'Roteiros curtos para Reels e TikTok', 'Títulos e descrições para Google Ads', 'Conteúdo profissional para LinkedIn', 'Mensagens de relacionamento para WhatsApp', 'Ideias visuais e calendário de conteúdo'].map((v) => h('li', {}, icon('check'), h('span', { text: v }))))),
+          h('p', { class: 'nb-campaign-disclaimer', text: 'A Nairbo gera os materiais para você revisar e compartilhar. A publicação automática e o gerenciamento de anúncios dependem de integrações externas e não são ativados por esta tela.' }))));
   });
 
   // ---------- vitrine online ----------
