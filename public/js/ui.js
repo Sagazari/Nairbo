@@ -117,12 +117,13 @@
         if (err && err.name === 'AbortError') throw err;
         return {};
       });
+      if (res.status === 403 && json.code === 'account_banned') { const q = new URLSearchParams({ motivo: json.ban?.reason || 'Sua conta está suspensa.' }); if (json.ban?.banUntil) q.set('ate', new Date(json.ban.banUntil).toISOString()); if (json.ban?.permanent) q.set('permanente','1'); location.href = '/banido?' + q.toString(); throw Object.assign(new Error('Conta suspensa'), { status: 403, code: json.code }); }
       if (res.status === 401 && json.code === 'auth_required') {
         location.href = '/entrar';
         throw Object.assign(new Error('Sessão expirada'), { status: 401 });
       }
       if (!res.ok && res.status !== 409) {
-        throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
+        throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status, code: json.code, ban: json.ban });
       }
       return { status: res.status, ...json };
     } catch (err) {
