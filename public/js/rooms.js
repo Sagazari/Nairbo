@@ -78,7 +78,7 @@
     try { room = await api('GET', `/api/rooms/${encodeURIComponent(roomId)}?channel=${encodeURIComponent(wanted || '')}`); }
     catch (e) { return page('Salas', L.card(null, L.emptyState('lock', 'Sala indisponível', e.message, L.btn('Ver minhas salas', { kind: 'primary', onclick: () => ctx.go('salas') })))); }
 
-    const root = h('div', { class: 'discord' }); root.dataset.title = room.name;
+    const root = h('div', { class: 'discord workspace-room' }); root.dataset.title = room.name;
     const rail = h('nav', { class: 'd-rail', 'aria-label': 'Suas salas' });
     const side = h('aside', { class: 'd-channels', 'aria-label': 'Canais' });
     const head = h('header', { class: 'd-head' });
