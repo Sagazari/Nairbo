@@ -43,7 +43,7 @@
     let debounce;search.addEventListener('input',()=>{clearTimeout(debounce);const q=search.value.trim();if(q.length<2){results.replaceChildren();return;}debounce=setTimeout(async()=>{try{const r=await api('GET','/api/users/search?q='+encodeURIComponent(q));
       results.replaceChildren(...r.users.map(u=>h('button',{class:'direct-result',type:'button',onclick:async()=>{try{const d=await api('POST','/api/dm',{userId:u.id});ctx.go('mensagens/'+d.id);}catch(e){toast(e.message,{error:true});}}},avatar(u,'md'),h('span',{class:'grow'},h('b',{text:u.name}),h('small',{class:'muted',text:'Iniciar conversa'})),icon('arrow-up-right'))));
       if(!r.users.length)results.replaceChildren(h('p',{class:'muted',text:'Nenhuma pessoa encontrada.'}));}catch(e){toast(e.message,{error:true});}},220);});
-    status.addEventListener('change',async()=>{try{await api('POST','/api/presence',{status:status.value});toast('Status atualizado.');}catch(e){toast(e.message,{error:true});}});
+    status.addEventListener('change',async()=>{try{await api('POST','/api/presence',{status:status.value});try{localStorage.setItem('nb.presence',status.value);}catch{}toast('Status atualizado.');}catch(e){toast(e.message,{error:true});}});
     root.append(toolbar,results,conversations);
     try{const p=await api('GET','/api/presence');status.value=p.presence.status;}catch{}
     await draw();const poll=setInterval(()=>{if(!root.isConnected)return clearInterval(poll);if(!document.hidden)draw();},12000);
