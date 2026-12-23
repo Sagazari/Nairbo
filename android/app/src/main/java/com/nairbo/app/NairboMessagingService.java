@@ -50,6 +50,7 @@ public class NairboMessagingService extends FirebaseMessagingService {
         builder.setSmallIcon(R.drawable.ic_stat_nairbo)
                 .setContentTitle("Chamada de " + from).setContentText(title)
                 .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFFE34400).setColorized(true)
                 .setPriority(Notification.PRIORITY_MAX).setOngoing(true).setAutoCancel(false)
                 .setFullScreenIntent(fullScreen, true).setContentIntent(fullScreen);
         if (Build.VERSION.SDK_INT >= 31) {

@@ -63,6 +63,7 @@ public class CallService extends Service {
                 .setContentText("Em chamada · " + title + " · toque para voltar")
                 .setCategory(Notification.CATEGORY_CALL)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFFE34400).setColorized(true)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tap);

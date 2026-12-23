@@ -351,9 +351,46 @@
     }
   }
 
+  // Tela de chamada recebida: visual limpo, escuro e com o laranja oficial da Nairbo.
+  let incomingScreen = null;
+  function dismissIncomingScreen() {
+    if (incomingScreen) incomingScreen.remove();
+    incomingScreen = null;
+  }
+  function showIncomingScreen(detail) {
+    if (!detail || !detail.key) return;
+    dismissIncomingScreen();
+    const title = String(detail.title || detail.name || 'Chamada');
+    const screen = h('section', { class: 'nbc-incoming', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Chamada recebida' });
+    const brand = h('div', { class: 'nbc-incoming-brand' }, h('span', { class: 'nbc-incoming-mark' }, 'N'), h('span', { text: 'NAIRBO CALLS' }));
+    const avatar = h('div', { class: 'nbc-incoming-avatar' });
+    if (detail.avatar) avatar.append(h('img', { src: String(detail.avatar), alt: '' }));
+    else avatar.textContent = initials(title);
+    const identity = h('div', { class: 'nbc-incoming-identity' }, h('h2', { text: title }), h('p', { text: 'Chamada de voz recebida' }));
+    const pulse = h('div', { class: 'nbc-incoming-wave', 'aria-hidden': 'true' }, ...Array.from({length:5},()=>h('i')));
+    const actions = h('div', { class: 'nbc-incoming-actions' });
+    const decline = h('button', { type: 'button', class: 'nbc-incoming-action decline' }, icon('hangup'), h('span', { text: 'Recusar' }));
+    const answer = h('button', { type: 'button', class: 'nbc-incoming-action answer' }, icon('hangup'), h('span', { text: 'Atender' }));
+    decline.addEventListener('click', async () => {
+      decline.disabled = true; answer.disabled = true;
+      await declineIncoming(detail.key);
+      dismissIncomingScreen();
+    });
+    answer.addEventListener('click', async () => {
+      decline.disabled = true; answer.disabled = true;
+      dismissIncomingScreen();
+      const connected = await answerIncoming(detail.key, title);
+      if (!connected) notify('Não foi possível entrar na chamada. Tente novamente.', true);
+    });
+    actions.append(decline, answer);
+    screen.append(brand, avatar, identity, pulse, h('p', { class: 'nbc-incoming-hint', text: 'A chamada está esperando por você' }), actions);
+    document.body.append(screen);
+    incomingScreen = screen;
+  }
+
   window.addEventListener('nairbo:incoming-call', (event) => {
     const detail = event && event.detail ? event.detail : {};
-    if (detail.key) open(String(detail.key), String(detail.title || 'Chamada'));
+    if (detail.key) showIncomingScreen(detail);
   });
 
   async function answerIncoming(key, title) {
@@ -372,9 +409,9 @@
   window.addEventListener('nairbo:incoming-call-action', async (event) => {
     const detail = event && event.detail ? event.detail : {};
     if (!detail.key) return;
-    if (detail.action === 'answer') await answerIncoming(detail.key, detail.title);
-    else if (detail.action === 'decline') await declineIncoming(detail.key);
+    if (detail.action === 'answer') { dismissIncomingScreen(); await answerIncoming(detail.key, detail.title); }
+    else if (detail.action === 'decline') { await declineIncoming(detail.key); dismissIncomingScreen(); }
   });
 
-  window.NairboCalls = { open, answerIncoming, declineIncoming, leave, badge, active: () => (S ? S.key : null) };
+  window.NairboCalls = { open, answerIncoming, declineIncoming, leave, badge, active: () => (S ? S.key : null), dismissIncoming: dismissIncomingScreen };
 })();
