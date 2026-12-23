@@ -78,6 +78,7 @@
     calculator:PATHS.calc
   });
 
+  Object.assign(PATHS, { 'disc-3':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 12h.01M12 6a6 6 0 016 6M12 17a5 5 0 01-5-5' });
   function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
