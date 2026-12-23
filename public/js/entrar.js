@@ -43,7 +43,14 @@
           if (r.cancelled) return say('Login com o Google cancelado.' + why + (r.detail ? ' (' + r.errorType + ': ' + r.detail + ')' : ''));
           if (!r.idToken) return say((r.error || 'O Google não confirmou o login. Tente de novo.') + why + (r.detail ? ' (' + r.errorType + ': ' + r.detail + ')' : ''));
           await api('POST', '/api/auth/google/native', { idToken: r.idToken });
-          const me = await fetch('/api/me', { credentials: 'same-origin' }); if (!me.ok) return say('O Google aceitou, mas o app não guardou o login (cookie bloqueado). Feche e abra o app e tente de novo.');
+          await nativeCall({ type: 'flushCookies' });
+          let me = null;
+          for (let attempt = 0; attempt < 8; attempt++) {
+            me = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+            if (me.ok) break;
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+          if (!me || !me.ok) return say('O Google confirmou sua conta, mas a sessão não foi reconhecida pelo servidor. Tente novamente; seu acesso não foi alterado.');
           const accountData = await api('GET', '/api/data');
           const firstSetup = !accountData.data?.setup?.done;
           location.replace(firstSetup ? '/app#/setup' : '/app');

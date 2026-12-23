@@ -9,22 +9,6 @@ def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
 android {
     namespace 'com.nairbo.app'
     compileSdk 35
-    flavorDimensions += 'edition'
-
-    productFlavors {
-        nairbo {
-            dimension 'edition'
-            manifestPlaceholders = [appLabel: 'Nairbo', appIcon: '@mipmap/ic_launcher']
-            buildConfigField 'boolean', 'IS_SCUP', 'false'
-        }
-        scup {
-            dimension 'edition'
-            applicationId 'com.scup.app'
-            manifestPlaceholders = [appLabel: 'Scup', appIcon: '@drawable/ic_scup_launcher']
-            buildConfigField 'boolean', 'IS_SCUP', 'true'
-        }
-    }
-
     defaultConfig {
         applicationId 'com.nairbo.app'
         minSdk 29
@@ -45,12 +29,6 @@ android {
     }
     buildTypes { release { minifyEnabled false; if (keystore) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-}
-
-// O Scup compartilha a autenticação do servidor. O FCM próprio será ativado
-// quando o pacote com.scup.app for registrado no Firebase Console.
-tasks.configureEach {
-    if (name.toLowerCase().contains('scup') && name.toLowerCase().contains('googleservices')) enabled = false
 }
 
 dependencies {

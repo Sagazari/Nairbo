@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + (BuildConfig.IS_SCUP ? "/app?standalone=scup#/ia" : "/app"));
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
         setupNotificationChannel();
         requestNotificationPermissionIfNeeded();
         } catch (Exception error) {
@@ -249,7 +249,6 @@ public class MainActivity extends Activity {
     }
 
     private void syncFcmToken() {
-        if (BuildConfig.IS_SCUP) return; // Registrar o pacote Scup no Firebase antes de ativar notificações.
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
             String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
@@ -447,6 +446,12 @@ public class MainActivity extends Activity {
     private void onMessage(JSONObject message, JavaScriptReplyProxy reply) throws JSONException {
         switch (message.optString("type")) {
             case "google": signInWithGoogle(message.getString("clientId"), message.getString("nonce"), reply); break;
+            case "flushCookies": {
+                CookieManager.getInstance().flush();
+                try { reply.postMessage(new JSONObject().put("type", "flushCookies").put("ok", true).toString()); }
+                catch (JSONException ignored) { /* resposta simples */ }
+                break;
+            }
             case "callNotification": {
                 String key = message.optString("key", "");
                 if (!key.isEmpty() && "connected".equals(message.optString("state"))) {
