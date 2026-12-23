@@ -31,6 +31,28 @@ test('Setup Admin: Super Admin protegido, permissões delegadas no servidor, sel
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
+
+test('Setup Admin: banimento informa motivo, prazo e permite revisão por desbanimento', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nairbo-ban-info-'));
+  try {
+    const users=createUsers(dir);
+    const root=users.create({name:'Root',email:'guein1488@gmail.com',emailVerified:true});
+    const member=users.create({name:'Membro'});
+    const admin=createAdminStore(dir,users);
+    const result=admin.act(root,{action:'ban',userId:member.id,reason:'Tentativa de fraude',durationDays:7});
+    assert.equal(result.status,200);
+    const info=admin.banInfo(member);
+    assert.equal(info.active,true);
+    assert.equal(info.reason,'Tentativa de fraude');
+    assert.equal(info.permanent,false);
+    assert.ok(info.banUntil>Date.now());
+    assert.equal(admin.isBanned(member),true);
+    assert.equal(admin.act(root,{action:'unban',userId:member.id}).status,200);
+    assert.equal(admin.isBanned(member),false);
+    assert.equal(admin.banInfo(member).reason,'');
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
 test('Setup Admin: comprovante Pix é privado e a aprovação libera o plano por 30 dias', () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nairbo-pix-'));
   try {
