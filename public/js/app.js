@@ -2,11 +2,11 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
-  const MAIN = () => F_('', 'ia', 'modelos', 'imagens', 'salas', 'ferramentas', 'integracoes');
+  const MAIN = () => F_('', 'ia', 'modelos', 'imagens', 'salas', 'mensagens', 'bots', 'ferramentas', 'integracoes');
   const MORE = () => [...F_('planos', 'suporte', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : [])];
   const END = () => [...F_('config')];
   function groups() {
@@ -76,7 +76,7 @@
       })),
       h('div', { class: 'nav-block nav-end' }, folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))), END().map(main)),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
-    const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['lancamentos', 'Finanças', 'wallet']];
+    const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['lancamentos', 'Finanças', 'wallet']];
     tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host' + (on ? ' active' : ''), href: '#/' + r }, h('span', { class: 'tab-ico' }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), r === 'salas' ? badge(R.invites.length) : null), h('span', { text: t })); }), h('button', { class: 'tab rip-host', type: 'button', 'aria-label': 'Abrir menu', onclick: () => openDrawer() }, h('span', { class: 'tab-ico' }, icon('menu')), h('span', { text: 'Menu' })));
   }
   function openDrawer() { document.body.classList.add('drawer-open'); }
@@ -145,6 +145,11 @@
     if (window.I18n) window.I18n.setLanguage(S.data.prefs.language || 'pt-BR');
     try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }
     await R.load().catch(() => {});
+    try {
+      const savedStatus = localStorage.getItem('nb.presence') || 'online';
+      await UI.api('POST', '/api/presence', { status: savedStatus });
+      setInterval(() => { if (!document.hidden) UI.api('POST', '/api/presence', { status: localStorage.getItem('nb.presence') || 'online' }).catch(() => {}); }, 45000);
+    } catch { /* presença é opcional; o app continua funcionando */ }
     buildNav(); buildTop(); await render(); hideSplash();
     if ('serviceWorker' in navigator) { /* sem modo offline completo nesta versão */ }
   })();

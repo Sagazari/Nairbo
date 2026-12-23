@@ -35,6 +35,12 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
   const roomDir = path.join(dataDir, 'rooms'), avatarDir = path.join(dataDir, 'avatars'), supportDir = path.join(dataDir, 'support');
   ensureDir(roomDir); ensureDir(avatarDir); ensureDir(supportDir);
   const inviteFile = path.join(dataDir, 'invites.json');
+  const dmFile = path.join(dataDir, 'direct-messages.json');
+  const presenceFile = path.join(dataDir, 'presence.json');
+  const dms = readJsonFile(dmFile, []);
+  const presence = readJsonFile(presenceFile, {});
+  const saveDms = () => writeJsonAtomic(dmFile, dms);
+  const savePresence = () => writeJsonAtomic(presenceFile, presence);
   const rooms = new Map(), tickets = new Map();
   for (const f of fs.readdirSync(roomDir)) { if (!f.endsWith('.json')) continue; const r = readJsonFile(path.join(roomDir, f)); if (r && r.id) rooms.set(r.id, r); }
   for (const f of fs.readdirSync(supportDir)) { if (!f.endsWith('.json')) continue; const t = readJsonFile(path.join(supportDir, f)); if (t && t.id) tickets.set(t.id, t); }
@@ -127,7 +133,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const { room } = r;
     const members = Object.entries(room.members).map(([mid, m]) => { const u = users.get(mid); return u ? { ...person(u), role: m.role } : null; }).filter(Boolean).sort((a, b) => rank(b.role) - rank(a.role) || a.name.localeCompare(b.name));
     const channel = room.channels.find((c) => c.id === channelId) || room.channels[0];
-    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, author: p.bot ? 'Nairbo IA' : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), premium: Boolean(!p.bot && prem(u)), pronouns: !p.bot && u ? (u.pronouns || '') : '', file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
+    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, author: p.bot ? (p.botName || 'Nairbo IA') : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), premium: Boolean(!p.bot && prem(u)), pronouns: !p.bot && u ? (u.pronouns || '') : '', file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
     const pending = can(room, uid, 'invite') ? invites.filter((i) => i.room === id).map((i) => { const u = users.get(i.to); return u ? { id: i.id, ts: i.ts, user: person(u) } : null; }).filter(Boolean) : [];
     return { ...summary(room, uid), channel: channel ? channel.id : '', memberList: members, posts, invites: pending, rolePerms: room.perms };
   }
@@ -181,7 +187,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     if (!can(room, uid, c.kind === 'anuncios' ? 'announce' : 'send')) return c.kind === 'anuncios' ? 'Sua função não publica anúncios.' : 'Sua função não envia mensagens.';
     return '';
   }
-  function post(uid, id, channelId, b, { bot = false } = {}) {
+  function post(uid, id, channelId, b, { bot = false, botName = '' } = {}) {
     const r = need(uid, id); if (r.error) return r;
     const { room } = r;
     const c = room.channels.find((x) => x.id === channelId); if (!c) return fail('Canal não encontrado.', 404);
@@ -190,7 +196,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     let file = '', fileName = '';
     if (b.file) { const f = files.get(uid, String(b.file)); if (!f) return fail('Arquivo não encontrado.'); file = String(b.file); fileName = f.name.slice(0, 120); }
     if (!text && !file) return fail('Escreva uma mensagem.');
-    const p = { id: newId(8), channel: c.id, text, file, fileName, by: uid, name: users.get(uid)?.name || '', bot, ts: Date.now(), pinned: false, done: false };
+    const p = { id: newId(8), channel: c.id, text, file, fileName, by: uid, name: users.get(uid)?.name || '', bot, botName: bot ? clip(botName, 40) : '', ts: Date.now(), pinned: false, done: false };
     room.posts.push(p);
     const inChannel = room.posts.filter((x) => x.channel === c.id);
     if (inChannel.length > MAX_POSTS) { const old = inChannel.find((x) => !x.pinned) || inChannel[0]; room.posts.splice(room.posts.indexOf(old), 1); }
@@ -352,6 +358,58 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     saveTicket(t); return { ok: true };
   }
 
+
+  // ----- mensagens diretas e presença -----
+  const dmLimiter = createLimiter({ max: 50, windowMs: 60_000 });
+  const statusValues = ['online', 'busy', 'away', 'offline'];
+  const publicPresence = (uid) => {
+    const p = presence[uid] || {};
+    const online = p.expiresAt && p.expiresAt > Date.now();
+    return { status: online ? (statusValues.includes(p.status) ? p.status : 'online') : 'offline', lastSeen: p.lastSeen || 0 };
+  };
+  function setPresence(uid, status) {
+    const value = statusValues.includes(status) ? status : 'online';
+    presence[uid] = { status: value, lastSeen: Date.now(), expiresAt: value === 'offline' ? 0 : Date.now() + 90_000 };
+    savePresence();
+    return { presence: publicPresence(uid) };
+  }
+  function dmPair(a, b) { return [a, b].sort().join(':'); }
+  function dmList(uid) {
+    return dms.filter((d) => d.members.includes(uid)).map((d) => {
+      const otherId = d.members.find((x) => x !== uid), other = users.get(otherId);
+      if (!other) return null;
+      const last = d.messages[d.messages.length - 1];
+      return { id: d.id, person: { ...person(other), presence: publicPresence(otherId) }, lastMessage: last ? { text: last.text, ts: last.ts, mine: last.by === uid } : null, unread: d.messages.filter((m) => m.by !== uid && !m.readBy?.includes(uid)).length };
+    }).filter(Boolean).sort((a, b) => (b.lastMessage?.ts || 0) - (a.lastMessage?.ts || 0));
+  }
+  function getDm(uid, id) {
+    const d = dms.find((x) => x.id === id && x.members.includes(uid));
+    if (!d) return fail('Conversa não encontrada.', 404);
+    const otherId = d.members.find((x) => x !== uid), other = users.get(otherId);
+    if (!other) return fail('Esta conta não está mais disponível.', 404);
+    for (const m of d.messages) if (m.by !== uid) { m.readBy ||= []; if (!m.readBy.includes(uid)) m.readBy.push(uid); }
+    saveDms();
+    return { id: d.id, person: { ...person(other), presence: publicPresence(otherId) }, messages: d.messages.slice(-300) };
+  }
+  function sendDm(uid, id, text) {
+    const d = dms.find((x) => x.id === id && x.members.includes(uid));
+    if (!d) return fail('Conversa não encontrada.', 404);
+    const body = clip(text, 4000);
+    if (!body) return fail('Escreva uma mensagem.');
+    if (d.messages.length >= 2000) d.messages.splice(0, d.messages.length - 1999);
+    d.messages.push({ id: newId(8), by: uid, text: body, ts: Date.now(), readBy: [uid] });
+    saveDms();
+    return { ok: true };
+  }
+  function startDm(uid, targetId) {
+    const target = users.get(String(targetId));
+    if (!target || target.id === uid || target.hidden) return fail('Pessoa não encontrada.', 404);
+    const pair = dmPair(uid, target.id);
+    let d = dms.find((x) => x.pair === pair);
+    if (!d) { d = { id: newId(8), pair, members: [uid, target.id], messages: [] }; dms.push(d); saveDms(); }
+    return { id: d.id };
+  }
+
   // ----- exclusão de conta -----
   function removeUser(uid) {
     for (const room of roomsOf(uid)) {
@@ -363,6 +421,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
       save(room);
     }
     setInvites(invites.filter((i) => i.to !== uid && i.from !== uid));
+    for (let i = dms.length - 1; i >= 0; i--) if (dms[i].members.includes(uid)) dms.splice(i, 1); saveDms(); delete presence[uid]; savePresence();
     for (const t of [...tickets.values()]) if (t.user === uid) { tickets.delete(t.id); fs.rmSync(path.join(supportDir, `${t.id}.json`), { force: true }); }
     fs.rmSync(path.join(avatarDir, uid), { force: true });
   }
@@ -375,6 +434,16 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const limited = (l) => (l.take(uid).ok ? false : (sendJson(res, 429, { error: 'Muitas ações seguidas. Aguarde um pouco.' }), true));
     let x;
 
+    if (pathname === '/api/presence' && m === 'GET') return sendJson(res, 200, { presence: publicPresence(uid) });
+    if (pathname === '/api/presence' && m === 'POST') { const b = await body(1024); if (!b) return; return sendJson(res, 200, setPresence(uid, b.status)); }
+    if (pathname === '/api/dm' && m === 'GET') return sendJson(res, 200, { conversations: dmList(uid) });
+    if (pathname === '/api/dm' && m === 'POST') { const b = await body(1024); if (!b) return; return send(startDm(uid, b.userId), 201); }
+    if (pathname.startsWith('/api/dm/')) {
+      const dmId = pathname.slice('/api/dm/'.length);
+      if (!/^[a-f0-9]{16}$/.test(dmId)) return sendJson(res, 404, { error: 'Conversa não encontrada.' });
+      if (m === 'GET') return send(getDm(uid, dmId));
+      if (m === 'POST') { const b = await body(8192); if (!b) return; if (limited(dmLimiter)) return; return send(sendDm(uid, dmId, b.text)); }
+    }
     if (pathname === '/api/users/search' && m === 'GET') { if (limited(L.search)) return; return sendJson(res, 200, { users: search(uid, url.searchParams.get('q') || '') }); }
     if (pathname === '/api/avatar' && m === 'POST') { const b = await body(3.2 * 1024 * 1024); if (!b) return; return send(setAvatar(user, Buffer.from(String(b.data || ''), 'base64'))); }
     if (pathname === '/api/avatar' && m === 'DELETE') return send(removeAvatar(user));
@@ -437,7 +506,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     return sendJson(res, 404, { error: 'Não encontrado.' });
   }
 
-  const matches = (p) => /^\/api\/(users|avatar|banner|profile\/extra|calls\/ring|discoverable|notifications|invites|rooms|support)(\/|$)/.test(p);
+  const matches = (p) => /^\/api\/(users|avatar|banner|profile\/extra|calls\/ring|discoverable|notifications|invites|rooms|support|dm|presence)(\/|$)/.test(p);
 
   // Atalhos usados pela Nairbo IA (mesmas regras de permissão da tela).
   const ai = {
@@ -445,7 +514,9 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     create(uid, b) { const r = createRoom(uid, b); return r.error ? r : { room: r.room }; },
     find(uid, name) { migrate(uid); return roomsOf(uid).find((r) => norm(r.name) === norm(name)) || null; },
     addChannel(uid, roomId, c) { return saveChannel(uid, roomId, '', c); },
-    publish(uid, roomId, channelId, text) { return post(uid, roomId, channelId, { text }, { bot: true }); },
+    publish(uid, roomId, channelId, text) { return post(uid, roomId, channelId, { text }, { bot: true, botName: 'Nairbo IA' }); },
+    botRooms(uid) { return roomsOf(uid).map((r) => ({ id: r.id, name: r.name, role: roleOf(r, uid), channels: r.channels.map((c) => ({ id: c.id, name: c.name, kind: c.kind })) })); },
+    botPublish(uid, roomId, channelId, text, botName) { return post(uid, roomId, channelId, { text }, { bot: true, botName }); },
   };
 
   // Chamadas: a chave é "sala" ou "sala-canal". Só membros entram; com canal, ele precisa existir e ser de voz.

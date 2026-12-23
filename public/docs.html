@@ -85,4 +85,16 @@ Siga estas regras sem exceção:
 14. Entregue código com validação, timeout, tratamento de erro e segredos fora do código-fonte.
 </code></pre>
 <h2 id="checklist">14. Checklist antes de publicar</h2><ul><li>Chave armazenada como segredo no servidor.</li><li>GET /me retorna a conta correta.</li><li>Nenhuma chave é enviada ao navegador ou registrada em logs.</li><li>Valores estão em reais e datas no formato correto.</li><li>IDs de carteiras vieram de resposta real da API.</li><li>Eventos financeiros são confirmados antes da criação.</li><li>Retries reutilizam o mesmo external_id.</li><li>Erros 400, 401, 409 e 429 são tratados.</li><li>PUT /data preserva o estado completo e usa baseRev.</li></ul>
-<h2>15. Escopo e transparência da versão atual</h2><p>Esta documentação descreve as rotas públicas efetivamente presentes no servidor: GET /me, GET/PUT /data, GET /wallets, GET /categories, GET /summary, GET /transactions, POST /transactions e POST /transactions/batch. Não há aqui endpoints públicos de criação de carteira, edição isolada de categoria, pagamento, leitura bancária direta, webhooks de saída ou execução automática de fluxos. A documentação deve ser atualizada junto com código e testes sempre que novas rotas forem implementadas.</p><p class="subtle">Nairbo · API v1 · Documentação técnica.</p></main></div></body></html>
+
+<h2>15. Escopo e transparência da versão atual</h2><p>Esta documentação descreve as rotas públicas efetivamente presentes no servidor: GET /me, GET/PUT /data, GET /wallets, GET /categories, GET /summary, GET /transactions, POST /transactions e POST /transactions/batch. Não há aqui endpoints públicos de criação de carteira, edição isolada de categoria, pagamento, leitura bancária direta, webhooks de saída ou execução automática de fluxos. A documentação deve ser atualizada junto com código e testes sempre que novas rotas forem implementadas.</p><h2 id="bots-externos">16. Bots externos e publicação em espaços</h2>
+<p>Um serviço externo pode usar uma chave API da Nairbo para consultar os espaços em que o dono da chave participa e publicar mensagens em canais permitidos. A chave deve ficar somente no backend do bot.</p>
+<h3>Listar espaços e canais</h3><pre><code>GET /api/v1/rooms
+Authorization: Bearer $NAIRBO_API_KEY</code></pre>
+<h3>Publicar mensagem</h3><pre><code>POST /api/v1/rooms/{room_id}/channels/{channel_id}/messages
+Authorization: Bearer $NAIRBO_API_KEY
+Content-Type: application/json
+
+{"text":"Pedido recebido pelo bot."}</code></pre>
+<p>A Nairbo valida se a conta dona da chave participa da sala e tem permissão para enviar mensagens no canal. A mensagem aparece identificada pelo nome da chave API (por exemplo, “Bot Telegram”). Revogue a chave para interromper o acesso.</p>
+<p><strong>Limite atual:</strong> a API permite publicação sob demanda. Webhooks de saída, eventos em tempo real, OAuth de instalação de bots e permissões independentes por bot ainda não fazem parte desta versão.</p>
+<p class="subtle">Nairbo · API v1 · Documentação técnica.</p></main></div></body></html>

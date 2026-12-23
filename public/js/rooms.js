@@ -78,7 +78,7 @@
     try { room = await api('GET', `/api/rooms/${encodeURIComponent(roomId)}?channel=${encodeURIComponent(wanted || '')}`); }
     catch (e) { return page('Salas', L.card(null, L.emptyState('lock', 'Sala indisponível', e.message, L.btn('Ver minhas salas', { kind: 'primary', onclick: () => ctx.go('salas') })))); }
 
-    const root = h('div', { class: 'discord' }); root.dataset.title = room.name;
+    const root = h('div', { class: 'discord workspace-room' }); root.dataset.title = room.name;
     const rail = h('nav', { class: 'd-rail', 'aria-label': 'Suas salas' });
     const side = h('aside', { class: 'd-channels', 'aria-label': 'Canais' });
     const head = h('header', { class: 'd-head' });
@@ -131,7 +131,7 @@
     }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
