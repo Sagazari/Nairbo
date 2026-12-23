@@ -17,6 +17,13 @@ function createAdminStore(dataDir, users) {
   const save = () => writeJsonAtomic(file, state);
   const isSuper = (u) => { if (!u) return false; if (state.superAdminId && state.superAdminId === u.id) return true; if (String(u.email || '').toLowerCase() !== SUPER_ADMIN_EMAIL || !u.emailVerified) return false; state.superAdminId = u.id; save(); return true; };
   const adminRecord = (u) => state.admins[u.id] || null;
+  const banInfo = (u) => {
+    const item = state.users[u && u.id] || {};
+    const until = Number(item.banUntil || 0);
+    const active = Boolean(item.banned && (!until || until > Date.now()));
+    return { active, reason: active ? String(item.banReason || 'Violação dos Termos de Uso ou das regras da comunidade.').slice(0, 500) : '', bannedAt: active ? item.bannedAt || null : null, banUntil: active ? (until || null) : null, permanent: active && !until };
+  };
+  const isBanned = (u) => banInfo(u).active;
   const permissionsFor = (u) => isSuper(u) ? [...PERMISSIONS] : (adminRecord(u)?.permissions || []);
   const isAdmin = (u) => isSuper(u) || Boolean(adminRecord(u));
   const can = (u, permission) => isSuper(u) || permissionsFor(u).includes(permission);
@@ -29,7 +36,7 @@ function createAdminStore(dataDir, users) {
     if (!isAdmin(u)) return { allowed: false };
     const people = can(u,'users.read') ? users.all().map(x => ({
       id:x.id,name:x.name,email:x.email||'',emailVerified:Boolean(x.emailVerified),
-      banned:Boolean(state.users[x.id]?.banned),verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan) && (!state.users[x.id]?.planExpiresAt || state.users[x.id].planExpiresAt > Date.now()) ? state.users[x.id].plan : 'free',planExpiresAt:state.users[x.id]?.planExpiresAt||null,
+      banned:isBanned(x),banReason:banInfo(x).reason,banUntil:banInfo(x).banUntil,verified:Boolean(state.users[x.id]?.verified),premium:Boolean(state.users[x.id]?.premium),plan:PLANS.includes(state.users[x.id]?.plan) && (!state.users[x.id]?.planExpiresAt || state.users[x.id].planExpiresAt > Date.now()) ? state.users[x.id].plan : 'free',planExpiresAt:state.users[x.id]?.planExpiresAt||null,
       admin:Boolean(state.admins[x.id]),superAdmin:isSuper(x),createdAt:x.createdAt
     })) : [];
     return {
@@ -140,9 +147,20 @@ function createAdminStore(dataDir, users) {
       if (!can(actor,'users.ban')) return {status:403,error:'Sem permissão para gerenciar banimentos.'};
       const targetUser=users.get(target); if(!targetUser) return {status:404,error:'Conta não encontrada.'};
       if(isSuper(targetUser)) return {status:403,error:'O Super Admin não pode ser banido.'};
-      state.users[target] ||= {}; state.users[target].banned=action==='ban'; state.users[target].bannedAt=action==='ban'?Date.now():0;
-      if(action==='ban'){targetUser.sessionVersion=(targetUser.sessionVersion||0)+1;users.save(targetUser);}
-      audit(actor,action,target,targetUser.email||target); return {status:200,ok:true};
+      state.users[target] ||= {};
+      if (action === 'ban') {
+        const days = Number(body.durationDays || 0);
+        if (!Number.isInteger(days) || days < 0 || days > 3650) return {status:400,error:'Prazo de banimento inválido.'};
+        state.users[target].banned = true;
+        state.users[target].bannedAt = Date.now();
+        state.users[target].banReason = String(body.reason || '').trim().slice(0,500) || 'Violação dos Termos de Uso ou das regras da comunidade.';
+        state.users[target].banUntil = days ? Date.now() + days * 86400000 : null;
+        targetUser.sessionVersion=(targetUser.sessionVersion||0)+1;users.save(targetUser);
+      } else {
+        state.users[target].banned = false;
+        delete state.users[target].banReason; delete state.users[target].banUntil;
+      }
+      audit(actor,action,target,targetUser.email||target+(state.users[target].banReason?' · '+state.users[target].banReason:'')); return {status:200,ok:true};
     }
     if(action==='verify'||action==='unverify'){
       if(!can(actor,'users.verify')) return {status:403,error:'Sem permissão para verificações.'};
@@ -204,6 +222,6 @@ function createAdminStore(dataDir, users) {
     return {status:400,error:'Ação administrativa inválida.'};
   }
   const planInfo = (u) => { const item=state.users[u.id]||{}; const active=PLANS.includes(item.plan) && (!item.planExpiresAt || item.planExpiresAt > Date.now()); return { plan:active?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned, banInfo, isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};

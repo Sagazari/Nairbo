@@ -43,6 +43,42 @@
     percent: 'M19 5L5 19M7 9a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', calc: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', key: 'M15 7a4 4 0 11-3.9 5H3v-2h2v-2h2V8h4.1A4 4 0 0115 7z', fuel: 'M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16M4 21h10M14 9h2a2 2 0 012 2v6a1.5 1.5 0 003 0V8l-3-3M7 8h4', ruler: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2', coin: 'M12 21a9 9 0 100-18 9 9 0 000 18zM14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5', receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', cloud: 'M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0117.5 18z', bell: 'M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', reset: 'M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5', dots: 'M5 12h.01M12 12h.01M19 12h.01', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4', book: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 002 2h13', users: 'M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8zm10 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75', layers: 'M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5', 'message-circle': 'M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8v.5z', workflow: 'M4 4h6v6H4zM14 14h6v6h-6zM7 10v3a3 3 0 003 3h4M17 14v-3a3 3 0 00-3-3h-4', plug: 'M9 7V3M15 7V3M8 7h8v5a4 4 0 01-8 0V7zm4 9v5',
     image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01', stop: 'M7 7h10v10H7z', network: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', briefcase: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18', clipboard: 'M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-4', contact: 'M5 3h15v18H5zM12.5 11a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM8.5 17a4 4 0 018 0M3 7h3M3 12h3M3 17h3', truck: 'M3 6h11v11H3zM14 10h4l3 3v4h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', package: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', building: 'M5 21V3h10v18M15 9h4v12M3 21h18M8 7h4M8 11h4M8 15h4',
   };
+
+  Object.assign(PATHS, {
+    'code-2':'M8 5L3 12l5 7M16 5l5 7-5 7M14 3l-4 18',
+    armchair:'M5 12V8a2 2 0 014 0v3h6V8a2 2 0 014 0v4M4 12v7h16v-7M7 19v2M17 19v2',
+    'shopping-bag':'M5 8h14l1 13H4L5 8zM9 8a3 3 0 016 0',
+    shirt:'M8 4l4 2 4-2 5 4-3 4-2-2v10H8V10l-2 2-3-4z',
+    scissors:'M6 6a2 2 0 110 4 2 2 0 010-4zM6 14a2 2 0 110 4 2 2 0 010-4zM8 8l12 10M8 16L20 6',
+    stethoscope:'M6 3v6a4 4 0 008 0V3M6 6H4M14 6h2M10 13v2a5 5 0 005 5h1M16 20a2 2 0 104 0 2 2 0 00-4 0z',
+    megaphone:'M3 11v4h4l11 5V6L7 11H3zM7 15l2 6h4l-2-5M18 9l3-2M18 15l3 2',
+    'hard-hat':'M3 16a9 9 0 0118 0M2 16h20M12 7v9M7 9l2 7M17 9l-2 7',
+    wrench:'M14 6a5 5 0 00-6 6l-5 5 4 4 5-5a5 5 0 006-6l-3 3-3-1-1-3z',
+    'calendar-days':PATHS.calendar,
+    'bed-double':'M3 18V6M21 18V6M3 14h18v4H3zM7 14V9h4v5M13 14V9h4v5',
+    scale:'M12 3v18M5 6h14M5 6l-3 6h6L5 6zM19 6l-3 6h6l-3-6zM8 21h8',
+    video:'M3 6h13v12H3zM16 10l5-3v10l-5-3',
+    music:'M9 18V5l12-2v13M9 18a3 3 0 11-3-3 3 3 0 013 3zM21 16a3 3 0 11-3-3 3 3 0 013 3z',
+    'audio-waveform':PATHS.audio,
+    clapperboard:'M3 7h18v14H3zM3 7l3-4 4 4 4-4 4 4 3-4M8 11v6M13 11v6M18 11v6',
+    'gamepad-2':'M6 10h12a4 4 0 014 4l-1 5a2 2 0 01-3 1l-4-3h-4l-4 3a2 2 0 01-3-1l-1-5a4 4 0 014-4zM8 13v4M6 15h4M16 14h.01M19 16h.01',
+    sprout:'M12 21v-9M12 12C5 12 3 8 3 4c5 0 9 2 9 8M12 15c0-5 3-8 9-8 0 5-3 8-9 8',
+    'briefcase-business':PATHS.briefcase,
+    'hand-heart':'M12 21s-8-4.5-8-10a4 4 0 017-2.6L12 10l1-1.6A4 4 0 0120 11c0 5.5-8 10-8 10zM3 14h4l2 3h5l3-3h4',
+    'calendar-check':'M4 6h16v15H4zM4 10h16M8 3v6M16 3v6M8 16l2 2 5-5',
+    'file-signature':'M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6M8 14h5M8 17c2-2 4 2 7-1',
+    'life-buoy':'M12 22a10 10 0 100-20 10 10 0 000 20zM8 8l8 8M16 8l-8 8M12 2v6M12 16v6M2 12h6M16 12h6',
+    'shopping-cart':PATHS.cart,
+    repeat:'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
+    'badge-dollar-sign':'M12 2l3 2 4-.2.8 3.8L22 11l-2 3 .2 4-3.8.8L12 22l-3-2-4 .2-.8-3.8L2 13l2-3-.2-4 3.8-.8zM15 9c-.6-1-1.5-1.5-3-1.5-1.4 0-2.5.7-2.5 1.8s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.3 0-2.3-.5-3-1.5M12 6v1.5M12 16v1.5',
+    monitor:'M3 4h18v13H3zM8 21h8M12 17v4',
+    'book-open':'M3 5a2 2 0 012-2h6v17H5a2 2 0 01-2-2zM21 5a2 2 0 00-2-2h-6v17h6a2 2 0 002-2z',
+    'shield-alert':'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v5M12 16h.01',
+    'clipboard-check':'M9 4h6v3H9zM9 5H6v16h12V5h-3M8 14l2 2 5-5',
+    calculator:PATHS.calc
+  });
+
+  Object.assign(PATHS, { 'disc-3':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 12h.01M12 6a6 6 0 016 6M12 17a5 5 0 01-5-5' });
   function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
@@ -117,12 +153,13 @@
         if (err && err.name === 'AbortError') throw err;
         return {};
       });
+      if (res.status === 403 && json.code === 'account_banned') { const q = new URLSearchParams({ motivo: json.ban?.reason || 'Sua conta está suspensa.' }); if (json.ban?.banUntil) q.set('ate', new Date(json.ban.banUntil).toISOString()); if (json.ban?.permanent) q.set('permanente','1'); location.href = '/banido?' + q.toString(); throw Object.assign(new Error('Conta suspensa'), { status: 403, code: json.code }); }
       if (res.status === 401 && json.code === 'auth_required') {
         location.href = '/entrar';
         throw Object.assign(new Error('Sessão expirada'), { status: 401 });
       }
       if (!res.ok && res.status !== 409) {
-        throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status });
+        throw Object.assign(new Error(json.error || 'Algo deu errado. Tente de novo.'), { status: res.status, code: json.code, ban: json.ban });
       }
       return { status: res.status, ...json };
     } catch (err) {
