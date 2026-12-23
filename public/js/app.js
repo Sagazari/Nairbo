@@ -2,7 +2,6 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  if (new URLSearchParams(location.search).get('standalone') === 'scup') document.body.classList.add('scup-standalone');
   const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
