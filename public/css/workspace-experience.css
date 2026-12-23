@@ -149,3 +149,101 @@ body.app-body .panel { border-radius:18px; }
 @media(prefers-reduced-motion:reduce) {
   body.app-body .nav-link,.direct-result,.direct-row,.workspace-room .d-channels { transition:none; }
 }
+
+
+/* Mobile information architecture — replace the cramped five-tab app with a real workspace drawer. */
+@media (max-width:900px) {
+  body.app-body .shell { display:block; min-height:100dvh; }
+  body.app-body .content { min-height:100dvh; }
+  body.app-body .sidebar {
+    position:fixed; inset:0 auto 0 0; z-index:80;
+    width:min(390px,92vw); height:100dvh; max-height:100dvh;
+    padding:20px 18px calc(24px + env(safe-area-inset-bottom));
+    overflow-y:auto; overscroll-behavior:contain;
+    background:var(--bg); border:0; border-right:1px solid var(--line);
+    box-shadow:24px 0 80px rgba(0,0,0,.22);
+    transform:translateX(-105%);
+    transition:transform .32s cubic-bezier(.2,.75,.2,1);
+  }
+  body.app-body.drawer-open .sidebar { transform:translateX(0); }
+  body.app-body .scrim {
+    display:block; position:fixed; inset:0; z-index:79;
+    background:rgba(0,0,0,.48); opacity:0; pointer-events:none;
+    backdrop-filter:blur(5px); transition:opacity .25s ease;
+  }
+  body.app-body.drawer-open .scrim { opacity:1; pointer-events:auto; }
+  body.app-body .side-logo { display:flex; align-items:center; min-height:54px; padding:0 8px 16px; border-bottom:1px solid var(--line); }
+  body.app-body .side-logo .logo { width:132px; height:26px; }
+  body.app-body .side-logo:after {
+    content:"SEU ESPAÇO DE TRABALHO"; display:block; margin-left:auto;
+    color:var(--text-3); font-size:9px; font-weight:750; letter-spacing:.12em;
+  }
+  body.app-body #nav { display:grid; gap:18px; padding-top:12px; }
+  body.app-body #nav > .create-btn {
+    width:100%; min-height:48px; justify-content:flex-start; padding:0 16px;
+    border-radius:14px; background:var(--orange); color:#fff;
+    border:1px solid var(--orange); box-shadow:0 8px 24px rgba(227,68,0,.16);
+  }
+  body.app-body #nav > .nav-block { display:grid; gap:4px; margin:0; }
+  body.app-body #nav .nav-title {
+    margin:0 10px 7px; padding:0; color:var(--text-3);
+    font-size:10px; font-weight:750; letter-spacing:.14em;
+  }
+  body.app-body #nav .nav-link {
+    display:flex; min-height:45px; padding:9px 12px; gap:12px;
+    border-radius:12px; font-size:14px; font-weight:520;
+  }
+  body.app-body #nav .nav-link.main { background:transparent; }
+  body.app-body #nav .nav-link:hover { background:var(--surface-2); transform:none; }
+  body.app-body #nav .nav-link.active {
+    background:var(--orange-soft); color:var(--text);
+    box-shadow:inset 3px 0 var(--orange);
+  }
+  body.app-body #nav .nav-link.active .icon { color:var(--orange); }
+  body.app-body #nav .nav-group { margin:0; border:1px solid var(--line); border-radius:13px; overflow:hidden; }
+  body.app-body #nav .nav-group > summary { min-height:46px; padding:10px 12px; }
+  body.app-body #nav .nav-group[open] { background:var(--surface); border-color:var(--line-strong); }
+  body.app-body #nav .nav-sub { margin:0 10px 8px 22px; padding:4px 0 2px 10px; border-left:1px solid var(--line); }
+  body.app-body #nav .nav-sub .nav-link { min-height:39px; font-size:13px; }
+  body.app-body #nav .nav-room { background:var(--surface); border:1px solid var(--line); }
+  body.app-body #nav .nav-profile {
+    position:sticky; bottom:0; z-index:2; display:flex; align-items:center; gap:12px;
+    margin:10px -2px 0; padding:14px 10px calc(14px + env(safe-area-inset-bottom));
+    border:1px solid var(--line); border-radius:15px; background:var(--surface);
+    box-shadow:0 -8px 24px rgba(0,0,0,.08);
+  }
+  body.app-body .topbar {
+    position:sticky; top:0; height:64px; padding:0 14px; gap:10px;
+    background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(22px); border-bottom:1px solid var(--line);
+  }
+  body.app-body .menu-btn { display:inline-grid; flex:none; width:40px; height:40px; border-radius:50%; }
+  body.app-body .page-title { display:block; flex:none; max-width:76px; margin:0; font-size:13px; font-weight:700; letter-spacing:-.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  body.app-body .search-pill {
+    display:flex; flex:1 1 auto; min-width:38px; max-width:none; width:auto; height:40px;
+    justify-content:flex-start; gap:9px; padding:0 12px; border-radius:999px;
+    background:var(--surface); border:1px solid var(--line);
+  }
+  body.app-body .search-pill span { display:block; font-size:12px; color:var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.app-body .search-pill kbd { display:none; }
+  body.app-body .top-actions { display:flex; flex:none; gap:5px; }
+  body.app-body .top-actions .icon-btn,body.app-body .top-actions .ava-btn { width:36px; height:36px; border-radius:50%; }
+  body.app-body .top-actions .user-menu:first-child { display:none; }
+  body.app-body .save-state { display:none; }
+  body.app-body .tabbar { display:none !important; }
+  body.app-body #main { padding:22px 18px calc(36px + env(safe-area-inset-bottom)); max-width:760px; }
+  body.app-body .page { gap:22px; }
+  body.app-body .page-head { gap:12px; }
+  body.app-body .page-head h1 { font-size:clamp(26px,7vw,34px); }
+  body.app-body.drawer-open { overflow:hidden; }
+}
+@media(max-width:420px) {
+  body.app-body .topbar { padding-inline:10px; gap:7px; }
+  body.app-body .page-title { max-width:58px; font-size:12px; }
+  body.app-body .search-pill { padding-inline:10px; }
+  body.app-body .search-pill span { font-size:11px; }
+  body.app-body .top-actions .icon-btn,body.app-body .top-actions .ava-btn { width:33px;height:33px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.app-body .sidebar,body.app-body .scrim { transition:none; }
+}
