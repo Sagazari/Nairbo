@@ -131,7 +131,7 @@
     }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
