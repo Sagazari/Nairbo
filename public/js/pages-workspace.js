@@ -53,8 +53,8 @@
     S.upsert('records', clean({ ...base, type: m.type, ...v })); return true;
   }
   P.m = (ctx) => {
-    const businessModules = new Set(['membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento']);
-    const enterpriseModules = new Set(['filiais','permissoes','politicas','auditoria','analises','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
+    const businessModules = new Set(['membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
+    const enterpriseModules = new Set(['filiais','permissoes','politicas','auditoria','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
     const currentPlan = ['personal','business','enterprise'].includes(S.user?.plan) ? S.user.plan : 'personal';
     if (businessModules.has(ctx.param) && currentPlan === 'personal') return page('Recurso do Business','Este módulo faz parte do plano Business.',[],L.card('Desbloqueie a gestão empresarial',h('p',{class:'muted',text:'Tenha equipe, projetos, CRM, contratos, agenda, compras, atendimento e operação em um só lugar.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
     if (enterpriseModules.has(ctx.param) && currentPlan !== 'enterprise') return page('Recurso do Enterprise','Este módulo é exclusivo do plano Enterprise.',[],L.card('Gestão avançada e governança',h('p',{class:'muted',text:'Desbloqueie controles corporativos, riscos, conformidade, auditoria e visão estratégica.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
