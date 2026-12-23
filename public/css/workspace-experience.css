@@ -156,20 +156,20 @@ body.app-body .panel { border-radius:18px; }
   body.app-body .shell { display:block; min-height:100dvh; }
   body.app-body .content { min-height:100dvh; }
   body.app-body .sidebar {
-    position:fixed; inset:0 auto 0 0; z-index:10001; isolation:isolate;
+    position:fixed; inset:0 auto 0 0; z-index:80;
     width:min(390px,92vw); height:100dvh; max-height:100dvh;
     padding:20px 18px calc(24px + env(safe-area-inset-bottom));
     overflow-y:auto; overscroll-behavior:contain;
-    background:var(--bg); background-color:var(--bg); border:0; border-right:1px solid var(--line);
+    background:var(--bg); border:0; border-right:1px solid var(--line);
     box-shadow:24px 0 80px rgba(0,0,0,.22);
     transform:translateX(-105%);
     transition:transform .32s cubic-bezier(.2,.75,.2,1);
   }
   body.app-body.drawer-open .sidebar { transform:translateX(0); }
   body.app-body .scrim {
-    display:block; position:fixed; inset:0; z-index:10000;
+    display:block; position:fixed; inset:0; z-index:79;
     background:rgba(0,0,0,.48); opacity:0; pointer-events:none;
-    backdrop-filter:none !important; -webkit-backdrop-filter:none !important; filter:none !important; transition:opacity .25s ease;
+    backdrop-filter:blur(5px); transition:opacity .25s ease;
   }
   body.app-body.drawer-open .scrim { opacity:1; pointer-events:auto; }
   body.app-body .side-logo { display:flex; align-items:center; min-height:54px; padding:0 8px 16px; border-bottom:1px solid var(--line); }
@@ -246,27 +246,4 @@ body.app-body .panel { border-radius:18px; }
 }
 @media(prefers-reduced-motion:reduce) {
   body.app-body .sidebar,body.app-body .scrim { transition:none; }
-}
-
-
-/* Drawer is a clear foreground layer; the scrim only dims the page behind it. */
-@media (max-width:900px) {
-  body.app-body .sidebar#drawer {
-    z-index:10001 !important;
-    isolation:isolate;
-    opacity:1 !important;
-    filter:none !important;
-    -webkit-filter:none !important;
-    backdrop-filter:none !important;
-    -webkit-backdrop-filter:none !important;
-    background:var(--bg) !important;
-    transform:translate3d(-105%,0,0);
-  }
-  body.app-body.drawer-open .sidebar#drawer { transform:translate3d(0,0,0); }
-  body.app-body .scrim#scrim {
-    z-index:10000 !important;
-    backdrop-filter:none !important;
-    -webkit-backdrop-filter:none !important;
-    filter:none !important;
-  }
 }
