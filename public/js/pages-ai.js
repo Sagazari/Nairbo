@@ -102,52 +102,153 @@
       h('a', { class: 'icon-btn', href: `/api/files/${f.id}?baixar`, download: f.name, 'aria-label': 'Baixar ' + f.name }, icon('download')));
   }
 
-  // ---------- Caixa de texto e seletor de modelos ----------
-  const MODEL_OPTIONS = [
-    { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
-    { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
-    { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
-  ];
-  function composer({ onSend, onStop, onVoice, onModelChange, model = (S.data.prefs && S.data.prefs.aiModel) || 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
-    let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
-    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo do Scup' });
-    const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
-    const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
-    const paintModelPicker = () => {
-      const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
-      modelButton.replaceChildren(h('i', { class: 'model-dot ' + active.id, 'aria-hidden': 'true' }), h('span', { text: active.name }), icon('chevron-down'));
-      modelMenu.replaceChildren(...MODEL_OPTIONS.map((option) => h('button', {
-        type: 'button', class: 'model-option' + (option.id === selectedModel ? ' selected' : ''),
-        role: 'menuitemradio', 'aria-checked': String(option.id === selectedModel),
-        onclick: () => {
-          selectedModel = option.id; modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false');
-          paintModelPicker(); if (onModelChange) onModelChange(selectedModel);
-        },
-      }, h('i', { class: 'model-dot ' + option.id, 'aria-hidden': 'true' }), h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
+  // ---------- Aba que sobe (folha inferior), usada pelos modelos e pelo menu "+" ----------
+  function sheet({ title, body, onClose }) {
+    const back = h('div', { class: 'sheet-back' });
+    const grip = h('div', { class: 'sheet-grip', 'aria-hidden': 'true' }, h('i'));
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true; document.removeEventListener('keydown', key);
+      back.classList.remove('in'); panel.classList.remove('in');
+      setTimeout(() => { back.remove(); if (onClose) onClose(); }, 240);
     };
-    modelButton.addEventListener('click', () => {
-      modelMenu.hidden = !modelMenu.hidden;
-      modelButton.setAttribute('aria-expanded', String(!modelMenu.hidden));
-    });
-    modelButton.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false'); } });
-    paintModelPicker();
+    const key = (e) => { if (e.key === 'Escape') close(); };
+    const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, grip,
+      h('header', { class: 'sheet-head' }, h('h2', { text: title }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fechar', onclick: close }, icon('x'))), body);
+    back.addEventListener('click', (e) => { if (e.target === back) close(); });
+    // Arrastar a alça para baixo fecha a aba.
+    let startY = 0, dy = 0, dragging = false;
+    grip.addEventListener('pointerdown', (e) => { dragging = true; startY = e.clientY; dy = 0; panel.style.transition = 'none'; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointermove', (e) => { if (!dragging) return; dy = Math.max(0, e.clientY - startY); panel.style.transform = `translateY(${dy}px)`; });
+    const release = () => { if (!dragging) return; dragging = false; panel.style.transition = ''; if (dy > 90) close(); else panel.style.transform = ''; };
+    grip.addEventListener('pointerup', release); grip.addEventListener('pointercancel', release);
+    back.append(panel); document.body.append(back); document.addEventListener('keydown', key);
+    requestAnimationFrame(() => requestAnimationFrame(() => { back.classList.add('in'); panel.classList.add('in'); }));
+    return { close, panel };
+  }
+
+  // ---------- Caixa de texto, modelos, esforço e conectores ----------
+  const MODEL_OPTIONS = [
+    { id: 'atrium', name: 'Atrium 1', description: 'Rápido e leve. Ótimo para o dia a dia.', level: 'Rápido' },
+    { id: 'moud', name: 'Moud 1', description: 'Equilibra velocidade e capricho. Bom para a maioria das tarefas.', level: 'Equilibrado' },
+    { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas longas e complexas.', level: 'Avançado' },
+  ];
+  const EFFORTS = [
+    { id: 'low', name: 'Baixo', hint: 'Respostas rápidas, com pouco raciocínio.' },
+    { id: 'medium', name: 'Médio', hint: 'Equilíbrio entre velocidade e cuidado.' },
+    { id: 'high', name: 'Alto', hint: 'Pensa mais antes de responder.' },
+    { id: 'xhigh', name: 'Extra alto', hint: 'Raciocínio extenso para tarefas difíceis.' },
+    { id: 'max', name: 'Máximo', hint: 'O máximo de raciocínio. Pode demorar mais.' },
+  ];
+  const DEFAULT_EFFORT = { atrium: 'low', moud: 'medium', fathic: 'high' };
+  const CONNECTORS = [
+    { id: 'web', name: 'Busca na web', hint: 'Pesquisa notícias, preços e dados atuais, com as fontes.', ico: 'globe' },
+    { id: 'data', name: 'Meus dados na Nairbo', hint: 'Finanças, tarefas, notas e vendas. O Scup pode ler e criar itens.', ico: 'layers' },
+    { id: 'image', name: 'Criar imagens', hint: 'O Scup pode desenhar e gerar imagens na conversa.', ico: 'image' },
+  ];
+  const effortMeter = (id) => { const n = Math.max(1, EFFORTS.findIndex((e) => e.id === id) + 1); return h('span', { class: 'effort-meter', 'aria-hidden': 'true' }, EFFORTS.map((_, i) => h('i', { class: i < n ? 'on' : '' }))); };
+
+  function composer({ onSend, onStop, onVoice, onModelChange, model = (S.data.prefs && S.data.prefs.aiModel) || 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
+    const prefs = () => (S.data.prefs || {});
+    let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
+    let selectedEffort = EFFORTS.some((e) => e.id === prefs().aiEffort) ? prefs().aiEffort : DEFAULT_EFFORT[selectedModel], effortChosen = EFFORTS.some((e) => e.id === prefs().aiEffort);
+    let connectors = { web: true, data: true, image: true, ...(prefs().aiConnectors || {}) };
+
+    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher modelo do Scup' });
+    const effortButton = h('button', { type: 'button', class: 'model-chip effort-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher o esforço de raciocínio' });
+    const paintChips = () => {
+      const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
+      const eff = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0];
+      modelButton.replaceChildren(h('i', { class: 'model-dot ' + active.id, 'aria-hidden': 'true' }), h('span', { text: active.name }), icon('chevron-down'));
+      effortButton.replaceChildren(effortMeter(eff.id), h('span', { text: eff.name }));
+    };
+
+    // Aba de modelos e esforço
+    function openModels(focusEffort) {
+      const list = h('div', { class: 'sheet-list', role: 'radiogroup', 'aria-label': 'Modelo' });
+      const slider = h('div', { class: 'effort-steps', role: 'radiogroup', 'aria-label': 'Esforço' });
+      const hint = h('p', { class: 'effort-hint' }), effortName = h('b');
+      const paint = () => {
+        list.replaceChildren(...MODEL_OPTIONS.map((o) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === selectedModel), class: 'sheet-model' + (o.id === selectedModel ? ' on' : ''), onclick: () => {
+          selectedModel = o.id; if (!effortChosen) selectedEffort = DEFAULT_EFFORT[o.id];
+          paintChips(); paint(); if (onModelChange) onModelChange(selectedModel);
+        } }, h('img', { class: 'sheet-model-art', src: `/assets/modelos/${o.id}.jpg`, alt: '', loading: 'lazy' }),
+          h('span', { class: 'sheet-model-copy' }, h('b', { text: o.name }), h('small', { text: o.description })),
+          h('span', { class: 'sheet-model-meta' }, h('small', { text: o.level }), o.id === selectedModel ? icon('check') : null))));
+        slider.replaceChildren(...EFFORTS.map((e, i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(e.id === selectedEffort), class: 'effort-step' + (e.id === selectedEffort ? ' on' : '') + (i <= EFFORTS.findIndex((x) => x.id === selectedEffort) ? ' fill' : ''), onclick: () => {
+          selectedEffort = e.id; effortChosen = true; S.setPref('aiEffort', e.id); paintChips(); paint();
+        } }, h('i'), h('span', { text: e.name }))));
+        const cur = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0]; effortName.textContent = cur.name; hint.textContent = cur.hint;
+      };
+      paint();
+      const effortBox = h('section', { class: 'sheet-section', id: 'sheet-effort' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Esforço' }), effortName), slider, hint);
+      const body = h('div', { class: 'sheet-body' }, list, effortBox,
+        h('a', { class: 'sheet-link', href: '#/modelos', onclick: () => sh.close() }, 'Ver todos os modelos', icon('chevron')));
+      const sh = sheet({ title: 'Modelo e esforço', body });
+      if (focusEffort) setTimeout(() => effortBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260);
+    }
+    modelButton.addEventListener('click', () => openModels(false));
+    effortButton.addEventListener('click', () => openModels(true));
+    paintChips();
+
     const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
     const tray = h('div', { class: 'tray' });
-    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
-    const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
-    const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); syncAction(); } };
-    const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
+    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(200, input.scrollHeight) + 'px'; };
+    const paintTray = (fresh) => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' + (fresh === f ? ' pop' : '') }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : h('span', { class: 'chip-ico' }, icon('file')), h('span', { class: 'chip-name', text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
+    // Cada arquivo que sobe mostra uma miniatura com anel girando e barra de carregamento.
+    const add = async (list) => {
+      for (const f of [...list].slice(0, 4 - pending.length)) {
+        const isImg = /^image\//.test(f.type); let url = '';
+        if (isImg) { try { url = URL.createObjectURL(f); } catch { url = ''; } }
+        const card = h('span', { class: 'chip-file uploading', role: 'status', 'aria-label': 'Enviando ' + f.name },
+          h('span', { class: 'up-thumb' }, url ? h('img', { src: url, alt: '' }) : icon(isImg ? 'image' : 'file'), h('i', { class: 'up-ring' })),
+          h('span', { class: 'up-meta' }, h('span', { class: 'chip-name', text: f.name }), h('span', { class: 'up-bar' }, h('i')), h('small', { text: 'Enviando…' })));
+        tray.append(card); syncAction();
+        let done = null;
+        try { done = await upload(f); pending.push(done); } catch (e) { toast(e.message, { error: true }); }
+        if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+        card.remove(); paintTray(done); syncAction();
+      }
+    };
+    const mkPicker = (attrs) => { const el = h('input', { type: 'file', multiple: true, hidden: true, ...attrs }); el.addEventListener('change', () => { add(el.files); el.value = ''; }); return el; };
+    const photoPicker = mkPicker({ accept: 'image/*' });
+    const cameraPicker = mkPicker({ accept: 'image/*', capture: 'environment', multiple: false });
+    const filePicker = mkPicker({ accept: ACCEPT });
     const sendBtn = h('button', { type: 'button', class: 'send voice-or-send', 'aria-label': 'Conversar por voz', title: 'Conversar por voz' }, icon('audio'));
     const syncAction = () => {
+      const uploading = tray.querySelector('.uploading');
       const hasContent = Boolean(input.value.trim() || pending.length);
       sendBtn.classList.toggle('voice-action', !running && !hasContent);
+      sendBtn.disabled = Boolean(uploading) && !running;
       sendBtn.replaceChildren(icon(running ? 'stop' : hasContent ? 'up' : 'audio'));
       sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : hasContent ? 'Enviar' : 'Conversar por voz');
       sendBtn.title = running ? 'Parar resposta' : hasContent ? 'Enviar mensagem' : 'Conversar por voz';
     };
+
+    // Menu "+": fotos, câmera, arquivos e conectores
+    function openAttach() {
+      const tile = (ico, label, hintText, fn) => h('button', { type: 'button', class: 'attach-tile', onclick: () => { fn(); sh.close(); } }, h('span', { class: 'attach-ico' }, icon(ico)), h('b', { text: label }), h('small', { text: hintText }));
+      const switches = h('div', { class: 'conn-list' });
+      const paintConn = () => switches.replaceChildren(...CONNECTORS.map((c) => {
+        const on = connectors[c.id] !== false;
+        return h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), class: 'conn' + (on ? ' on' : ''), onclick: () => { connectors = { ...connectors, [c.id]: !on }; S.setPref('aiConnectors', connectors); paintConn(); } },
+          h('span', { class: 'conn-ico' }, icon(c.ico)), h('span', { class: 'conn-copy' }, h('b', { text: c.name }), h('small', { text: c.hint })), h('span', { class: 'switch', 'aria-hidden': 'true' }, h('i')));
+      }));
+      paintConn();
+      const body = h('div', { class: 'sheet-body' },
+        attach ? h('div', { class: 'attach-grid' },
+          tile('image', 'Fotos', 'Da galeria', () => photoPicker.click()),
+          tile('camera', 'Câmera', 'Tirar agora', () => cameraPicker.click()),
+          tile('file', 'Arquivos', 'PDF, texto, vídeo', () => filePicker.click())) : null,
+        h('button', { type: 'button', class: 'sheet-action', onclick: () => { sh.close(); input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, h('span', { class: 'attach-ico sm' }, icon('spark')), h('span', {}, h('b', { text: 'Criar uma imagem' }), h('small', { text: 'Descreva e o Scup desenha' }))),
+        h('section', { class: 'sheet-section' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Conectores' }), h('small', { class: 'muted', text: 'O que o Scup pode usar' })), switches));
+      const sh = sheet({ title: 'Adicionar', body });
+    }
+
     const submit = () => {
       if (running) return onStop && onStop();
       const text = input.value.trim();
+      if (tray.querySelector('.uploading')) return;
       if (!text && !pending.length) { if (onVoice) onVoice(); else input.focus(); return; }
       const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
@@ -156,13 +257,12 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); if (!running) submit(); } });
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
-      attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, icon('camera')),
-      modelWrap, sendBtn, picker));
+      h('button', { type: 'button', class: 'round attach-btn', 'aria-label': 'Adicionar fotos, arquivos ou conectores', title: 'Adicionar', 'aria-haspopup': 'dialog', onclick: openAttach }, icon('plus')),
+      modelButton, effortButton, sendBtn, photoPicker, cameraPicker, filePicker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     syncAction();
-    return { el, input, getModel: () => selectedModel, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
+    return { el, input, getModel: () => selectedModel, getEffort: () => selectedEffort, getConnectors: () => ({ ...connectors }), fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
   const SUGGESTIONS = [
@@ -507,7 +607,7 @@
     function botBlock(model = selectedModel) {
       const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), imageOutput = h('div', { class: 'ai-generated-images' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
-      thinkingText.title = 'Toque para ver os logs';
+      thinkingText.title = 'Toque para ver os detalhes';
       thinkingText.setAttribute('role', 'button');
       thinkingText.setAttribute('tabindex', '0');
       const toggleLogs = () => { activity.hidden = !activity.hidden; };
@@ -566,28 +666,34 @@
       if (!pending) b.imageOutput.append(card);
     }
     const step = (b, label, ok) => { b.steps.append(h('li', { class: ok ? '' : 'bad' }, icon(ok ? 'check' : 'alert'), h('span', { text: label }))); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: label }), h('pre', { text: ok ? 'Concluído' : 'Etapa com falha' })))); };
+    let lastSend = null;
+    // Mensagem curta e gentil em português. Os detalhes técnicos ficam recolhidos em "Ver detalhes".
     const shortError = (value) => {
       const raw = String(value || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-      if (/AIStudio|aistudio/i.test(raw)) return 'Error connecting to the AIStudio API Key';
-      if (/401|403|unauthorized|api.?key|invalid.*key|key.*invalid/i.test(raw)) return 'Invalid API Key';
-      if (/429|rate.?limit|quota|resource.?exhausted/i.test(raw)) return 'API usage limit reached';
-      if (/timeout|timed out|aborted/i.test(raw)) return 'Connection timed out';
-      if (/fetch failed|network|ECONN|socket|connection/i.test(raw)) return 'Connection error';
-      if (/404|model.*not found/i.test(raw)) return 'AI model unavailable';
-      if (/500|502|503|504|internal|overloaded/i.test(raw)) return 'AI service temporarily unavailable';
-      return raw.length > 76 ? 'Unable to complete the request' : (raw || 'Unable to complete the request');
+      if (/401|403|unauthorized|api.?key|invalid.*key|key.*invalid|chave|inv[aá]lida|configura[cç][aã]o/i.test(raw)) return 'O Scup está com um ajuste pendente no servidor. Avise o suporte.';
+      if (/429|rate.?limit|quota|resource.?exhausted|limites? de uso|atingid/i.test(raw)) return 'O Scup está muito requisitado agora. Tente de novo em alguns instantes.';
+      if (/timeout|timed out|aborted|demorou/i.test(raw)) return 'A conexão demorou demais. Tente de novo.';
+      if (/fetch failed|network|ECONN|socket|connection|conex[aã]o|internet/i.test(raw)) return 'Sem conexão no momento. Confira sua internet e tente de novo.';
+      if (/404|model.*not found|n[aã]o est[aá] dispon[ií]vel|indispon/i.test(raw)) return 'O modelo escolhido não está disponível agora. Tente outro modelo.';
+      if (/500|502|503|504|internal|overloaded|high demand|inst[aá]vel|n[aã]o foi poss[ií]vel conectar/i.test(raw)) return 'A IA está instável agora. Tente de novo em instantes.';
+      return raw && raw.length <= 110 ? raw : 'Não consegui concluir o pedido. Tente de novo.';
     };
     function showError(b, error, logs = []) {
       const details = h('div', { class: 'error-log', hidden: true });
       const head = h('button', { type: 'button', class: 'error-summary', 'aria-expanded': 'false', onclick: (e) => {
         const open = details.hidden; details.hidden = !open; e.currentTarget.setAttribute('aria-expanded', String(open));
-      } }, h('span', { class: 'error-title' }, icon('alert-circle'), h('span', { text: shortError(error) })), h('span', { class: 'error-hint', text: 'View logs' }), icon('chevron-down'));
+      } }, h('span', { class: 'error-title' }, icon('alert-circle'), h('span', { text: shortError(error) })), h('span', { class: 'error-hint', text: 'Ver detalhes' }), icon('chevron-down'));
       const entries = (Array.isArray(logs) ? logs : []).slice(0, 30);
       details.append(...(entries.length ? entries : [{ label: 'Request failed', detail: String(error || 'Unknown error'), level: 'error' }]).map((item, i) =>
         h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' },
           h('b', { text: item.label || ('Event ' + (i + 1)) }),
           item.detail ? h('pre', { text: String(item.detail).slice(0, 5000) }) : null))));
-      b.body.append(h('div', { class: 'error-box' }, head, details));
+      const again = lastSend && b.el && b.el.isConnected ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm error-retry', onclick: () => {
+        const item = lastSend; if (!item || live) return;
+        const before = b.el.previousElementSibling; b.el.remove(); if (before && before.classList.contains('user')) before.remove();
+        send(item.text, item.files, item.model);
+      } }, icon('reset'), 'Tentar de novo') : null;
+      b.body.append(h('div', { class: 'error-box' }, head, details, again));
     }
     const finish = (b, text) => { b.el.classList.remove('working'); b.thinking.remove(); if (text) { b.tools.replaceChildren(h('button', { type: 'button', class: 'link-btn', onclick: () => window.Lib.copy(text) }, icon('copy'), 'Copiar')); if (!vs.spoken || vs.token !== voiceOutputToken) speakAnswer(text); } };
     // Preenche um bloco da IA com uma resposta já salva.
@@ -691,12 +797,13 @@
 
     async function send(text, files, model = selectedModel) {
       if (!info.ready) { toast('Configure uma chave de API no servidor para ativar a IA.', { error: true }); box.fill(text); return; }
+      lastSend = { text, files, model };
       node.classList.remove('ai-empty'); feed.append(userBubble(text, files)); const b = botBlock(model); feed.append(b.el); toEnd();
       stopAsked = false; box.running(true);
       let res;
       try {
         await S.flush();
-        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model }) });
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model, effort: box.getEffort(), connectors: box.getConnectors() }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
         showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;
@@ -722,5 +829,5 @@
     if (conv) toEnd();
     return node;
   };
-  window.AI = { composer, upload, fileChip, viewImage, previewHTML, spark, markdown, ACCEPT };
+  window.AI = { sheet, composer, upload, fileChip, viewImage, previewHTML, spark, markdown, ACCEPT };
 })();

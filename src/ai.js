@@ -13,6 +13,12 @@ const MODEL_PROFILES = Object.freeze({
   moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Analisando' },
   fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
 });
+// Esforço escolhido pela pessoa -> nível de raciocínio do Gemini. Alguns modelos não aceitam todos os níveis:
+// quando o provedor recusa, o servidor aprende e usa o nível suportado mais próximo (ou nenhum).
+const LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
+const EFFORTS = Object.freeze({ low: 'MINIMAL', medium: 'LOW', high: 'MEDIUM', xhigh: 'HIGH', max: 'HIGH' });
+const DEFAULT_EFFORT = Object.freeze({ atrium: 'low', moud: 'medium', fathic: 'high' });
+const levelOrder = (wanted) => { const i = Math.max(0, LEVELS.indexOf(wanted)); return LEVELS.map((l, n) => [l, Math.abs(n - i) + (n < i ? .25 : 0)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]); };
 const MAX_STEPS = 8;
 
 const str = (description) => ({ type: 'STRING', description });
@@ -159,8 +165,12 @@ function createAI({ env, dataDir, store, files, social }) {
     return [last.status ? `HTTP ${last.status}` : 'Falha de rede', detail].filter(Boolean).join(': ');
   }
 
+  const badLevels = new Set(); // "modelo|NÍVEL" que o provedor já recusou
+  const pickLevel = (model, wanted) => levelOrder(wanted).find((l) => !badLevels.has(`${model}|${l}`)) || null;
+
   async function openStream(body, signal, onRetry = () => {}, profile) {
     let last = { status: 0 };
+    let thinkRetries = 0;
     const logs = [];
     const candidates = modelList(profile);
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
@@ -178,7 +188,8 @@ function createAI({ env, dataDir, store, files, social }) {
         const i = (firstKey + k) % keys.length;
         if (anyLive && cooling(candidates[m], i)) { if (k + 1 < attempts) continue; break; }
         totalAttempts++;
-        const generationConfig = { thinkingConfig: { thinkingLevel: profile.thinkingLevel, includeThoughts: false } };
+        const level = pickLevel(candidates[m], profile.thinkingLevel);
+        const generationConfig = level ? { thinkingConfig: { thinkingLevel: level, includeThoughts: false } } : {};
         if (last.tried) onRetry(providerError(last));
         logs.push({ label: `Connecting to ${candidates[m]}`, detail: `Attempt ${totalAttempts} · API key slot ${i + 1}` });
         let res;
@@ -206,6 +217,12 @@ function createAI({ env, dataDir, store, files, social }) {
         if (res.ok) { firstKey = i; goodModel[profile.key] = m; return res; }
         last = { tried: true, status: res.status, detail: (await res.text().catch(() => '')).slice(0, 3000) };
         logs.push({ label: `API request rejected · HTTP ${res.status}`, detail: last.detail });
+        // "Thinking level X is not supported for this model": guarda e repete na mesma chave com outro nível.
+        if (res.status === 400 && level && /thinking/i.test(last.detail) && thinkRetries++ < 6) {
+          badLevels.add(`${candidates[m]}|${level}`); totalAttempts--; k--;
+          logs.push({ label: `Adjusting thinking level for ${candidates[m]}`, detail: `${level} is not supported; trying the closest supported level` });
+          continue;
+        }
         // A cota pertence ao projeto associado à chave. Outra chave pode pertencer
         // a outro projeto e ainda ter cota: tenta a próxima sem repetir esta chave.
         // "limit: 0" = este modelo não tem cota gratuita em nenhuma chave: vai direto para o próximo modelo.
@@ -380,7 +397,11 @@ function createAI({ env, dataDir, store, files, social }) {
     const b = await readJson(req, res, 64 * 1024); if (!b) return;
     const text = String(b.text || '').trim().slice(0, 12000);
     const modelKey = Object.prototype.hasOwnProperty.call(MODEL_PROFILES, b.model) ? b.model : DEFAULT_MODEL;
-    const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey] };
+    const effort = Object.prototype.hasOwnProperty.call(EFFORTS, b.effort) ? b.effort : DEFAULT_EFFORT[modelKey];
+    const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey], effort, thinkingLevel: EFFORTS[effort] };
+    // Conectores que a pessoa ligou ou desligou no menu "+" (tudo ligado por padrão).
+    const links = b.connectors && typeof b.connectors === 'object' ? b.connectors : {};
+    const on = (k) => links[k] !== false;
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
     if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
@@ -389,7 +410,7 @@ function createAI({ env, dataDir, store, files, social }) {
 
     const chats = readChats(user.id);
     const conv = chats.find((c) => c.id === b.chat) || { id: newId(8), title: (text || attached[0].name).replace(/\s+/g, ' ').slice(0, 60), msgs: [] };
-    conv.model = modelKey;
+    conv.model = modelKey; conv.effort = effort;
     const meta = attached.map(({ id, name, mime, size }) => ({ id, name, mime, size }));
     const history = conv.msgs.slice(-16);
     conv.msgs = [...conv.msgs, { role: 'user', text, files: meta }].slice(-60); conv.updated = Date.now();
@@ -403,7 +424,7 @@ function createAI({ env, dataDir, store, files, social }) {
     send({ t: 'status', text: modelProfile.status });
     follow(res, job);
     // Sem await: a geração não depende desta conexão.
-    generate({ user, job, conv, history, text, attached, send, modelProfile }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
+    generate({ user, job, conv, history, text, attached, send, modelProfile, on }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
   }
 
   const write = (res, o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
@@ -415,7 +436,7 @@ function createAI({ env, dataDir, store, files, social }) {
     res.on('close', () => job.subs.delete(res));
   }
 
-  async function generate({ user, job, conv, history, text, attached, send, modelProfile }) {
+  async function generate({ user, job, conv, history, text, attached, send, modelProfile, on = () => true }) {
     const { abort } = job;
     const timer = setTimeout(() => abort.abort(), 300_000);
     const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], images: [], webSources: [] };
@@ -425,12 +446,12 @@ function createAI({ env, dataDir, store, files, social }) {
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$|^video\/(mp4|webm)$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
-      const tools = [{ functionDeclarations: [...READ_TOOLS, WEB_SEARCH_TOOL, IMAGE_TOOL, ...(data.prefs.aiWrite === false ? [] : WRITE_TOOLS), FILE_TOOL] }];
+      const tools = [{ functionDeclarations: [...(on('data') ? READ_TOOLS : []), ...(on('web') ? [WEB_SEARCH_TOOL] : []), ...(on('image') ? [IMAGE_TOOL] : []), ...(on('data') && data.prefs.aiWrite !== false ? WRITE_TOOLS : []), FILE_TOOL] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
 
       // Pedidos explícitos de pesquisa não dependem da decisão espontânea do modelo:
       // executa a Tavily primeiro e entrega os resultados como contexto verificável.
-      if (text && requestsWebSearch(text)) {
+      if (text && on('web') && requestsWebSearch(text)) {
         send({ t: 'status', text: 'Pesquisando na web' });
         try {
           const found = await searchWeb({ consulta: text, topico: 'general' }, abort.signal, send, reply);

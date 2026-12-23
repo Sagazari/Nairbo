@@ -174,8 +174,6 @@
     const hour = new Date().getHours(); const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
     const hero = h('section', { class: 'studio-hero fold-hero' }, h('div', { class: 'fold-lift' }, h('div', { class: 'fold-paper' }, AI.spark('gem-spark'), h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
       h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))))));
-    const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-    const masthead = h('header', { class: 'masthead' }, h('small', { text: dateLine }), h('b', { text: 'Nairbo Diário' }), h('small', { text: 'Finanças · Rotina · IA' }));
     const shortcuts = h('nav', { class: 'shortcuts', 'aria-label': 'Atalhos' }, SHORTCUTS.map(([r, t, ic, color]) => { const b = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic)); b.style.setProperty('--tone', S.COLORS[color]); return h('a', { class: 'shortcut rip-host', href: '#/' + r }, b, h('span', { text: t })); }));
     const R = window.Rooms;
     const recent = h('section', { class: 'studio-sec' }, h('div', { class: 'sec-head' }, h('h2', { text: 'Suas salas' }), h('a', { class: 'link', href: '#/salas', text: 'Ver todas' })),
@@ -189,7 +187,7 @@
     const left = steps.filter((x) => !x[3]).length;
     const start = left && !flag('hide') ? h('section', { class: 'start-card', 'aria-label': 'Comece por aqui' }, h('div', { class: 'start-head' }, h('div', {}, h('h2', { text: 'Comece por aqui' }), h('p', { class: 'muted', text: `${steps.length - left} de ${steps.length} passos concluídos` })), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: (e) => { mark('hide'); e.currentTarget.closest('.start-card').remove(); } }, 'Dispensar')),
       h('ol', { class: 'start-steps' }, steps.map(([r, t, d, done]) => h('li', { class: done ? 'done' : '' }, h('a', { href: '#/' + r, onclick: () => mark(r) }, h('span', { class: 'start-dot' }, done ? icon('check') : null), h('span', { class: 'start-txt' }, h('b', { text: t }), h('span', { text: d })), icon('chevron')))))) : null;
-    base.prepend(...[masthead, hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
+    base.prepend(...[hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

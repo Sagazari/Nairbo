@@ -77,7 +77,10 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
-    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.simpleicons.org; connect-src 'self' https: wss:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'";
+    private static final int TAKE_PHOTO = 2;
+    private static final int PERMISSION_CAMERA_SHOT = 22;
+    private Uri cameraUri;
+    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'";
 
     private WebView web;
     private Uri server;
@@ -198,9 +201,25 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                startActivityForResult(pick, PICK_FILES);
+                boolean multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                boolean onlyImages = params.getAcceptTypes() != null && params.getAcceptTypes().length > 0;
+                if (onlyImages) for (String type : params.getAcceptTypes()) onlyImages &= type != null && type.startsWith("image/");
+                // Câmera direta (input com capture), seletor de fotos do Android (só imagens) ou seletor de arquivos.
+                if (onlyImages && params.isCaptureEnabled()) { takePhoto(); return true; }
+                try {
+                    Intent pick;
+                    if (onlyImages && Build.VERSION.SDK_INT >= 33) {
+                        pick = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                        if (multiple) pick.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 4);
+                    } else {
+                        pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(onlyImages ? "image/*" : "*/*")
+                                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+                    }
+                    startActivityForResult(pick, PICK_FILES);
+                } catch (RuntimeException error) {
+                    fileCallback.onReceiveValue(null); fileCallback = null;
+                    toast("Não consegui abrir o seletor de arquivos.");
+                }
                 return true;
             }
         });
@@ -240,7 +259,7 @@ public class MainActivity extends Activity {
     private void showStartupError(Exception error) {
         String detail = error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
         TextView message = new TextView(this);
-        message.setText("Não foi possível iniciar a Nairbo.\\n\\n" + detail + "\\n\\nAtualize o Android System WebView e tente novamente.");
+        message.setText("Não foi possível iniciar o app.\\n\\n" + detail + "\\n\\nAtualize o Android System WebView e tente novamente.");
         message.setTextSize(16);
         message.setPadding(40, 60, 40, 40);
         message.setTextColor(Color.WHITE);
@@ -249,11 +268,13 @@ public class MainActivity extends Activity {
     }
 
     private void syncFcmToken() {
+        try {
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
             String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
             runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
         });
+        } catch (RuntimeException ignored) { /* Firebase indisponível: segue sem push */ }
     }
 
     private void receiveCallIntent(Intent intent) {
@@ -631,6 +652,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSION_CAMERA_SHOT) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) launchCamera();
+            else { cancelFileChooser(); toast("Permita a câmera para tirar fotos."); }
+            return;
+        }
         if (requestCode == PERMISSION_MEDIA && pendingWebPermission != null) {
             boolean allGranted = grantResults.length > 0;
             for (int result : grantResults) allGranted &= result == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -648,9 +674,48 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void cancelFileChooser() {
+        if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
+    }
+
+    /** Tira uma foto com o app de câmera do aparelho e entrega o arquivo ao site. */
+    private void takePhoto() {
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, PERMISSION_CAMERA_SHOT);
+            return;
+        }
+        launchCamera();
+    }
+
+    private void launchCamera() {
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, "foto_" + System.currentTimeMillis() + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + "Nairbo");
+            cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (cameraUri == null) throw new IllegalStateException("sem destino para a foto");
+            startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri), TAKE_PHOTO);
+        } catch (RuntimeException error) {
+            cancelFileChooser();
+            toast("Não consegui abrir a câmera.");
+        }
+    }
+
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == TAKE_PHOTO) {
+            Uri photo = cameraUri; cameraUri = null;
+            if (fileCallback == null) return;
+            if (result == RESULT_OK && photo != null) fileCallback.onReceiveValue(new Uri[]{photo});
+            else {
+                if (photo != null) { try { getContentResolver().delete(photo, null, null); } catch (RuntimeException ignored) { /* ok */ } }
+                fileCallback.onReceiveValue(null);
+            }
+            fileCallback = null;
+            return;
+        }
         if (code != PICK_FILES || fileCallback == null) return;
         Uri[] files = null;
         if (result == RESULT_OK && data != null) {
