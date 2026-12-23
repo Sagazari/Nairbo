@@ -304,6 +304,15 @@ function createServer(cfg) {
       if (m === 'GET' && route === 'categories') return sendJson(res, 200, financeApi.categories(uid));
       if (m === 'GET' && route === 'summary') return sendJson(res, 200, financeApi.summary(uid, q));
       if (m === 'GET' && route === 'transactions') return sendJson(res, 200, financeApi.transactions(uid, q));
+      if (m === 'GET' && route === 'rooms') return sendJson(res, 200, { rooms: social.ai.botRooms(uid) });
+      const botMessageRoute = route.match(/^rooms\/([a-f0-9]{16})\/channels\/([a-f0-9]{12})\/messages$/);
+      if (m === 'POST' && botMessageRoute) {
+        const body = await readJson(req, res, 16 * 1024); if (!body) return;
+        if (typeof body.text !== 'string' || !body.text.trim()) return sendJson(res, 400, { error: 'Envie o campo text.' });
+        const result = social.ai.botPublish(uid, botMessageRoute[1], botMessageRoute[2], body.text, auth.item.name);
+        if (result.error) return sendJson(res, result.status || 400, { error: result.error });
+        return sendJson(res, 201, { ok: true, message_id: result.id, bot: auth.item.name });
+      }
       if (m === 'POST' && route === 'transactions/batch') {
         const body = await readJson(req, res, 512 * 1024); if (!body) return;
         if (!Array.isArray(body.transactions) || !body.transactions.length || body.transactions.length > 2000) {
