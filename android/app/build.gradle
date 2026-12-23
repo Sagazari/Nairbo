@@ -9,6 +9,21 @@ def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
 android {
     namespace 'com.nairbo.app'
     compileSdk 35
+    flavorDimensions += 'edition'
+
+    productFlavors {
+        nairbo {
+            dimension 'edition'
+            manifestPlaceholders = [appLabel: 'Nairbo']
+            buildConfigField 'boolean', 'IS_SCUP', 'false'
+        }
+        scup {
+            dimension 'edition'
+            applicationId 'com.scup.app'
+            manifestPlaceholders = [appLabel: 'Scup']
+            buildConfigField 'boolean', 'IS_SCUP', 'true'
+        }
+    }
 
     defaultConfig {
         applicationId 'com.nairbo.app'
@@ -16,10 +31,9 @@ android {
         targetSdk 35
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
         versionName '2.0.0'
-        buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
+        buildConfigField 'String', 'API_URL', "\"\u0024{apiUrl}\""
     }
     buildFeatures { buildConfig true }
-    // As telas do site vão dentro do APK.
     sourceSets { main { assets.srcDirs = ['../../public'] } }
     signingConfigs {
         if (keystore) release {
@@ -33,7 +47,13 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-// O Scup usa a mesma autenticação do servidor; FCM será ativado após registrar\n// o pacote com.scup.app no Firebase.\ntasks.configureEach { if (name.toLowerCase().contains('scup') && name.toLowerCase().contains('googleservices')) enabled = false }\n\ndependencies {
+// O Scup compartilha a autenticação do servidor. O FCM próprio será ativado
+// quando o pacote com.scup.app for registrado no Firebase Console.
+tasks.configureEach {
+    if (name.toLowerCase().contains('scup') && name.toLowerCase().contains('googleservices')) enabled = false
+}
+
+dependencies {
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'androidx.webkit:webkit:1.12.1'
