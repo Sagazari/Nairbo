@@ -82,8 +82,9 @@
     { id: 'email', label: 'E-mail comercial', hint: 'Assunto e corpo para prospecção', icon: 'mail', prompt: 'Escreva um e-mail comercial curto: 3 opções de assunto, saudação, corpo em até 120 palavras com um benefício concreto e uma chamada para ação única.' },
     { id: 'promo', label: 'Promoção relâmpago', hint: 'Oferta com prazo para postar hoje', icon: 'spark', prompt: 'Crie uma promoção relâmpago: nome da oferta, texto para story (curto), texto para WhatsApp e regra simples da promoção, com prazo claro. Não invente descontos além dos informados.' },
     { id: 'bio', label: 'Bio e apresentação', hint: 'Bio do Instagram e texto "sobre nós"', icon: 'user', prompt: 'Escreva 3 opções de bio de Instagram (até 150 caracteres) e um texto "sobre nós" de 2 parágrafos curtos, a partir das informações fornecidas.' },
-  ];
+    { id: 'bio', label: 'Bio e apresentação', hint: 'Bio do Instagram e texto "sobre nós"', icon: 'user', prompt: 'Escreva 3 opções de bio de Instagram (até 150 caracteres) e um texto "sobre nós" de 2 parágrafos curtos, a partir das informações fornecidas.' },
     { id: 'campanha', label: 'Campanha multiplataforma', hint: 'Um pacote de conteúdo adaptado para cada rede', icon: 'target', prompt: 'Crie um pacote de campanha multiplataforma usando somente os canais selecionados no pedido. Para cada canal, escreva materiais realmente adequados ao formato: Instagram: legenda com gancho, CTA, hashtags e 3 ideias de Stories; TikTok: roteiro vertical de 20 a 30 segundos com cenas, falas e texto na tela; Facebook: texto de publicação e título; Google Ads: 3 títulos curtos e 2 descrições; LinkedIn: publicação profissional; WhatsApp: mensagem curta e pessoal, sem spam. Inclua uma ideia visual central e um calendário simples de 3 publicações. Separe claramente por canal. Não crie campanhas para canais não selecionados e nunca invente preços, resultados, depoimentos ou descontos.' },
+  ];
   const TONES = ['Profissional', 'Amigável', 'Descontraído', 'Premium', 'Direto ao ponto'];
 
   const waDigits = (phone) => { const d = String(phone || '').replace(/\D+/g, ''); if (!d) return ''; return d.length <= 11 ? '55' + d : d; };
