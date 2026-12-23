@@ -104,6 +104,12 @@
     ong: makeKit('ong','ONG, associação e projetos sociais','hand-heart','Organizações','Projetos, voluntariado, doações e prestação de contas','Projetos e campanhas','projeto','Novo projeto','Apoiar projeto',['Projeto','Campanha','Evento','Doação recorrente'],['Social','Cultural','Ambiental','Educação','Saúde'],['Meta','Prazo','Público atendido'],['Site','Redes sociais','Indicação','Evento'],['Novo apoiador','Contato','Inscrição','Apoio confirmado','Projeto concluído','Cancelado'],'Plano de projeto','Meta'),
   });
 
+  KITS.imoveis.category = 'Imobiliário';
+  KITS.restaurante.category = 'Alimentação';
+  KITS.industria.category = 'Indústria';
+  KITS.empresas.category = 'Serviços';
+  KITS.software.category = 'Tecnologia';
+
   // Pedidos de texto que a IA sabe escrever. O texto do pedido (prompt) é do servidor: o navegador só escolhe o id.
   const WRITERS = [
     { id: 'post', label: 'Post para Instagram', hint: 'Legenda com gancho, corpo e chamada para ação', icon: 'camera', prompt: 'Escreva uma legenda de Instagram: primeira linha que prenda a atenção, corpo curto e fácil de ler, chamada para ação clara e de 5 a 8 hashtags relevantes no final.' },
