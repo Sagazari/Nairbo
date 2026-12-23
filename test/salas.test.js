@@ -121,3 +121,22 @@ test('vídeo aceita pedido por trecho', async (t) => {
   const r = await fetch(`${s.base}/assets/tutorial.mp4`, { headers: { Range: 'bytes=0-99' } });
   assert.equal(r.status, 206); assert.equal((await r.arrayBuffer()).byteLength, 100); assert.equal(r.headers.get('content-type'), 'video/mp4');
 });
+
+test('mensagens diretas privadas, presença com status manual', async (t) => {
+  const s = await setup(); t.after(s.close);
+  const ana = await s.account('Ana Mensagens'), bia = await s.account('Bia Mensagens'), fora = await s.account('Fora');
+  assert.equal((await ana('/api/presence','POST',{status:'busy'})).status,200);
+  assert.equal((await ana.json('/api/presence')).presence.status,'busy');
+  const started = await ana.json('/api/dm','POST',{userId:bia.id});
+  assert.ok(started.id);
+  assert.equal((await ana('/api/dm/'+started.id,'POST',{text:'Oi, Bia!'})).status,200);
+  const opened = await bia.json('/api/dm');
+  assert.equal(opened.conversations.length,1);
+  assert.equal(opened.conversations[0].lastMessage.text,'Oi, Bia!');
+  assert.equal((await bia.json('/api/dm/'+started.id)).messages[0].text,'Oi, Bia!');
+  assert.equal((await fora('/api/dm/'+started.id)).status,404);
+  assert.equal((await ana('/api/dm/'+started.id,'POST',{text:'   '})).status,400);
+  assert.equal((await ana('/api/dm','POST',{userId:ana.id})).status,400);
+  assert.equal((await ana('/api/presence','POST',{status:'offline'})).status,200);
+  assert.equal((await ana.json('/api/presence')).presence.status,'offline');
+});
