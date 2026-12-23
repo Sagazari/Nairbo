@@ -17,7 +17,7 @@
         h('a',{class:'direct-row',href:'/docs',target:'_blank',rel:'noopener'},icon('book-open'),h('span',{class:'direct-row-copy'},h('b',{text:'Documentação da API'}),h('span',{class:'muted',text:'Autenticação Bearer, endpoints, exemplos e limites.'})),icon('arrow-up-right')),
         h('a',{class:'direct-row',href:'#/integracoes'},icon('plug'),h('span',{class:'direct-row-copy'},h('b',{text:'Catálogo de conectores'}),h('span',{class:'muted',text:'Explore serviços que podem ser integrados.'})),icon('arrow-up-right'))
       ),
-      h('p',{class:'muted',text:'Disponibilidade atual: a API pública permite integrações financeiras autorizadas. Integrações que publiquem mensagens em salas, recebam eventos por webhook ou instalem bots com permissões granulares ainda precisam ser implementadas; não aparecem como conectadas automaticamente.'})
+      h('p',{class:'muted',text:'Disponibilidade atual: a API pública permite integrações financeiras autorizadas. Bots externos já podem listar os espaços autorizados e publicar mensagens em canais onde a conta dona da chave tem permissão. A chave API, porém, possui as permissões gerais da conta; use uma chave dedicada e revogue-a se necessário. Webhooks de saída e permissões independentes por bot ainda não estão disponíveis.'})
     );
     root.dataset.title='Bots externos';return root;
   };
