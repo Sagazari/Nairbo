@@ -33,7 +33,7 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-dependencies {
+// O Scup usa a mesma autenticação do servidor; FCM será ativado após registrar\n// o pacote com.scup.app no Firebase.\ntasks.configureEach { if (name.toLowerCase().contains('scup') && name.toLowerCase().contains('googleservices')) enabled = false }\n\ndependencies {
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'androidx.webkit:webkit:1.12.1'
