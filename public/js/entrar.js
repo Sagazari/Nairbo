@@ -6,24 +6,6 @@
   document.querySelectorAll('[data-icon]').forEach((s) => s.replaceWith(icon(s.dataset.icon)));
   $('theme-slot').replaceWith(themeButton());
 
-  // Entrada do app Scup (APK só do Scup): mesma tela de login, com a cara e o texto do Scup.
-  const scupMode = (() => { try { const q = new URLSearchParams(location.search).get('app'); if (q === 'scup') localStorage.setItem('nb.mode', 'scup'); else if (q === 'nairbo') localStorage.removeItem('nb.mode'); return localStorage.getItem('nb.mode') === 'scup'; } catch { return false; } })();
-  if (scupMode) {
-    document.body.classList.add('scup-auth'); document.title = 'Entrar no Scup';
-    const cat = () => h('img', { class: 'scup-cat', src: '/assets/scup-cat.svg', alt: 'Scup', draggable: 'false' });
-    document.querySelectorAll('.brand-link .logo').forEach((l) => l.replaceWith(h('span', { class: 'scup-brand' }, cat(), h('b', { text: 'Scup' }))));
-    const q = (sel) => document.querySelector(sel);
-    q('.auth-copy .eyebrow').textContent = 'Seu assistente';
-    q('.auth-copy h1').replaceChildren('Oi, eu sou o Scup. ', h('span', { class: 'shine', text: 'Vamos conversar?' }));
-    q('.auth-copy .lead').textContent = 'Tire dúvidas, escreva, estude e crie junto comigo. Envie arquivos e fotos, pesquise na web e conecte seus dados.';
-    q('.auth-copy .ticks').replaceChildren(...['Conversas com letra grande e confortável de ler', 'Arquivos, fotos e câmera na conversa', 'Pesquisa na web e conectores', 'Modelos Atrium, Moud e Fathic, com esforço ajustável'].map((t) => h('li', {}, icon('check'), t)));
-    q('.auth-copy').after(h('div', { class: 'scup-hero', 'aria-hidden': 'true' }, cat()));
-    const pv = q('.preview'); if (pv) pv.remove();
-    const gb = $('google-btn'); let flag = false; try { flag = localStorage.getItem('nb.scup.google') === '1'; } catch { /* ok */ }
-    if (gb && !flag) { const or = q('.or'); gb.hidden = true; if (or) or.hidden = true; }
-    const tl = q('#tab-login'); if (tl) tl.textContent = 'Entrar no Scup';
-  }
-
   const lpw = passwordField('Senha', { autocomplete: 'current-password' }); $('l-pw-slot').replaceWith(lpw.el);
   const spw = passwordField('Senha', { autocomplete: 'new-password' }); $('s-pw-slot').replaceWith(spw.el);
   const spw2 = passwordField('Repita a senha', { autocomplete: 'new-password' }); $('s-pw2-slot').replaceWith(spw2.el);

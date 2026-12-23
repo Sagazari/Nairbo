@@ -1,5 +1,5 @@
 /* Scup: conversa aconchegante (letra grande, espaço para respirar), abas que sobem, esforço, conectores,
-   animação de envio e o modo "só Scup" do app Android. Vem por último. */
+   animação de envio. Vem por último. */
 
 /* ---------- leitura confortável ---------- */
 .ai-page { font-size: 17.5px; }
@@ -111,24 +111,3 @@
 .error-log pre { font-size: 12.5px; }
 
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-back, .up-ring, .up-bar i, .chip-file.uploading .up-thumb img, .chip-file.pop { animation: none !important; transition: none !important; } }
-
-/* ---------- app só do Scup: tom quente e menu enxuto ---------- */
-:root.scup-only[data-theme="light"] { --bg: #faf7f2; --surface: #ffffff; --surface-2: #f3eee6; --surface-3: #e9e2d6; --text: #1f1b16; --text-2: #4d463c; --text-3: #7d7466; --line: #e9e2d6; --line-strong: #d6cdbd; }
-:root.scup-only[data-theme="dark"] { --bg: #151311; --surface: #1e1b18; --surface-2: #27231f; --surface-3: #332e29; --text: #f6f1e9; --text-2: #d3ccbf; --text-3: #9a9285; --line: rgba(246, 241, 233, .1); --line-strong: rgba(246, 241, 233, .2); }
-.scup-only [aria-label="Todos os apps"], .scup-only [aria-label="Avisos"], .scup-only .side-foot { display: none !important; }
-.scup-only .ai-page { padding-top: 4px; }
-
-/* ---------- tela de entrada do Scup ---------- */
-.scup-auth [hidden] { display: none !important; }
-.scup-auth { background: #faf7f2; }
-:root[data-theme="dark"] .scup-auth { background: #151311; }
-.scup-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 24px; letter-spacing: -.02em; }
-.scup-brand .scup-cat { width: 40px; height: 38px; object-fit: contain; }
-.scup-brand b { font-weight: 600; }
-.scup-hero { display: grid; place-items: center; padding: 12px 0; } .scup-hero .scup-cat { width: min(220px, 52vw); height: auto; }
-.scup-auth .auth-copy h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 400; letter-spacing: -.035em; line-height: 1.08; }
-.scup-auth .auth-copy .lead { font-size: 18px; line-height: 1.65; }
-.scup-auth .ticks li { font-size: 16.5px; }
-.scup-auth .input { font-size: 17px; min-height: 52px; }
-.scup-auth .btn { min-height: 52px; font-size: 16.5px; }
-.scup-auth .tabs button[aria-selected="true"] { font-weight: 600; }
