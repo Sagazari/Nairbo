@@ -504,7 +504,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     return sendJson(res, 404, { error: 'Não encontrado.' });
   }
 
-  const matches = (p) => /^\/api\/(users|avatar|banner|profile\/extra|calls\/ring|discoverable|notifications|invites|rooms|support)(\/|$)/.test(p);
+  const matches = (p) => /^\/api\/(users|avatar|banner|profile\/extra|calls\/ring|discoverable|notifications|invites|rooms|support|dm|presence)(\/|$)/.test(p);
 
   // Atalhos usados pela Nairbo IA (mesmas regras de permissão da tela).
   const ai = {
