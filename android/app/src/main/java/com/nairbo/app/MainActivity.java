@@ -249,6 +249,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncFcmToken() {
+        if (BuildConfig.IS_SCUP) return; // Registrar o pacote Scup no Firebase antes de ativar notificações.
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
             String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
