@@ -222,6 +222,6 @@ function createAdminStore(dataDir, users) {
     return {status:400,error:'Ação administrativa inválida.'};
   }
   const planInfo = (u) => { const item=state.users[u.id]||{}; const active=PLANS.includes(item.plan) && (!item.planExpiresAt || item.planExpiresAt > Date.now()); return { plan:active?item.plan:'free', planExpiresAt:item.planExpiresAt||null, planSource:item.planSource||'admin' }; };
-  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned:(u)=>Boolean(state.users[u.id]?.banned), isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
+  return { isSuper, isAdmin, can, snapshot, act, applyKiwifyEvent, planInfo, submitPaymentProof, paymentProof, isBanned, isVerified:(u)=>Boolean(state.users[u.id]?.verified), isPremium:(u)=>{const item=state.users[u.id]||{};if(item.verified)return true;const active=(!item.planExpiresAt||item.planExpiresAt>Date.now())&&['personal','business','enterprise'].includes(item.plan);return (item.planSource==='kiwify'||item.planSource==='pix')?active:Boolean(item.premium||active)}, audit };
 }
 module.exports={createAdminStore,PERMISSIONS,PLANS,SUPER_ADMIN_EMAIL};
