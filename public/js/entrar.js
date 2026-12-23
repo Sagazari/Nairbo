@@ -13,6 +13,7 @@
 
   const notice = $('notice');
   function say(text, ok) { notice.hidden = !text; notice.textContent = text || ''; notice.className = 'notice' + (ok ? ' ok' : ''); }
+  const goBanned = (ban) => { const q = new URLSearchParams({ motivo: ban?.reason || 'Sua conta está suspensa.' }); if (ban?.banUntil) q.set('ate', new Date(ban.banUntil).toISOString()); if (ban?.permanent) q.set('permanente','1'); location.replace('/banido?' + q.toString()); };
   const ERROS = { google_off: 'O login com o Google ainda não foi ativado neste site.', google_negado: 'Você cancelou o login com o Google.', google_estado: 'O login com o Google expirou. Tente de novo.', google_falhou: 'O Google não confirmou o login. Tente de novo.' };
   const q = new URLSearchParams(location.search); if (q.get('erro') && ERROS[q.get('erro')]) say(ERROS[q.get('erro')]);
 
@@ -55,7 +56,7 @@
           const firstSetup = !accountData.data?.setup?.done;
           location.replace(firstSetup ? '/app#/setup' : '/app');
           await new Promise(() => {});
-        } catch (err) { say(err.message); }
+        } catch (err) { if (err.code === 'account_banned') return goBanned(err.ban); say(err.message); }
       });
     });
     // No app as telas vêm do próprio APK: quem já está conectado vai direto para dentro.
@@ -65,7 +66,7 @@
   async function enter(path, body, btn) {
     await busy(btn, async () => {
       try { await api('POST', path, body); location.href = '/app'; await new Promise(() => {}); }
-      catch (err) { if (err.status === 401 && path.includes('login')) say('Nome ou senha incorretos.'); else say(err.message); }
+      catch (err) { if (err.code === 'account_banned') return goBanned(err.ban); if (err.status === 401 && path.includes('login')) say('Nome ou senha incorretos.'); else say(err.message); }
     });
   }
   $('panel-login').addEventListener('submit', (e) => {
