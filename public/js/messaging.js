@@ -8,6 +8,19 @@
   const page = (...children) => h('div', { class:'page direct-page' }, ...children);
   const header = (title, sub, action) => h('header',{class:'page-head direct-head'},
     h('div',{},h('p',{class:'eyebrow',text:'WORKSPACE / PESSOAS'}),h('h1',{text:title}),h('p',{class:'muted',text:sub})),action||null);
+  P.bots = () => {
+    const root=page(header('Bots externos','Conecte agentes e automações de outros serviços à Nairbo usando credenciais próprias e a API pública.'));
+    root.append(
+      h('section',{class:'direct-empty'},icon('bot'),h('h2',{text:'Um ponto de entrada para seus bots'}),h('p',{class:'muted',text:'Bots externos podem autenticar com uma chave nb_ e consumir os endpoints documentados da Nairbo. Nunca coloque a chave no navegador ou em código público.'})),
+      h('div',{class:'direct-list'},
+        h('a',{class:'direct-row',href:'#/api-keys'},icon('key-round'),h('span',{class:'direct-row-copy'},h('b',{text:'Criar chave de integração'}),h('span',{class:'muted',text:'Crie uma chave exclusiva para cada bot ou serviço.'})),icon('arrow-up-right')),
+        h('a',{class:'direct-row',href:'/docs',target:'_blank',rel:'noopener'},icon('book-open'),h('span',{class:'direct-row-copy'},h('b',{text:'Documentação da API'}),h('span',{class:'muted',text:'Autenticação Bearer, endpoints, exemplos e limites.'})),icon('arrow-up-right')),
+        h('a',{class:'direct-row',href:'#/integracoes'},icon('plug'),h('span',{class:'direct-row-copy'},h('b',{text:'Catálogo de conectores'}),h('span',{class:'muted',text:'Explore serviços que podem ser integrados.'})),icon('arrow-up-right'))
+      ),
+      h('p',{class:'muted',text:'Disponibilidade atual: a API pública permite integrações financeiras autorizadas. Integrações que publiquem mensagens em salas, recebam eventos por webhook ou instalem bots com permissões granulares ainda precisam ser implementadas; não aparecem como conectadas automaticamente.'})
+    );
+    root.dataset.title='Bots externos';return root;
+  };
   P.mensagens = async (ctx) => {
     const id=String(ctx.param||'').split('/')[0];
     if(id){
