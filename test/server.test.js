@@ -126,6 +126,7 @@ test('páginas: /app exige login, /entrar redireciona quem já entrou, sem trave
   const s = await start();
   try {
     let r = await fetch(s.base + '/app', { redirect: 'manual' }); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/entrar');
+    const banned = await fetch(s.base + '/banido'); assert.equal(banned.status, 200); assert.match(await banned.text(), /Conta suspensa/);
     const a = await signup(s.base);
     r = await fetch(s.base + '/app', { redirect: 'manual', headers: { Cookie: a } }); assert.equal(r.status, 200);
     r = await fetch(s.base + '/entrar', { redirect: 'manual', headers: { Cookie: a } }); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/app');
