@@ -19,3 +19,8 @@
  .fold-hero .idea { font-size:13px; padding:8px 12px; }
  .start-head { flex-wrap:wrap; }
 }
+
+/* AI.spark renders scup-mark, including on the home hero. */
+body.app-body .fold-hero .fold-paper > .scup-mark { display:block!important; align-self:center; width:48px!important; height:48px!important; margin:0 auto 4px!important; object-fit:contain; }
+body.app-body .fold-hero .fold-paper { max-width:100%; }
+body.app-body .fold-hero .fold-paper > .composer { box-sizing:border-box; }
