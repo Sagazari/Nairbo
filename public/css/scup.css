@@ -37,7 +37,7 @@
 .effort-meter { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
 .effort-meter i { width: 3px; border-radius: 2px; background: var(--line-strong); } .effort-meter i.on { background: var(--text); }
 .effort-meter i:nth-child(1) { height: 5px; } .effort-meter i:nth-child(2) { height: 7px; } .effort-meter i:nth-child(3) { height: 9px; } .effort-meter i:nth-child(4) { height: 11px; } .effort-meter i:nth-child(5) { height: 14px; }
-@media (max-width: 400px) { .composer .effort-chip span:last-child { display: none; } .composer .model-chip { padding: 0 11px; } }
+@media (max-width: 350px) { .composer .effort-chip span:last-child { display: none; } .composer .model-chip { padding: 0 11px; } }
 
 /* ---------- abas que sobem ---------- */
 .sheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(12, 10, 9, 0); display: flex; align-items: flex-end; justify-content: center; transition: background .24s ease; }
