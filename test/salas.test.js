@@ -140,3 +140,45 @@ test('mensagens diretas privadas, presença com status manual', async (t) => {
   assert.equal((await ana('/api/presence','POST',{status:'offline'})).status,200);
   assert.equal((await ana.json('/api/presence')).presence.status,'offline');
 });
+
+test('bot externo usa API Key para listar espaços e publicar somente em sala autorizada', async (t) => {
+  const s = await setup(); t.after(s.close);
+  const owner = await s.account('Dona do Bot'), outsider = await s.account('Conta Externa');
+  const { id } = await owner.json('/api/rooms','POST',{name:'Operação'});
+  const room = await owner.json('/api/rooms/'+id);
+  const channel = room.channels.find(c=>c.kind==='chat');
+  const key = await owner.json('/api/keys','POST',{name:'Bot Telegram'});
+  const headers = { Authorization:'Bearer '+key.key };
+  const spaces = await fetch(s.base+'/api/v1/rooms',{headers});
+  assert.equal(spaces.status,200);
+  assert.equal((await spaces.json()).rooms[0].id,id);
+  const publish = await fetch(s.base+'/api/v1/rooms/'+id+'/channels/'+channel.id+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({text:'Pedido recebido pelo bot externo.'})});
+  assert.equal(publish.status,201);
+  const updated = await owner.json('/api/rooms/'+id+'?channel='+channel.id);
+  assert.equal(updated.posts[0].bot,true);
+  assert.equal(updated.posts[0].author,'Bot Telegram');
+  const otherKey = await outsider.json('/api/keys','POST',{name:'Bot sem acesso'});
+  const denied = await fetch(s.base+'/api/v1/rooms/'+id+'/channels/'+channel.id+'/messages',{method:'POST',headers:{Authorization:'Bearer '+otherKey.key,'Content-Type':'application/json'},body:JSON.stringify({text:'não deve entrar'})});
+  assert.equal(denied.status,404);
+});
+
+test('bot externo usa API Key para listar espaços e publicar somente em sala autorizada', async (t) => {
+  const s = await setup(); t.after(s.close);
+  const owner = await s.account('Dona do Bot'), outsider = await s.account('Conta Externa');
+  const { id } = await owner.json('/api/rooms','POST',{name:'Operação'});
+  const room = await owner.json('/api/rooms/'+id);
+  const channel = room.channels.find(c=>c.kind==='chat');
+  const key = await owner.json('/api/keys','POST',{name:'Bot Telegram'});
+  const headers = { Authorization:'Bearer '+key.key };
+  const spaces = await fetch(s.base+'/api/v1/rooms',{headers});
+  assert.equal(spaces.status,200);
+  assert.equal((await spaces.json()).rooms[0].id,id);
+  const publish = await fetch(s.base+'/api/v1/rooms/'+id+'/channels/'+channel.id+'/messages',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({text:'Pedido recebido pelo bot externo.'})});
+  assert.equal(publish.status,201);
+  const updated = await owner.json('/api/rooms/'+id+'?channel='+channel.id);
+  assert.equal(updated.posts[0].bot,true);
+  assert.equal(updated.posts[0].author,'Bot Telegram');
+  const otherKey = await outsider.json('/api/keys','POST',{name:'Bot sem acesso'});
+  const denied = await fetch(s.base+'/api/v1/rooms/'+id+'/channels/'+channel.id+'/messages',{method:'POST',headers:{Authorization:'Bearer '+otherKey.key,'Content-Type':'application/json'},body:JSON.stringify({text:'não deve entrar'})});
+  assert.equal(denied.status,404);
+});
