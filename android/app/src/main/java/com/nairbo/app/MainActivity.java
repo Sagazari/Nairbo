@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + (BuildConfig.IS_SCUP ? "/app?standalone=scup#/ia" : "/app"));
         setupNotificationChannel();
         requestNotificationPermissionIfNeeded();
         } catch (Exception error) {
