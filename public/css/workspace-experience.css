@@ -27,7 +27,7 @@ body.app-body .page-head h1 { font-weight:560; letter-spacing:-.055em; }
 body.app-body .panel { border-radius:18px; }
 
 /* Rooms are workspaces, not a server/channel clone. */
-.workspace-room.discord { display:grid; grid-template-columns:minmax(210px,250px) minmax(0,1fr); min-height:min(780px,calc(100dvh - 145px)); border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--surface); box-shadow:0 18px 55px rgba(0,0,0,.06); }
+.workspace-room.discord { display:grid; grid-template-columns:minmax(210px,250px) minmax(0,1fr) 210px; min-height:min(780px,calc(100dvh - 145px)); border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--surface); box-shadow:0 18px 55px rgba(0,0,0,.06); }
 .workspace-room .d-rail { display:none !important; }
 .workspace-room .d-channels { grid-column:1; grid-row:1; min-width:0; background:var(--bg); border-right:1px solid var(--line); padding:16px 12px; }
 .workspace-room .d-title { min-height:58px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; font-size:15px; font-weight:680; padding:8px 9px 16px; }
@@ -53,8 +53,8 @@ body.app-body .panel { border-radius:18px; }
 .workspace-room .d-msg p { font-size:14px; line-height:1.7; }
 .workspace-room .d-foot { padding:12px clamp(18px,4vw,56px) 18px; background:var(--surface); }
 .workspace-room .d-composer { max-width:780px; margin:auto; border:1px solid var(--line-strong); border-radius:17px; background:var(--bg); box-shadow:0 4px 20px rgba(0,0,0,.035); }
-.workspace-room .d-composer textarea { min-height:48px; }
-.workspace-room .d-members { display:none; }
+.workspace-room .d-input { min-height:48px; border:0 !important; box-shadow:none !important; background:transparent !important; }
+.workspace-room .d-members { grid-column:3; grid-row:1; display:grid; align-content:start; gap:8px; min-width:0; padding:17px 12px; border-left:1px solid var(--line); background:var(--bg); overflow:auto; }
 .workspace-room .d-shade { background:rgba(10,10,10,.35); }
 .workspace-room .d-tools { opacity:.35; transition:opacity .18s; }
 .workspace-room .d-msg:hover .d-tools { opacity:1; }
@@ -124,6 +124,9 @@ body.app-body .panel { border-radius:18px; }
   .workspace-room .d-chat { grid-column:1; }
   .workspace-room .d-toggle { display:inline-grid; }
   .workspace-room .d-head { padding:10px 12px; }
+  .workspace-room .d-members { position:absolute; z-index:40; right:0; top:0; bottom:0; width:min(82vw,290px); transform:translateX(105%); transition:transform .24s var(--nb-ease); box-shadow:var(--shadow); border-left:1px solid var(--line); }
+  .workspace-room.show-members .d-members { display:grid; transform:translateX(0); }
+  .workspace-room.hide-members .d-members { display:none; }
   .workspace-room .d-stream { padding:18px 14px; }
   .workspace-room .d-foot { padding:10px 12px 14px; }
   .workspace-room .d-members { display:none; }
