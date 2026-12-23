@@ -140,3 +140,52 @@ test('IA não percorre outros modelos quando a requisição está mal configurad
   assert.strictEqual(calls, 1);
   assert.ok(events.some((e) => e.t === 'error'));
 });
+
+test('IA aprende o nível de raciocínio aceito pelo modelo em vez de falhar com 400', async (t) => {
+  const seen = [];
+  const gemini = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+      const body = JSON.parse(b); const level = body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel;
+      seen.push(level || null);
+      if (level === 'MINIMAL') { res.writeHead(400); return res.end(JSON.stringify({ error: { code: 400, message: 'Thinking level MINIMAL is not supported for this model. Please retry with other thinking level.', status: 'INVALID_ARGUMENT' } })); }
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Oi!' }] } }] })}\n\n`);
+    });
+  });
+  const url = await listen(gemini);
+  const { server, account } = await setup({ GEMINI_API_KEY: 'chave-nivel', GEMINI_BASE_URL: url });
+  t.after(() => { server.close(); gemini.close(); });
+  const call = await account('Nivel de raciocinio');
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'oi', model: 'atrium' })).text()).trim().split('\n').map(JSON.parse);
+  assert.ok(events.some((e) => e.t === 'text' && e.v === 'Oi!'));
+  assert.ok(!events.some((e) => e.t === 'error'));
+  assert.deepStrictEqual(seen, ['MINIMAL', 'LOW']);
+  // Na próxima pergunta o servidor já sabe e não repete o nível recusado.
+  seen.length = 0;
+  await (await call('/api/ai/chat', 'POST', { text: 'de novo', model: 'atrium' })).text();
+  assert.deepStrictEqual(seen, ['LOW']);
+});
+
+test('IA usa o esforço escolhido e respeita os conectores desligados', async (t) => {
+  const seen = [];
+  const gemini = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+      seen.push(JSON.parse(b));
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Certo.' }] } }] })}\n\n`);
+    });
+  });
+  const url = await listen(gemini);
+  const { server, account } = await setup({ GEMINI_API_KEY: 'chave-esforco', GEMINI_BASE_URL: url });
+  t.after(() => { server.close(); gemini.close(); });
+  const call = await account('Esforco e conectores');
+  const names = (body) => body.tools[0].functionDeclarations.map((d) => d.name);
+  for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) await (await call('/api/ai/chat', 'POST', { text: 'ola ' + effort, model: 'atrium', effort })).text();
+  assert.deepStrictEqual(seen.map((b) => b.generationConfig.thinkingConfig.thinkingLevel), ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'HIGH']);
+  assert.ok(names(seen[0]).includes('pesquisar_web') && names(seen[0]).includes('listar') && names(seen[0]).includes('gerar_imagem'));
+  seen.length = 0;
+  await (await call('/api/ai/chat', 'POST', { text: 'sem nada', connectors: { web: false, data: false, image: false } })).text();
+  assert.deepStrictEqual(names(seen[0]), ['criar_arquivo']);
+  // Esforço inválido cai no padrão do modelo.
+  seen.length = 0;
+  await (await call('/api/ai/chat', 'POST', { text: 'invalido', model: 'fathic', effort: 'ultra' })).text();
+  assert.strictEqual(seen[0].generationConfig.thinkingConfig.thinkingLevel, 'MEDIUM');
+});

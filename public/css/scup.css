@@ -1,0 +1,134 @@
+/* Scup: conversa aconchegante (letra grande, espaço para respirar), abas que sobem, esforço, conectores,
+   animação de envio e o modo "só Scup" do app Android. Vem por último. */
+
+/* ---------- leitura confortável ---------- */
+.ai-page { font-size: 17.5px; }
+.ai-page .feed { gap: 30px; }
+.ai-page .bubble { max-width: 90%; padding: 13px 18px; border-radius: 22px 22px 8px 22px; background: var(--surface-2); font-size: 17.5px; line-height: 1.65; letter-spacing: .005em; }
+.ai-page .bot-body { font-size: 17.5px; line-height: 1.75; letter-spacing: .005em; color: var(--text); gap: 12px; }
+.ai-page .bot-body p { margin: 0 0 .8em; }
+.ai-page .bot-body li { margin: .35em 0; line-height: 1.7; }
+.ai-page .bot-body ul, .ai-page .bot-body ol { padding-left: 1.3em; }
+.ai-page .bot-body h1, .ai-page .bot-body h2, .ai-page .bot-body h3 { font-weight: 600; letter-spacing: -.01em; line-height: 1.3; margin: 1.1em 0 .45em; }
+.ai-page .bot-body h1 { font-size: 1.45em; } .ai-page .bot-body h2 { font-size: 1.28em; } .ai-page .bot-body h3 { font-size: 1.12em; }
+.ai-page .bot-body code { font-size: .88em; padding: .12em .4em; border-radius: 6px; }
+.ai-page .bot-body pre { font-size: 14.5px; line-height: 1.6; border-radius: 14px; }
+.ai-page .bot-ico { margin-top: 3px; }
+.ai-hero h1 { font-size: clamp(30px, 7.4vw, 42px); font-weight: 400; letter-spacing: -.03em; line-height: 1.12; }
+.ai-note { font-size: 13.5px; }
+.suggest { font-size: 16px; line-height: 1.45; padding: 16px; border-radius: 18px; }
+.composer { border-radius: 26px; padding: 12px 12px 10px; }
+.composer-input, .studio-hero .composer-input { font-size: 17px; line-height: 1.55; padding: 8px 12px; }
+.composer-input::placeholder { color: var(--text-3); }
+.composer-bar { gap: 8px; flex-wrap: nowrap; }
+.composer .send { flex: none; margin-left: auto; width: 44px; height: 44px; }
+.composer .send:disabled { opacity: .45; }
+.composer .round { width: 44px; height: 44px; flex: none; }
+.composer .attach-btn { border: 1px solid var(--line-strong); }
+
+/* chips de modelo e esforço: letra normal, fácil de tocar */
+.composer .model-chip { font-family: Inter, system-ui, sans-serif; font-size: 14.5px; font-weight: 500; min-height: 40px; padding: 0 13px; gap: 8px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); letter-spacing: 0; white-space: nowrap; }
+.composer .model-chip:hover { background: var(--surface-3); }
+.composer .model-chip .icon { width: 14px; height: 14px; color: var(--text-3); }
+.model-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.model-dot.atrium { background: radial-gradient(circle at 30% 30%, #8fb4ff, #2f5fd0); }
+.model-dot.moud { background: radial-gradient(circle at 30% 30%, #c8b2ff, #6b4bb3); }
+.model-dot.fathic { background: radial-gradient(circle at 30% 30%, #ffb27a, #e34400); }
+.effort-meter { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.effort-meter i { width: 3px; border-radius: 2px; background: var(--line-strong); } .effort-meter i.on { background: var(--text); }
+.effort-meter i:nth-child(1) { height: 5px; } .effort-meter i:nth-child(2) { height: 7px; } .effort-meter i:nth-child(3) { height: 9px; } .effort-meter i:nth-child(4) { height: 11px; } .effort-meter i:nth-child(5) { height: 14px; }
+@media (max-width: 400px) { .composer .effort-chip span:last-child { display: none; } .composer .model-chip { padding: 0 11px; } }
+
+/* ---------- abas que sobem ---------- */
+.sheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(12, 10, 9, 0); display: flex; align-items: flex-end; justify-content: center; transition: background .24s ease; }
+.sheet-back.in { background: rgba(12, 10, 9, .42); }
+.sheet { width: min(100%, 560px); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; background: var(--surface); color: var(--text); border-radius: 26px 26px 0 0; padding: 0 20px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 50px rgba(12, 10, 9, .2); transform: translateY(105%); transition: transform .3s cubic-bezier(.2, .85, .25, 1); }
+.sheet.in { transform: translateY(0); }
+@media (min-width: 700px) { .sheet-back { align-items: center; } .sheet { border-radius: 26px; transform: translateY(24px) scale(.98); opacity: 0; transition: transform .26s cubic-bezier(.2, .85, .25, 1), opacity .2s; padding-bottom: 20px; } .sheet.in { transform: none; opacity: 1; } }
+.sheet-grip { display: grid; place-items: center; height: 28px; margin: 0 -20px; cursor: grab; touch-action: none; position: sticky; top: 0; background: var(--surface); z-index: 2; }
+.sheet-grip i { width: 40px; height: 4px; border-radius: 4px; background: var(--line-strong); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 10px; }
+.sheet-head h2 { font-size: 21px; font-weight: 500; letter-spacing: -.02em; margin: 0; }
+.sheet-body { display: grid; gap: 18px; }
+.sheet-list { display: grid; gap: 10px; }
+.sheet-model { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 12px; text-align: left; border: 1px solid var(--line); border-radius: 18px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+.sheet-model:hover { background: var(--surface-2); }
+.sheet-model.on { border-color: var(--text); background: var(--surface-2); }
+.sheet-model-art { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
+.sheet-model-copy { display: grid; gap: 2px; min-width: 0; } .sheet-model-copy b { font-size: 17px; font-weight: 600; } .sheet-model-copy small { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.sheet-model-meta { display: grid; justify-items: end; gap: 4px; color: var(--text-3); font-size: 13px; } .sheet-model-meta .icon { width: 18px; height: 18px; color: var(--text); }
+.sheet-section { display: grid; gap: 12px; padding-top: 4px; }
+.sheet-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .sheet-row h3 { margin: 0; font-size: 17px; font-weight: 600; } .sheet-row b { font-size: 15px; font-weight: 500; }
+.effort-steps { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 2px; }
+.effort-step { position: relative; display: grid; justify-items: center; gap: 8px; padding: 6px 0 2px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12.5px; cursor: pointer; }
+.effort-step::before { content: ""; position: absolute; top: 15px; left: -50%; right: 50%; height: 2px; background: var(--line-strong); }
+.effort-step:first-child::before { display: none; } .effort-step.fill::before { background: var(--text); }
+.effort-step i { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); transition: transform .15s, background .15s, border-color .15s; }
+.effort-step.fill i { border-color: var(--text); background: var(--text); } .effort-step.on i { transform: scale(1.2); box-shadow: 0 0 0 5px color-mix(in srgb, var(--text) 12%, transparent); }
+.effort-step.on { color: var(--text); font-weight: 600; }
+.effort-hint { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.sheet-link { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 2px; border-top: 1px solid var(--line); color: var(--text); font-size: 15.5px; text-decoration: none; } .sheet-link .icon { width: 16px; height: 16px; color: var(--text-3); }
+.attach-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.attach-tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 108px; padding: 14px 8px; border: 0; border-radius: 20px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; transition: transform .12s, background .15s; }
+.attach-tile:active { transform: scale(.97); } .attach-tile:hover { background: var(--surface-3); }
+.attach-tile b { font-size: 15.5px; font-weight: 600; } .attach-tile small { font-size: 12.5px; color: var(--text-3); }
+.attach-ico { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 4px; border-radius: 50%; background: var(--surface); color: var(--text); } .attach-ico.sm { width: 40px; height: 40px; margin: 0; background: var(--surface-2); }
+.sheet-action { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: 18px; background: none; color: inherit; font: inherit; cursor: pointer; } .sheet-action:hover { background: var(--surface-2); }
+.sheet-action b { display: block; font-size: 16px; font-weight: 600; } .sheet-action small { color: var(--text-3); font-size: 13.5px; }
+.conn-list { display: grid; gap: 4px; }
+.conn { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 10px 4px; text-align: left; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.conn-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); } .conn.on .conn-ico { background: var(--text); color: var(--bg); }
+.conn-copy { display: grid; gap: 2px; } .conn-copy b { font-size: 16px; font-weight: 600; } .conn-copy small { font-size: 13.5px; line-height: 1.4; color: var(--text-2); }
+.switch { position: relative; width: 46px; height: 28px; border-radius: 999px; background: var(--line-strong); transition: background .18s; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .18s; }
+.conn.on .switch { background: var(--text); } .conn.on .switch i { transform: translateX(18px); background: var(--bg); }
+
+/* ---------- envio de arquivos e fotos: miniatura com anel girando e barra de carregamento ---------- */
+.tray:not(:empty) { padding: 4px 4px 10px; gap: 10px; }
+.chip-file { gap: 10px; padding: 6px 8px 6px 6px; border-radius: 16px; font-size: 14.5px; background: var(--surface-2); border-color: transparent; }
+.chip-file img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.chip-file .chip-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: var(--surface); max-width: none; overflow: visible; }
+.chip-file .chip-name { max-width: 150px; }
+.chip-file.pop { animation: chip-pop .38s cubic-bezier(.2, 1.4, .4, 1); }
+.chip-file.uploading { min-width: 210px; }
+.up-thumb { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--text-3); max-width: none !important; }
+.chip-file.uploading .up-thumb img { opacity: .5; filter: saturate(.7); animation: up-breathe 1.4s ease-in-out infinite; }
+.up-ring { position: absolute; inset: 0; border-radius: 12px; border: 3px solid transparent; border-top-color: var(--orange, #e34400); border-right-color: var(--orange, #e34400); animation: up-spin .85s linear infinite; }
+.up-meta { display: grid; gap: 6px; min-width: 0; max-width: none !important; overflow: visible !important; } .up-meta small { font-size: 12.5px; color: var(--text-3); }
+.up-bar { display: block; height: 5px; width: 100%; border-radius: 5px; overflow: hidden; background: var(--surface-3); max-width: none !important; }
+.up-bar i { display: block; height: 100%; width: 42%; border-radius: 5px; background: var(--orange, #e34400); animation: up-slide 1.15s ease-in-out infinite; }
+@keyframes up-spin { to { transform: rotate(360deg); } }
+@keyframes up-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+@keyframes up-breathe { 50% { opacity: .78; } }
+@keyframes chip-pop { 0% { transform: scale(.85); opacity: .4; } 100% { transform: none; opacity: 1; } }
+
+/* ---------- erros: mensagem gentil, detalhes recolhidos ---------- */
+.error-box { gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2); }
+.error-title { font-size: 16px; line-height: 1.5; font-weight: 500; color: var(--text); align-items: flex-start; }
+.error-title > .icon { margin-top: 3px; color: #c64545; }
+.error-hint { font-size: 13.5px; color: var(--text-3); }
+.error-retry { width: fit-content; }
+.error-log pre { font-size: 12.5px; }
+
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-back, .up-ring, .up-bar i, .chip-file.uploading .up-thumb img, .chip-file.pop { animation: none !important; transition: none !important; } }
+
+/* ---------- app só do Scup: tom quente e menu enxuto ---------- */
+:root.scup-only[data-theme="light"] { --bg: #faf7f2; --surface: #ffffff; --surface-2: #f3eee6; --surface-3: #e9e2d6; --text: #1f1b16; --text-2: #4d463c; --text-3: #7d7466; --line: #e9e2d6; --line-strong: #d6cdbd; }
+:root.scup-only[data-theme="dark"] { --bg: #151311; --surface: #1e1b18; --surface-2: #27231f; --surface-3: #332e29; --text: #f6f1e9; --text-2: #d3ccbf; --text-3: #9a9285; --line: rgba(246, 241, 233, .1); --line-strong: rgba(246, 241, 233, .2); }
+.scup-only [aria-label="Todos os apps"], .scup-only [aria-label="Avisos"], .scup-only .side-foot { display: none !important; }
+.scup-only .ai-page { padding-top: 4px; }
+
+/* ---------- tela de entrada do Scup ---------- */
+.scup-auth [hidden] { display: none !important; }
+.scup-auth { background: #faf7f2; }
+:root[data-theme="dark"] .scup-auth { background: #151311; }
+.scup-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 24px; letter-spacing: -.02em; }
+.scup-brand .scup-cat { width: 40px; height: 38px; object-fit: contain; }
+.scup-brand b { font-weight: 600; }
+.scup-hero { display: grid; place-items: center; padding: 12px 0; } .scup-hero .scup-cat { width: min(220px, 52vw); height: auto; }
+.scup-auth .auth-copy h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 400; letter-spacing: -.035em; line-height: 1.08; }
+.scup-auth .auth-copy .lead { font-size: 18px; line-height: 1.65; }
+.scup-auth .ticks li { font-size: 16.5px; }
+.scup-auth .input { font-size: 17px; min-height: 52px; }
+.scup-auth .btn { min-height: 52px; font-size: 16.5px; }
+.scup-auth .tabs button[aria-selected="true"] { font-weight: 600; }

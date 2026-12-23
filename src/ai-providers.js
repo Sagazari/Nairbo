@@ -86,7 +86,7 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
     messages,
     stream: true,
     temperature: 1,
-    max_tokens: profile.key === 'fathic' ? 16384 : 8192
+    max_tokens: profile.key === 'fathic' || profile.effort === 'xhigh' || profile.effort === 'max' ? 16384 : 8192
   };
   if (tools?.length) {
     payload.tools = tools;
