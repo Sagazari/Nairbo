@@ -1,6 +1,6 @@
 /* Mescla o documento local com o do servidor quando dois aparelhos editam ao mesmo tempo. */
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.NB = Object.assign(root.NB || {}, factory()); })(typeof self !== 'undefined' ? self : this, function () {
-  const KEYS = ['wallets', 'transactions', 'budgets', 'goals', 'bills', 'tasks', 'notes', 'habits', 'shopping', 'rooms', 'channels', 'posts', 'records', 'audit'];
+  const KEYS = ['wallets', 'transactions', 'budgets', 'goals', 'bills', 'tasks', 'notes', 'habits', 'shopping', 'rooms', 'channels', 'posts', 'records', 'catalog', 'deals', 'quotes', 'audit'];
   const keyOf = (coll, it) => (coll === 'budgets' ? it.cat : it.id);
   // Por item, vence o que tem `u` (hora da última alteração) maior. Itens apagados (lápides) não voltam.
   function merge(local, remote) {
