@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Android APKs
 
 on:
   push:
@@ -34,22 +34,30 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/nairbo.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/nairbo.jks" >> "$GITHUB_ENV"
-            echo "VARIANT=release" >> "$GITHUB_ENV"
+            echo "VARIANT=Release" >> "$GITHUB_ENV"
           else
-            echo "::warning::Sem chave de assinatura: gerando APK de teste (o login Google não vai funcionar)."
-            echo "VARIANT=debug" >> "$GITHUB_ENV"
+            echo "::warning::Sem chave de assinatura: gerando APKs debug."
+            echo "VARIANT=Debug" >> "$GITHUB_ENV"
           fi
-          [ -n "$NAIRBO_API_URL" ] || echo "::warning::NAIRBO_API_URL não definida: o app vai abrir pedindo o endereço do servidor."
+          [ -n "$NAIRBO_API_URL" ] || echo "::warning::NAIRBO_API_URL não definida."
 
-      - name: Compilar
+      - name: Compilar Nairbo e Scup
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          gradle -p android --no-daemon "assemble${VARIANT^}"
-          cp android/app/build/outputs/apk/$VARIANT/*.apk Nairbo.apk
+          gradle -p android --no-daemon "assembleNairbo$VARIANT" "assembleScup$VARIANT"
+          mkdir -p dist
+          cp android/app/build/outputs/apk/nairbo/${VARIANT,,}/*.apk dist/Nairbo.apk
+          cp android/app/build/outputs/apk/scup/${VARIANT,,}/*.apk dist/Scup.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Nairbo-${{ env.VARIANT }}-apk
-          path: Nairbo.apk
+          path: dist/Nairbo.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scup-${{ env.VARIANT }}-apk
+          path: dist/Scup.apk
           if-no-files-found: error

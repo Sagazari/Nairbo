@@ -77,7 +77,7 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
-    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'";
+    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.simpleicons.org; connect-src 'self' https: wss:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'";
 
     private WebView web;
     private Uri server;
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + (BuildConfig.IS_SCUP ? "/app?standalone=scup#/ia" : "/app"));
         setupNotificationChannel();
         requestNotificationPermissionIfNeeded();
         } catch (Exception error) {
@@ -249,6 +249,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncFcmToken() {
+        if (BuildConfig.IS_SCUP) return; // Registrar o pacote Scup no Firebase antes de ativar notificações.
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
             String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
