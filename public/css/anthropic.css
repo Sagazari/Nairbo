@@ -1,8 +1,8 @@
 /* Camada final de estilo: creme quente, cartões grandes sem borda, títulos serifados e botões em bege (Anthropic),
    com a precisão do ElevenLabs. Vem por último para valer sobre as camadas anteriores. */
 :root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif Pro", Georgia, "Times New Roman", serif; --r-sm: 12px; --r: 16px; --r-lg: 24px; }
-[data-theme="light"] { --bg: #faf9f5; --surface: #f2f0e8; --surface-2: #e9e6db; --surface-3: #e0ddd0; --text: #141413; --text-2: #3d3d3a; --text-3: #73726c; --line: #e6e3d8; --line-strong: #cfccbf; --shadow: none; }
-[data-theme="dark"] { --bg: #191817; --surface: #232220; --surface-2: #2c2a27; --surface-3: #373530; --text: #faf9f5; --text-2: #d0cdc2; --text-3: #8f8c82; --line: rgba(250, 249, 245, .09); --line-strong: rgba(250, 249, 245, .2); --shadow: none; }
+:root[data-theme="light"] { --bg: #faf9f5; --surface: #f2f0e8; --surface-2: #e9e6db; --surface-3: #e0ddd0; --text: #141413; --text-2: #3d3d3a; --text-3: #73726c; --line: #e6e3d8; --line-strong: #cfccbf; --shadow: none; }
+:root[data-theme="dark"] { --bg: #191817; --surface: #232220; --surface-2: #2c2a27; --surface-3: #373530; --text: #faf9f5; --text-2: #d0cdc2; --text-3: #8f8c82; --line: rgba(250, 249, 245, .09); --line-strong: rgba(250, 249, 245, .2); --shadow: none; }
 
 /* tipografia editorial */
 .page-head h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -.02em; font-size: clamp(30px, 4.4vw, 44px); line-height: 1.04; }
