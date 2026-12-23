@@ -20,7 +20,7 @@ const { createFinanceApi } = require('./finance-api');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const PAGES = { '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html' };
+const PAGES = { '/financas': 'financas.html', '/gestao-empresarial': 'gestao-empresarial.html', '/inteligencia-artificial': 'inteligencia-artificial.html', '/precos': 'precos.html', '/avaliacoes': 'avaliacoes.html',  '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html' };
 
 function loadConfig(env = process.env) {
   return {
