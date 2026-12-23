@@ -54,7 +54,7 @@
         return;
       }
       list.replaceChildren(...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
-        brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name}),h('span',{class:'cn-verified-label'},icon('badge-check'))),h('span',{class:'cn-item-desc',text:p.desc})),
+        brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name})),h('span',{class:'cn-item-desc',text:p.desc})),
         icon('chevron-right','cn-chevron')
       )));
       if(!matches.length)list.append(h('div',{class:'cn-empty cn-no-results'},h('h2',{text:'Nenhum conector encontrado'}),h('p',{text:'Tente pesquisar por outro nome ou categoria.'})));
@@ -72,7 +72,7 @@
     const row=(label,value,link)=>h('div',{class:'cn-detail-row'},h('span',{class:'cn-row-label',text:label}),link?h('a',{href:link,target:'_blank',rel:'noopener noreferrer',class:'cn-row-value'},value,icon('external-link')):h('span',{class:'cn-row-value',text:value}));
     root.append(shellHeader('Detalhes do conector'));
     root.append(h('section',{class:'cn-detail-content'},
-      h('div',{class:'cn-provider-head'},brand(p,true),h('div',{class:'cn-provider-title'},h('h2',{text:p.name}),h('span',{class:'cn-verified-label'},icon('badge-check'))),h('p',{class:'cn-provider-desc',text:p.desc})),
+      h('div',{class:'cn-provider-head'},brand(p,true),h('div',{class:'cn-provider-title'},h('h2',{text:p.name})),h('p',{class:'cn-provider-desc',text:p.desc})),
       h('div',{class:'cn-detail-description'},'Conecte '+p.name+' à Nairbo para trabalhar com informações e ações permitidas pela sua conta. Você controla as permissões concedidas e pode revogá-las no serviço de origem.'),
       h('h3',{class:'cn-section-title',text:'Detalhes'}),
       h('div',{class:'cn-detail-table'},row('Autor',p.vendor,p.portal),row('Categorias',p.group),row('Login','Obrigatório'),row('URL do conector',p.url),row('Documentação','Abrir documentação',p.docs),row('Portal de desenvolvedor','Abrir portal oficial',p.portal)),
