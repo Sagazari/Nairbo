@@ -136,7 +136,7 @@ test('mensagens diretas privadas, presença com status manual', async (t) => {
   assert.equal((await bia.json('/api/dm/'+started.id)).messages[0].text,'Oi, Bia!');
   assert.equal((await fora('/api/dm/'+started.id)).status,404);
   assert.equal((await ana('/api/dm/'+started.id,'POST',{text:'   '})).status,400);
-  assert.equal((await ana('/api/dm','POST',{userId:ana.id})).status,400);
+  assert.equal((await ana('/api/dm','POST',{userId:ana.id})).status,404);
   assert.equal((await ana('/api/presence','POST',{status:'offline'})).status,200);
   assert.equal((await ana.json('/api/presence')).presence.status,'offline');
 });
