@@ -13,12 +13,16 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.media.AudioDeviceInfo;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
@@ -468,12 +472,47 @@ public class MainActivity extends Activity {
                 try { applySystemBars(Color.parseColor(hex), message.optBoolean("light", false)); } catch (IllegalArgumentException ignored) { /* cor inválida */ }
                 break;
             }
-            case "audio": setSpeaker(message.optBoolean("end") ? null : message.optBoolean("speaker", true)); break;
+            case "audio": {
+                if (message.optBoolean("end")) {
+                    // Deixa o som de saída terminar pelo mesmo caminho de áudio da chamada antes de voltar ao normal.
+                    long wait = soundPlaying ? 750 : 0;
+                    mainHandler.postDelayed(() -> setSpeaker(null), wait);
+                } else {
+                    setSpeaker(message.optBoolean("speaker", true));
+                }
+                break;
+            }
+            case "sound": playCallSound(message.optString("name")); break;
             case "save": save(message.getString("name"), message.optString("mime", "text/plain"), message.getString("data")); break;
             case "print":
                 ((PrintManager) getSystemService(Context.PRINT_SERVICE)).print("Nairbo", web.createPrintDocumentAdapter("Nairbo"), new PrintAttributes.Builder().build());
                 break;
             default: break;
+        }
+    }
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private MediaPlayer soundPlayer;
+    private boolean soundPlaying;
+
+    /** Toca o som de entrada ("join") ou saída ("exit") da chamada. Só existe no app; o site não tem esses sons. */
+    private void playCallSound(String name) {
+        int res = "join".equals(name) ? R.raw.join_call : "exit".equals(name) ? R.raw.exit_call : 0;
+        if (res == 0) return;
+        try {
+            if (soundPlayer != null) { soundPlayer.release(); soundPlayer = null; }
+            MediaPlayer player = MediaPlayer.create(this, res, new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                    ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).generateAudioSessionId());
+            if (player == null) return;
+            soundPlayer = player;
+            soundPlaying = true;
+            player.setOnCompletionListener(mp -> { soundPlaying = false; mp.release(); if (soundPlayer == mp) soundPlayer = null; });
+            player.setOnErrorListener((mp, what, extra) -> { soundPlaying = false; mp.release(); if (soundPlayer == mp) soundPlayer = null; return true; });
+            player.start();
+        } catch (RuntimeException ignored) {
+            soundPlaying = false; // sem som, a chamada segue normalmente
         }
     }
 
@@ -636,6 +675,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         // Não pare o serviço de chamada ao destruir a Activity: a chamada pode continuar em segundo plano.
+        if (soundPlayer != null) { try { soundPlayer.release(); } catch (RuntimeException ignored) { /* ok */ } soundPlayer = null; }
         super.onDestroy();
     }
 

@@ -290,6 +290,7 @@
     const s = S; if (!s) return; S = null; cancelAnimationFrame(s.raf); clearInterval(s.tick); clearTimeout(s.noteTimer);
     navigator.serviceWorker && navigator.serviceWorker.removeEventListener('message', onWorker);
     try { if (s.wake) await s.wake.release(); } catch { /* ok */ }
+    if (s.connected) native({ type: 'sound', name: 'exit' });
     keepAlive(false); native({ type: 'audio', end: true });
     const room = lk; lk = null;
     if (room) { try { await room.localParticipant.setScreenShareEnabled(false); } catch { /* ok */ } try { room.disconnect(); } catch { /* ok */ } }
@@ -340,6 +341,7 @@
       S.status.hidden = true;
       try { await lk.localParticipant.setMicrophoneEnabled(true); } catch (e) { notify(micMsg(e), true); }
       native({ type: 'callNotification', key: roomKey, state: 'connected' });
+      S.connected = true; native({ type: 'sound', name: 'join' });
       syncAll(); S.raf = requestAnimationFrame(loop);
       try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Nairbo Calls', artist: title }); navigator.mediaSession.setActionHandler('hangup', leave); navigator.mediaSession.setActionHandler('togglemicrophone', toggleMic); navigator.mediaSession.setActionHandler('togglecamera', toggleCam); } } catch { /* ok */ }
       document.dispatchEvent(new CustomEvent('nb:call', { detail: { active: true, key: roomKey } }));
