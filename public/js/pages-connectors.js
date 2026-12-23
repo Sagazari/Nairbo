@@ -1,67 +1,85 @@
-/* Central de conectores da Nairbo: catálogo visual e tela de autorização/saída. */
+/* Central de conectores Nairbo — catálogo e detalhes com navegação inspirada em diretórios de integrações. */
 (function () {
-  const { h, icon, toast } = UI;
+  const { h, icon } = UI;
   const P = (window.Pages = window.Pages || {});
   const providers = [
-    { id:'instagram', name:'Instagram', group:'Redes sociais', mark:'◎', color:'#D62976', logo:'instagram', desc:'Conecte uma conta profissional para preparar integrações de conteúdo e métricas.', portal:'https://developers.facebook.com/docs/instagram-platform/', vendor:'Meta for Developers', scopes:['Perfil profissional','Publicações e mídias autorizadas','Insights disponíveis para o tipo de conta'] },
-    { id:'tiktok', name:'TikTok', group:'Redes sociais', mark:'♪', color:'#111111', logo:'tiktok', desc:'Prepare a integração com TikTok para fluxos de conteúdo e publicação autorizada.', portal:'https://developers.tiktok.com/', vendor:'TikTok for Developers', scopes:['Identidade básica','Vídeos autorizados','Publicação conforme aprovação do app'] },
-    { id:'facebook', name:'Facebook', group:'Redes sociais', mark:'f', color:'#0866FF', logo:'facebook', desc:'Integre páginas e ativos empresariais autorizados pela Meta.', portal:'https://developers.facebook.com/', vendor:'Meta for Developers', scopes:['Páginas que você administra','Leitura de informações autorizadas','Ações permitidas pela Meta'] },
-    { id:'whatsapp', name:'WhatsApp Business', group:'Comunicação', mark:'◔', color:'#25D366', logo:'whatsapp', desc:'Prepare o canal de mensagens da empresa pela plataforma oficial WhatsApp Business.', portal:'https://developers.facebook.com/docs/whatsapp/', vendor:'Meta for Developers', scopes:['Conta WhatsApp Business','Número empresarial','Modelos e mensagens conforme aprovação'] },
-    { id:'google', name:'Google', group:'Produtividade', mark:'G', color:'#4285F4', logo:'google', desc:'Conecte serviços Google com permissões OAuth específicas.', portal:'https://console.cloud.google.com/apis/credentials', vendor:'Google Cloud Console', scopes:['Conta Google','Permissões selecionadas','Acesso revogável nas configurações Google'] },
-    { id:'drive', name:'Google Drive', group:'Arquivos', mark:'△', color:'#0F9D58', logo:'googledrive', desc:'Acesse arquivos do Drive com escopo mínimo e consentimento explícito.', portal:'https://console.cloud.google.com/apis/library/drive.googleapis.com', vendor:'Google Cloud Console', scopes:['Arquivos selecionados ou autorizados','Leitura e gravação conforme escopo','Revogação pela conta Google'] },
-    { id:'linkedin', name:'LinkedIn', group:'Redes sociais', mark:'in', color:'#0A66C2', logo:'linkedin', desc:'Prepare integração profissional com páginas e identidade LinkedIn.', portal:'https://www.linkedin.com/developers/', vendor:'LinkedIn Developers', scopes:['Identidade básica','Organizações autorizadas','Permissões aprovadas pelo LinkedIn'] },
-    { id:'youtube', name:'YouTube', group:'Vídeo', mark:'▶', color:'#FF0033', logo:'youtube', desc:'Conecte canais para recursos autorizados da YouTube Data API.', portal:'https://console.cloud.google.com/apis/library/youtube.googleapis.com', vendor:'Google Cloud Console', scopes:['Canal selecionado','Dados permitidos pela API','Ações sujeitas à auditoria Google'] },
-    { id:'slack', name:'Slack', group:'Comunicação', mark:'#', color:'#611F69', logo:'slack', desc:'Conecte espaços de trabalho para notificações e automações.', portal:'https://api.slack.com/apps', vendor:'Slack API', scopes:['Workspace escolhido','Mensagens e canais autorizados','Escopos definidos pelo administrador'] },
-    { id:'telegram', name:'Telegram', group:'Comunicação', mark:'➤', color:'#229ED9', logo:'telegram', desc:'Prepare bots e notificações para equipes e operações.', portal:'https://core.telegram.org/bots', vendor:'Telegram', scopes:['Bot escolhido','Mensagens recebidas e enviadas pelo bot','Permissões do grupo'] },
-    { id:'shopify', name:'Shopify', group:'Comércio', mark:'S', color:'#95BF47', logo:'shopify', desc:'Conecte sua loja para fluxos de catálogo e operação comercial.', portal:'https://shopify.dev/', vendor:'Shopify Developers', scopes:['Loja selecionada','Produtos e pedidos autorizados','Escopos aprovados pela loja'] },
-    { id:'zapier', name:'Zapier', group:'Automação', mark:'✳', color:'#FF4A00', logo:'zapier', desc:'Conecte automações entre serviços usando fluxos externos.', portal:'https://platform.zapier.com/', vendor:'Zapier Platform', scopes:['Conta Zapier','Fluxos selecionados','Permissões definidas na plataforma'] }
+    { id:'gmail', name:'Gmail', group:'Comunicação', logo:'gmail', color:'#EA4335', desc:'Pesquise mensagens, organize conversas e prepare respostas com contexto.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/gmail/api', scopes:['Conta Google selecionada','Leitura de mensagens conforme escopos aprovados','Acesso revogável nas configurações da Conta Google'], url:'https://gmail.googleapis.com/', added:'Google Workspace' },
+    { id:'calendar', name:'Google Calendar', group:'Produtividade', logo:'googlecalendar', color:'#4285F4', desc:'Organize sua agenda, consulte eventos e coordene reuniões.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/calendar/api', scopes:['Calendários selecionados','Leitura e edição conforme escopos aprovados','Acesso revogável pela Conta Google'], url:'https://www.googleapis.com/calendar/v3/', added:'Google Workspace' },
+    { id:'drive', name:'Google Drive', group:'Arquivos', logo:'googledrive', color:'#0F9D58', desc:'Encontre, leia e organize arquivos do seu espaço de trabalho.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/drive/api', scopes:['Arquivos selecionados ou autorizados','Leitura e gravação conforme escopos','Acesso revogável pela Conta Google'], url:'https://www.googleapis.com/drive/v3/', added:'Google Workspace' },
+    { id:'sheets', name:'Google Sheets', group:'Produtividade', logo:'googlesheets', color:'#0F9D58', desc:'Leia, analise e atualize planilhas com autorização da sua conta.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/sheets/api', scopes:['Planilhas selecionadas','Leitura e edição conforme escopos','Acesso revogável pela Conta Google'], url:'https://sheets.googleapis.com/', added:'Google Workspace' },
+    { id:'notion', name:'Notion', group:'Produtividade', logo:'notion', color:'#888888', desc:'Pesquise páginas, consulte informações e organize seu workspace.', vendor:'Notion', portal:'https://www.notion.so/profile/integrations', docs:'https://developers.notion.com/', scopes:['Workspace selecionado','Páginas e bancos de dados compartilhados','Permissões definidas na autorização'], url:'https://api.notion.com/v1/', added:'Notion API' },
+    { id:'slack', name:'Slack', group:'Comunicação', logo:'slack', color:'#611F69', desc:'Envie mensagens, consulte canais e conecte fluxos de trabalho da equipe.', vendor:'Slack', portal:'https://api.slack.com/apps', docs:'https://api.slack.com/docs', scopes:['Workspace escolhido','Canais e mensagens autorizados','Escopos definidos pelo administrador'], url:'https://slack.com/api/', added:'Slack API' },
+    { id:'canva', name:'Canva', group:'Design e criação', logo:'canva', color:'#7D2AE8', desc:'Pesquise, crie e exporte designs para seus materiais e campanhas.', vendor:'Canva', portal:'https://www.canva.com/developers/', docs:'https://www.canva.dev/docs/', scopes:['Conta Canva selecionada','Designs autorizados','Permissões aprovadas pelo Canva'], url:'https://api.canva.com/rest/v1/', added:'Canva Connect API' },
+    { id:'docs', name:'Google Docs', group:'Produtividade', logo:'googledocs', color:'#4285F4', desc:'Crie, edite e consulte documentos do Google Docs.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/docs/api', scopes:['Documentos selecionados','Leitura e edição conforme escopos','Acesso revogável pela Conta Google'], url:'https://docs.googleapis.com/', added:'Google Workspace' },
+    { id:'microsoft365', name:'Microsoft 365', group:'Produtividade', logo:'microsoft', color:'#D83B01', desc:'Acesse arquivos, e-mails, calendários e documentos Microsoft 365.', vendor:'Microsoft', portal:'https://entra.microsoft.com/', docs:'https://learn.microsoft.com/graph/', scopes:['Conta Microsoft selecionada','Serviços escolhidos no consentimento','Permissões administráveis no Microsoft Entra'], url:'https://graph.microsoft.com/v1.0/', added:'Microsoft Graph' },
+    { id:'instagram', name:'Instagram', group:'Redes sociais', logo:'instagram', color:'#D62976', desc:'Prepare integrações de conteúdo e métricas para contas profissionais.', vendor:'Meta', portal:'https://developers.facebook.com/', docs:'https://developers.facebook.com/docs/instagram-platform/', scopes:['Conta profissional elegível','Mídias e insights autorizados','Permissões sujeitas à análise da Meta'], url:'https://graph.facebook.com/', added:'Meta for Developers' },
+    { id:'tiktok', name:'TikTok', group:'Redes sociais', logo:'tiktok', color:'#25F4EE', desc:'Conecte fluxos de conteúdo e publicação conforme as permissões aprovadas.', vendor:'TikTok', portal:'https://developers.tiktok.com/', docs:'https://developers.tiktok.com/doc/', scopes:['Identidade básica','Conteúdo autorizado','Publicação sujeita à aprovação do aplicativo'], url:'https://open.tiktokapis.com/', added:'TikTok for Developers' },
+    { id:'facebook', name:'Facebook', group:'Redes sociais', logo:'facebook', color:'#0866FF', desc:'Integre páginas e ativos empresariais autorizados pela Meta.', vendor:'Meta', portal:'https://developers.facebook.com/', docs:'https://developers.facebook.com/docs/', scopes:['Páginas administradas','Informações autorizadas','Ações permitidas pela Meta'], url:'https://graph.facebook.com/', added:'Meta for Developers' },
+    { id:'whatsapp', name:'WhatsApp Business', group:'Comunicação', logo:'whatsapp', color:'#25D366', desc:'Prepare o canal de mensagens da empresa pela plataforma oficial.', vendor:'Meta', portal:'https://developers.facebook.com/docs/whatsapp/', docs:'https://developers.facebook.com/docs/whatsapp/cloud-api/', scopes:['Conta WhatsApp Business','Número empresarial','Modelos e mensagens conforme aprovação'], url:'https://graph.facebook.com/', added:'Meta for Developers' },
+    { id:'linkedin', name:'LinkedIn', group:'Redes sociais', logo:'linkedin', color:'#0A66C2', desc:'Conecte sua identidade profissional e páginas autorizadas.', vendor:'LinkedIn', portal:'https://www.linkedin.com/developers/', docs:'https://learn.microsoft.com/linkedin/', scopes:['Identidade básica','Organizações autorizadas','Permissões aprovadas pelo LinkedIn'], url:'https://api.linkedin.com/v2/', added:'LinkedIn Developers' },
+    { id:'youtube', name:'YouTube', group:'Vídeo', logo:'youtube', color:'#FF0033', desc:'Conecte canais para consultar dados e gerenciar conteúdo autorizado.', vendor:'Google', portal:'https://console.cloud.google.com/apis/credentials', docs:'https://developers.google.com/youtube/v3', scopes:['Canal selecionado','Dados permitidos pela API','Ações sujeitas às políticas Google'], url:'https://youtube.googleapis.com/youtube/v3/', added:'YouTube Data API' },
+    { id:'telegram', name:'Telegram', group:'Comunicação', logo:'telegram', color:'#229ED9', desc:'Configure bots e notificações para equipes e operações.', vendor:'Telegram', portal:'https://core.telegram.org/bots', docs:'https://core.telegram.org/bots/api', scopes:['Bot escolhido','Mensagens recebidas e enviadas pelo bot','Permissões do grupo'], url:'https://api.telegram.org/', added:'Telegram Bot API' },
+    { id:'shopify', name:'Shopify', group:'Comércio e compras', logo:'shopify', color:'#95BF47', desc:'Conecte sua loja para fluxos de catálogo e operação comercial.', vendor:'Shopify', portal:'https://shopify.dev/', docs:'https://shopify.dev/docs/api', scopes:['Loja selecionada','Produtos e pedidos autorizados','Escopos aprovados pela loja'], url:'https://shopify.dev/', added:'Shopify API' },
+    { id:'zapier', name:'Zapier', group:'Automação', logo:'zapier', color:'#FF4A00', desc:'Conecte automações entre serviços e fluxos externos.', vendor:'Zapier', portal:'https://platform.zapier.com/', docs:'https://docs.zapier.com/', scopes:['Conta Zapier','Fluxos selecionados','Permissões definidas na plataforma'], url:'https://platform.zapier.com/', added:'Zapier Platform' },
+    { id:'elevenlabs', name:'ElevenLabs', group:'Design e criação', logo:'elevenlabs', color:'#111111', desc:'Integre recursos de voz e áudio para experiências da sua empresa.', vendor:'ElevenLabs', portal:'https://elevenlabs.io/app/settings/api-keys', docs:'https://elevenlabs.io/docs', scopes:['Conta ElevenLabs','Recursos habilitados na conta','Uso conforme plano e permissões'], url:'https://api.elevenlabs.io/', added:'ElevenLabs API' }
   ];
-  const categories = ['Todos', ...new Set(providers.map(x => x.group))];
-  const find = (id) => providers.find(x => x.id === id);
-  function brand(p, cls='') {
-    return h('span',{class:'connector-brand '+cls,style:'--brand:'+p.color},h('img',{src:'https://cdn.simpleicons.org/'+p.logo+'/'+p.color.slice(1),alt:p.name,loading:'lazy'}));
+  const categories=['Todos','Comércio e compras','Comunicação','Produtividade','Arquivos','Redes sociais','Design e criação','Vídeo','Automação'];
+  const groupOf=(p)=>p.group==='Comércio'?'Comércio e compras':p.group;
+  const find=(id)=>providers.find(p=>p.id===id);
+  function brand(p,large=false){
+    const img=h('img',{src:'https://cdn.simpleicons.org/'+p.logo+'/'+p.color.replace('#',''),alt:'',loading:'lazy'});
+    return h('span',{class:'cn-brand'+(large?' is-large':''),'aria-label':p.name,style:'--cn-brand:'+p.color},img);
   }
-  P.integracoes = () => {
-    const root=h('div',{class:'page connectors-page'});
-    const search=h('input',{class:'input connector-search',type:'search',placeholder:'Buscar conectores...','aria-label':'Buscar conectores'});
-    let active='Todos';
-    const tabs=h('div',{class:'connector-categories'});
-    const grid=h('div',{class:'connector-grid'});
-    const count=h('span',{class:'muted connector-count'});
+  function shellHeader(title,back){
+    return h('header',{class:'cn-header'},
+      h('a',{class:'cn-round-btn',href:back||'#/integracoes','aria-label':'Voltar'},icon('arrow-left')),
+      h('h1',{text:title}),
+      h('button',{class:'cn-round-btn',type:'button','aria-label':'Menu de conectores',onclick:()=>{location.hash='#/integracoes';}},icon('menu'))
+    );
+  }
+  P.integracoes=()=>{
+    const root=h('div',{class:'page cn-page'});
+    let active='Todos',mode='explore';
+    const search=h('input',{class:'cn-search',type:'search',placeholder:'Pesquisar conectores','aria-label':'Pesquisar conectores'});
+    const tabs=h('div',{class:'cn-categories'});
+    const list=h('div',{class:'cn-list'});
+    const modeTabs=h('div',{class:'cn-mode-tabs'});
     const draw=()=>{
       const q=search.value.trim().toLocaleLowerCase('pt-BR');
-      const list=providers.filter(p=>(active==='Todos'||p.group===active)&&(!q||(p.name+' '+p.group+' '+p.desc).toLocaleLowerCase('pt-BR').includes(q)));
-      count.textContent=list.length+' conectores disponíveis';
-      grid.replaceChildren(...list.map(p=>h('article',{class:'connector-card'},
-        h('div',{class:'connector-card-top'},brand(p),h('span',{class:'connector-tag',text:p.group})),
-        h('div',{class:'connector-card-copy'},h('h3',{text:p.name}),h('p',{class:'muted',text:p.desc})),
-        h('div',{class:'connector-card-foot'},h('span',{class:'connector-status'},h('i'), 'Não conectado'),h('a',{class:'btn btn-secondary btn-sm',href:'#/conectar/'+p.id},'Conectar',icon('arrow-right')))
+      const matches=providers.filter(p=>(active==='Todos'||groupOf(p)===active)&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
+      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['connected','Suas conexões']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
+      tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'cn-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
+      if(mode==='connected'){
+        list.replaceChildren(h('section',{class:'cn-empty'},icon('plug'),h('h2',{text:'Suas conexões aparecerão aqui'}),h('p',{text:'Quando uma integração OAuth estiver configurada e autorizada, ela será exibida nesta área. Nenhum serviço será marcado como conectado antes da confirmação.'}),h('button',{class:'cn-empty-action',type:'button',text:'Explorar conectores',onclick:()=>{mode='explore';draw();}})));
+        return;
+      }
+      list.replaceChildren(...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
+        brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name})),h('span',{class:'cn-item-desc',text:p.desc})),
+        icon('chevron-right','cn-chevron')
       )));
-      tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'connector-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
+      if(!matches.length)list.append(h('div',{class:'cn-empty cn-no-results'},h('h2',{text:'Nenhum conector encontrado'}),h('p',{text:'Tente pesquisar por outro nome ou categoria.'})));
     };
-    root.append(h('header',{class:'connector-hero'},h('div',{class:'eyebrow',text:'NAIRBO · ECOSSISTEMA'}),h('div',{class:'connector-hero-row'},h('div',{},h('h1',{text:'Conectores'}),h('p',{class:'muted',text:'Reúna seus aplicativos e serviços em um só lugar. Escolha um conector para conhecer as permissões e iniciar a configuração.'})),h('div',{class:'connector-hero-symbol'},icon('workflow')))));
-    root.append(h('section',{class:'connector-toolbar'},search,count));
-    root.append(tabs,grid);
-    root.append(h('p',{class:'connector-footnote'},icon('shield'),h('span',{text:'Sua segurança vem primeiro. Cada serviço exige autorização própria. Nenhum aplicativo será marcado como conectado antes da confirmação OAuth do provedor.'})));
+    root.append(shellHeader('Explorar conectores'));
+    root.append(h('div',{class:'cn-search-wrap'},icon('search'),search));
+    root.append(modeTabs,tabs,list);
     search.addEventListener('input',draw);draw();
     root.dataset.title='Conectores';return root;
   };
-  P.conectar = (ctx) => {
+  P.conectar=(ctx)=>{
     const p=find(String(ctx.param||'').split('/')[0]);
-    const root=h('div',{class:'page connector-redirect-page'});
-    if(!p){root.append(h('section',{class:'connector-redirect-card'},h('h1',{text:'Conector não encontrado'}),h('a',{class:'btn btn-secondary',href:'#/integracoes'},'Voltar aos conectores')));root.dataset.title='Conectar aplicativo';return root;}
-    const go=h('a',{class:'btn btn-primary connector-provider-link',href:p.portal,target:'_blank',rel:'noopener noreferrer'},'Abrir portal oficial',icon('external-link'));
-    root.append(h('a',{class:'connector-back',href:'#/integracoes'},icon('arrow-left'),' Voltar aos conectores'));
-    root.append(h('section',{class:'connector-redirect-card'},
-      h('div',{class:'connector-redirect-brand'},h('div',{class:'connector-product-mark'},h('img',{src:'/assets/scup-cat.svg',alt:'Scup'}),h('span',{text:'Nairbo'})),h('span',{class:'connector-redirect-arrow'},icon('arrow-right')),brand(p,'large')),
-      h('div',{class:'eyebrow',text:'AUTORIZAÇÃO DE SERVIÇO EXTERNO'}),
-      h('h1',{text:'Conectar '+p.name}),
-      h('p',{class:'muted connector-redirect-intro',text:'Você está preparando uma conexão entre a Nairbo e '+p.name+'. A autorização acontece no ambiente oficial do provedor.'}),
-      h('div',{class:'connector-consent'},h('h2',{text:'O que pode ser solicitado'}),h('ul',{},p.scopes.map(s=>h('li',{},icon('check'),h('span',{text:s}))))),
-      h('div',{class:'connector-security-note'},icon('shield-check'),h('div',{},h('b',{text:'Você mantém o controle'}),h('p',{class:'muted',text:'Revise cada permissão na tela oficial. Você pode cancelar ou revogar o acesso no provedor.'}))),
-      h('div',{class:'connector-setup-warning'},h('b',{text:'Configuração do desenvolvedor necessária'}),h('p',{class:'muted',text:'A Nairbo ainda precisa receber as credenciais OAuth e a URL de retorno aprovadas para concluir a conexão automática deste serviço. Abrir o portal oficial não conecta sua conta.'})),
-      h('div',{class:'connector-redirect-actions'},go,h('a',{class:'btn btn-secondary',href:'#/integracoes'},'Agora não'))
+    const root=h('div',{class:'page cn-detail-page'});
+    if(!p){root.append(shellHeader('Detalhes do conector'),h('section',{class:'cn-empty'},h('h2',{text:'Conector não encontrado'}),h('a',{href:'#/integracoes',text:'Voltar aos conectores'})));root.dataset.title='Conector';return root;}
+    const row=(label,value,link)=>h('div',{class:'cn-detail-row'},h('span',{class:'cn-row-label',text:label}),link?h('a',{href:link,target:'_blank',rel:'noopener noreferrer',class:'cn-row-value'},value,icon('external-link')):h('span',{class:'cn-row-value',text:value}));
+    root.append(shellHeader('Detalhes do conector'));
+    root.append(h('section',{class:'cn-detail-content'},
+      h('div',{class:'cn-provider-head'},brand(p,true),h('div',{class:'cn-provider-title'},h('h2',{text:p.name})),h('p',{class:'cn-provider-desc',text:p.desc})),
+      h('div',{class:'cn-detail-description'},'Conecte '+p.name+' à Nairbo para trabalhar com informações e ações permitidas pela sua conta. Você controla as permissões concedidas e pode revogá-las no serviço de origem.'),
+      h('h3',{class:'cn-section-title',text:'Detalhes'}),
+      h('div',{class:'cn-detail-table'},row('Autor',p.vendor,p.portal),row('Categorias',p.group),row('Login','Obrigatório'),row('URL do conector',p.url),row('Documentação','Abrir documentação',p.docs),row('Portal de desenvolvedor','Abrir portal oficial',p.portal)),
+      h('section',{class:'cn-permissions'},h('h3',{text:'Permissões que podem ser solicitadas'}),h('ul',{},p.scopes.map(s=>h('li',{},icon('check'),h('span',{text:s}))))),
+      h('p',{class:'cn-honesty-note'},icon('shield-check'),' A conexão automática ainda depende da configuração OAuth e das credenciais seguras deste provedor na Nairbo. Esta tela não concede acesso por si só.')
     ));
-    root.dataset.title='Conectar '+p.name;return root;
+    root.append(h('div',{class:'cn-bottom-bar'},h('button',{class:'cn-connect-btn',type:'button',onclick:()=>window.open(p.portal,'_blank','noopener,noreferrer')},'Configurar conexão',icon('external-link'))));
+    root.dataset.title='Detalhes · '+p.name;return root;
   };
 })();
