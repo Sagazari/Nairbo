@@ -1,4 +1,4 @@
-/* Vendas e divulgação + Modelos. Cartões de fundo creme, cantos grandes, títulos serifados e listas com divisórias finas. */
+/* Vendas e divulgação + Modelos. Cartões brancos com fio fino, títulos leves em Inter e listas com divisórias finas (estilo ElevenLabs). */
 .model-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
 .model-dot.atrium { background: #3b6cf0; } .model-dot.moud { background: #7b55d6; } .model-dot.fathic { background: #e8561e; }
 .model-option { gap: 10px; } .model-option .model-dot { width: 12px; height: 12px; }
@@ -80,7 +80,7 @@ a.sx-row:hover, button.sx-row:hover { background: color-mix(in srgb, var(--surfa
 .sx-total { display: flex; align-items: baseline; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); } .sx-total strong { font: 500 26px var(--serif, Georgia, serif); }
 .sx-quote-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; } .sx-quote-bar .select { width: auto; min-width: 130px; } .sx-quote-bar .grow { flex: 1; }
 .sx-doc { display: grid; gap: 22px; max-width: 820px; margin-inline: auto; padding: clamp(22px, 5vw, 48px); border-radius: 24px; background: #fff; color: #141413; }
-.sx-doc > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid #e3e0d4; } .sx-doc h2 { font: 500 28px/1.1 var(--serif, Georgia, serif); } .sx-doc .muted { color: #73726c; }
+.sx-doc > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid #e7e5e4; } .sx-doc h2 { font: 500 28px/1.1 var(--serif, Georgia, serif); } .sx-doc .muted { color: #73726c; }
 .sx-doc-num { display: grid; justify-items: end; gap: 2px; } .sx-doc-client { display: grid; gap: 2px; }
 .sx-doc table { width: 100%; border-collapse: collapse; font-size: 15px; } .sx-doc th { padding: 8px 6px; border-bottom: 1px solid #141413; text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #4a4943; } .sx-doc td { padding: 12px 6px; border-bottom: 1px solid #ece9de; vertical-align: top; } .sx-doc .r { text-align: right; white-space: nowrap; } .sx-doc tfoot td { border-bottom: 0; } .sx-doc tr.sum td { font: 600 18px var(--font); padding-top: 16px; }
 .sx-doc-note { white-space: pre-wrap; padding: 14px 16px; border-radius: 14px; background: #f5f4ed; }

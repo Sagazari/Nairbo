@@ -122,10 +122,9 @@ function render(v, origin) {
 <meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 ${cover ? `<meta property="og:image" content="${esc(origin + img(cover.imgs[0]))}">` : ''}
-<meta name="theme-color" content="#f3ecdc">
+<meta name="theme-color" content="#f5f5f5">
 <link rel="icon" href="/assets/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap">
-<link rel="stylesheet" href="/css/vitrine.css?v=2">
+<link rel="stylesheet" href="/css/vitrine.css?v=3">
 </head>
 <body class="ac-${esc(v.accent)}">
 <header class="v-top"><div class="v-wrap v-top-in"><a class="v-brand" href="${base}"><span class="v-logo" aria-hidden="true">${esc(v.name.trim().charAt(0).toUpperCase())}</span><b>${esc(v.name)}</b></a><a class="v-btn v-btn-main v-top-cta" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></div></header>
