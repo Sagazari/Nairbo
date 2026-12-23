@@ -438,9 +438,11 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     if (pathname === '/api/presence' && m === 'POST') { const b = await body(1024); if (!b) return; return sendJson(res, 200, setPresence(uid, b.status)); }
     if (pathname === '/api/dm' && m === 'GET') return sendJson(res, 200, { conversations: dmList(uid) });
     if (pathname === '/api/dm' && m === 'POST') { const b = await body(1024); if (!b) return; return send(startDm(uid, b.userId), 201); }
-    if ((x = pathname.match(/^\\/api\\/dm\\/([a-f0-9]{16})$/))) {
-      if (m === 'GET') return send(getDm(uid, x[1]));
-      if (m === 'POST') { const b = await body(8192); if (!b) return; if (limited(dmLimiter)) return; return send(sendDm(uid, x[1], b.text)); }
+    if (pathname.startsWith('/api/dm/')) {
+      const dmId = pathname.slice('/api/dm/'.length);
+      if (!/^[a-f0-9]{16}$/.test(dmId)) return sendJson(res, 404, { error: 'Conversa não encontrada.' });
+      if (m === 'GET') return send(getDm(uid, dmId));
+      if (m === 'POST') { const b = await body(8192); if (!b) return; if (limited(dmLimiter)) return; return send(sendDm(uid, dmId, b.text)); }
     }
     if (pathname === '/api/users/search' && m === 'GET') { if (limited(L.search)) return; return sendJson(res, 200, { users: search(uid, url.searchParams.get('q') || '') }); }
     if (pathname === '/api/avatar' && m === 'POST') { const b = await body(3.2 * 1024 * 1024); if (!b) return; return send(setAvatar(user, Buffer.from(String(b.data || ''), 'base64'))); }
