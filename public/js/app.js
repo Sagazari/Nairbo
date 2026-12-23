@@ -145,6 +145,11 @@
     if (window.I18n) window.I18n.setLanguage(S.data.prefs.language || 'pt-BR');
     try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }
     await R.load().catch(() => {});
+    try {
+      const savedStatus = localStorage.getItem('nb.presence') || 'online';
+      await UI.api('POST', '/api/presence', { status: savedStatus });
+      setInterval(() => { if (!document.hidden) UI.api('POST', '/api/presence', { status: localStorage.getItem('nb.presence') || 'online' }).catch(() => {}); }, 45000);
+    } catch { /* presença é opcional; o app continua funcionando */ }
     buildNav(); buildTop(); await render(); hideSplash();
     if ('serviceWorker' in navigator) { /* sem modo offline completo nesta versão */ }
   })();
