@@ -74,7 +74,10 @@
   const makeKit = (id,name,icon,category,tagline,plural,one,add,cta,kinds,cats,fields,sources,stages,quote,price) => ({
     id,name,icon,category,tagline,plural,one,add,cta,kinds,cats,fields,sources,
     stages: Object.fromEntries(STAGES.map((key,i)=>[key,stages[i]])),
-    quote,price,examples:[]
+    quote,price,examples:[
+      { name: 'Exemplo de '+one, cat: cats[0] || 'Geral', kind: kinds[0] || 'Serviço', cents: 0, f1: fields[0] || '', f2: fields[1] || '', f3: fields[2] || '', desc: 'Exemplo demonstrativo. Substitua pelos seus dados, condições e informações reais.' },
+      { name: 'Pacote de '+plural.toLowerCase(), cat: cats[1] || cats[0] || 'Geral', kind: kinds[1] || kinds[0] || 'Serviço', cents: 0, f1: fields[0] || '', f2: fields[1] || '', f3: fields[2] || '', desc: 'Modelo inicial para você personalizar conforme seu trabalho.' }
+    ]
   });
   Object.assign(KITS, {
     imobiliaria: makeKit('imobiliaria','Imobiliária e gestão de locações','building','Imobiliário','Carteira de imóveis, corretores, visitas e contratos','Imóveis e locações','imóvel','Novo imóvel','Agendar visita',['Venda','Locação','Lançamento','Administração'],['Apartamento','Casa','Terreno','Comercial','Temporada'],['Quartos','Área (m²)','Bairro'],['Portais imobiliários','Instagram','WhatsApp','Indicação','Vitrine Nairbo'],['Novo lead','Em atendimento','Visita agendada','Proposta enviada','Contrato assinado','Perdido'],'Proposta imobiliária','Valor do imóvel'),
