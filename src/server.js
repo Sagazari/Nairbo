@@ -347,6 +347,21 @@ function createServer(cfg) {
       const runtimeBot = bots.authenticate(req, runtimeParts[3]);
       if (!runtimeBot) return sendJson(res, 401, { error: 'Token de bot inválido ou revogado.' });
       if (runtimeParts[4] === 'ping' && m === 'POST') return sendJson(res, 200, bots.ping(runtimeBot));
+      if (runtimeParts[4] === 'rooms' && m === 'GET') {
+        if (!runtimeBot.grantedScopes.includes('rooms.read')) return sendJson(res, 403, { error:'Permissão rooms.read não concedida.' });
+        const rooms = social.ai.botRooms(runtimeBot.ownerId).filter(room => (runtimeBot.rooms || []).includes(room.id));
+        return sendJson(res, 200, { rooms });
+      }
+      if (runtimeParts[4] === 'messages' && m === 'POST') {
+        if (!runtimeBot.grantedScopes.includes('messages.send')) return sendJson(res, 403, { error:'Permissão messages.send não concedida.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const roomId = String(body.roomId || ''), channelId = String(body.channelId || '');
+        if (!(runtimeBot.rooms || []).includes(roomId)) return sendJson(res, 403, { error:'Este bot não foi autorizado nesta Room.' });
+        const room = social.ai.botRooms(runtimeBot.ownerId).find(item => item.id === roomId);
+        if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
+        const result = social.ai.botPublish(runtimeBot.ownerId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name);
+        return sendJson(res, result.status || (result.ok ? 201 : 400), result);
+      }
       if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
         if (!runtimeBot.grantedScopes.includes('dm.receive')) return sendJson(res, 403, { error: 'Permissão dm.receive não concedida.' });
         if (m === 'GET') return sendJson(res, 200, { messages: bots.runtimeDms(runtimeBot) });
@@ -493,6 +508,15 @@ function createServer(cfg) {
     if (!user) { const ban = banFromSession(req); if (ban) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban }); return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' }); }
 
 
+    // Diretório público de bots e conversas privadas por conta Nairbo.
+    if (pathname === '/api/bot-directory' && m === 'GET') return sendJson(res, 200, { bots:bots.directory(url.searchParams.get('q') || '') });
+    const directoryParts = pathname.split('/');
+    if (directoryParts[1] === 'api' && directoryParts[2] === 'bot-directory' && directoryParts[3] && directoryParts[4] === 'dms') {
+      const target = bots.get(user, directoryParts[3]);
+      const bot = target || bots.publicBotById?.(directoryParts[3]);
+      if (m === 'GET') { const messages = bots.conversation(user, directoryParts[3]); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
+      if (m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, directoryParts[3], body.text); return sendJson(res, result.status, result); }
+    }
     // NIB Studio: bots, comandos, análise de permissões e mensagens diretas.
     if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
     if (pathname === '/api/bots' && m === 'POST') {
