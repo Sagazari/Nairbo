@@ -22,7 +22,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
   const file = path.join(dir, 'registry.json');
   const state = readJsonFile(file, null) || { bots: {}, reviews: [], dms: [] };
   if (!state.bots) state.bots = {};
-  if (!Array.isArray(state.reviews)) state.reviews = [];
+  if (!Array.isArray(state.reviews)) state.reviews = [];\n  if (!Array.isArray(state.verificationRequests)) state.verificationRequests = [];
   if (!Array.isArray(state.dms)) state.dms = [];
   const save = () => writeJsonAtomic(file, state);
   const owns = (user, bot) => Boolean(user && bot && (bot.ownerId === user.id || isSuperAdmin(user)));
@@ -30,7 +30,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     id:b.id, ownerId:b.ownerId, name:b.name, username:b.username, bio:b.bio,
     avatar:b.avatar, verified:Boolean(b.verified), business:Boolean(b.business),
     commands:b.commands.map(({ name, description, responseType, enabled }) => ({ name, description, responseType, enabled })),
-    requestedScopes:b.requestedScopes, grantedScopes:b.grantedScopes,
+    requestedScopes:b.requestedScopes, grantedScopes:b.grantedScopes, rooms:b.rooms || [],
     runtimeUrl:b.runtimeUrl, online:Boolean(b.lastSeenAt && Date.now()-b.lastSeenAt < 90_000),
     lastSeenAt:b.lastSeenAt || null, createdAt:b.createdAt, updatedAt:b.updatedAt
   });
@@ -44,7 +44,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     const bot = {
       id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeUrl(body.avatar),
       verified:false, business:Boolean(body.business && isSuperAdmin(user)),
-      commands:[], requestedScopes:[], grantedScopes:['commands.use'], runtimeUrl:safeUrl(body.runtimeUrl),
+      commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], runtimeUrl:safeUrl(body.runtimeUrl),
       tokenHash:hash(token), signingSecret:secret, lastSeenAt:0, createdAt:now, updatedAt:now
     };
     state.bots[id]=bot; save();
@@ -79,7 +79,15 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
   }
   function reviews(user){if(!isSuperAdmin(user))return null;return state.reviews.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
-  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved)b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];save();return{status:200,request:r};}
+  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];if(r.roomId)b.rooms=[...new Set([...(b.rooms||[]),r.roomId])];}save();return{status:200,request:r};}
+  function requestVerification(user,id,reason){
+    const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
+    if(b.verified)return{status:409,error:'Este bot já está verificado.'};
+    if(state.verificationRequests.some(x=>x.botId===id&&x.status==='pending'))return{status:409,error:'Já existe uma solicitação de verificação em análise.'};
+    const request={id:newId(16),botId:id,ownerId:user.id,reason:clean(reason,500),status:'pending',createdAt:Date.now(),reviewedAt:null};state.verificationRequests.unshift(request);save();return{status:201,request};
+  }
+  function verificationReviews(user){if(!isSuperAdmin(user))return null;return state.verificationRequests.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
+  function reviewVerification(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode verificar bots.'};const r=state.verificationRequests.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.verified=true;b.updatedAt=Date.now();}save();return{status:200,request:r};}
   function authenticate(req,id){const b=state.bots[id];const match=/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization||''));if(!b||!match||hash(match[1])!==b.tokenHash)return null;return b;}
   function ping(bot){bot.lastSeenAt=Date.now();save();return{ok:true,online:true,serverTime:Date.now()};}
   function addDm(user,id,text){
@@ -89,6 +97,6 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
   function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
-  return { create,list,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,authenticate,runtimeConfig,ping,addDm,dms,runtimeDms,replyDm,scopes:SCOPES,publicBot };
+  return { create,list,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,ping,addDm,dms,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
