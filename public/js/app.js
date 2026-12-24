@@ -2,11 +2,11 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
-  const MAIN = () => F_('', 'ia', 'modelos', 'imagens', 'salas', 'mensagens', 'bots', 'ferramentas', 'integracoes');
+  const MAIN = () => F_('', 'ia', 'modelos', 'imagens', 'salas', 'mensagens', 'ferramentas', 'integracoes');
   const MORE = () => [...F_('planos', 'suporte', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : [])];
   const END = () => [...F_('config')];
   function groups() {
@@ -19,7 +19,7 @@
       biz && { id: 'com', title: 'Operação', ico: 'truck', items: [mod('fornecedores', 'Fornecedores', 'truck'), mod('estoque', 'Estoque e produtos', 'package'), mod('compras', 'Compras e pedidos', 'shopping-cart'), mod('ativos', 'Ativos e equipamentos', 'monitor'), ] },
       biz && { id: 'relacionamento', title: 'Clientes e serviços', ico: 'contact', items: [mod('agenda', 'Agenda e reservas', 'calendar-check'), mod('contratos', 'Contratos e documentos', 'file-signature'), mod('chamados', 'Central de atendimento', 'life-buoy'), mod('assinaturas', 'Assinaturas e recorrência', 'repeat'), mod('comissoes', 'Comissões e repasses', 'badge-dollar-sign'), mod('campanhas', 'Calendário de campanhas', 'megaphone'), mod('conhecimento', 'Base de conhecimento', 'book-open'), mod('analises', 'Análises e gráficos', 'chart')] },
       { id: 'imob', title: 'Imobiliário', ico: 'home', items: [mod('imobiliario', 'Central imobiliária', 'home')] },
-      biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), ['api-keys', 'Chaves API', 'key']] },
+      biz && { id: 'auto', title: 'Automação', ico: 'workflow', items: [mod('automacoes', 'Automações', 'workflow'), ['nib-studio', 'NIB Studio', 'bot'], ['scup-code', 'ScupCode', 'code-2'], mod('webhooks', 'Webhooks', 'plug'), mod('integracoes', 'Integrações', 'plug'), ['api-keys', 'Chaves API', 'key']] },
       ent && { id: 'adm', title: 'Administração', ico: 'shield', items: [mod('filiais', 'Empresas e filiais', 'building'), mod('permissoes', 'Permissões', 'shield'), mod('politicas', 'Políticas', 'book'), mod('auditoria', 'Auditoria', 'search'), mod('riscos', 'Riscos e continuidade', 'shield-alert'), mod('conformidade', 'Conformidade e controles', 'clipboard-check'), mod('portfolio', 'Portfólio estratégico', 'network'), mod('custos', 'Centros de custo', 'calculator'), mod('fornecedoresScore', 'Avaliação de fornecedores', 'clipboard-list'), mod('seguranca', 'Segurança', 'lock'), mod('backup', 'Backup', 'cloud')] },
     ].filter(Boolean);
   }
@@ -45,7 +45,7 @@
   const activeRoute = () => location.hash.replace(/^#\/?/, '') || 'home';
   function link([r, t, ic], cls) {
     const id = r || 'home', cur = activeRoute(), on = cur === id || cur.startsWith(id + '/');
-    return h('a', { class: 'nav-link rip-host' + (cls ? ' ' + cls : '') + (on ? ' active' : ''), href: '#/' + r, 'aria-current': on ? 'page' : null, onclick: closeDrawer }, ic === 'spark' ? window.AI.spark('nav-spark') : icon(ic), h('span', { text: t }));
+    return h('a', { class: 'nav-link rip-host' + (cls ? ' ' + cls : '') + (on ? ' active' : ''), href: '#/' + r, 'aria-current': on ? 'page' : null, onclick: closeDrawer }, ic === 'spark' ? window.AI.spark('nav-spark') : icon(ic), h('span', { text: t }), r === 'scup-code' ? h('span', { class: 'nav-soon-tag', text: 'Em breve' }) : null);
   }
   function folder(id, open, head, body) {
     const d = h('details', { class: 'nav-group' }, head, body); d.open = openState[id] ?? Boolean(open);
