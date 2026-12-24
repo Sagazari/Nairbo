@@ -346,17 +346,18 @@ function createServer(cfg) {
     if (runtimeParts[1] === 'api' && runtimeParts[2] === 'bot-runtime' && runtimeParts[3] && /^[a-f0-9]{16}$/.test(runtimeParts[3])) {
       const runtimeBot = bots.authenticate(req, runtimeParts[3]);
       if (!runtimeBot) return sendJson(res, 401, { error: 'Token de bot inválido ou revogado.' });
+      if (!L.apiKey.take('bot:'+runtimeBot.id).ok) return sendJson(res, 429, { error:'Limite de requisições do bot atingido.' });
       if (runtimeParts[4] === 'ping' && m === 'POST') return sendJson(res, 200, bots.ping(runtimeBot));
       if (runtimeParts[4] === 'rooms' && m === 'GET') {
         if (!runtimeBot.grantedScopes.includes('rooms.read')) return sendJson(res, 403, { error:'Permissão rooms.read não concedida.' });
-        const rooms = social.ai.botRooms(runtimeBot.ownerId).filter(room => (runtimeBot.rooms || []).includes(room.id));
+        const rooms = social.ai.botRooms(runtimeBot.ownerId).filter(room => (runtimeBot.rooms || []).includes(room.id) && ((runtimeBot.roomScopes || {})[room.id] || []).includes('rooms.read'));
         return sendJson(res, 200, { rooms });
       }
       if (runtimeParts[4] === 'messages' && m === 'POST') {
         if (!runtimeBot.grantedScopes.includes('messages.send')) return sendJson(res, 403, { error:'Permissão messages.send não concedida.' });
         const body = await readJson(req, res, 8192); if (!body) return;
         const roomId = String(body.roomId || ''), channelId = String(body.channelId || '');
-        if (!(runtimeBot.rooms || []).includes(roomId)) return sendJson(res, 403, { error:'Este bot não foi autorizado nesta Room.' });
+        if (!(runtimeBot.rooms || []).includes(roomId) || !((runtimeBot.roomScopes || {})[roomId] || []).includes('messages.send')) return sendJson(res, 403, { error:'Este bot não recebeu a permissão de envio nesta Room.' });
         const room = social.ai.botRooms(runtimeBot.ownerId).find(item => item.id === roomId);
         if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
         const result = social.ai.botPublish(runtimeBot.ownerId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
@@ -523,6 +524,7 @@ function createServer(cfg) {
       if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
       if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
         const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).replace(/^\\/+/, '').toLowerCase();
+        if (!L.apiKey.take('room-bot:'+botId).ok) return sendJson(res, 429, { error:'Limite de comandos do bot atingido.' });
         const config = bots.runtimeConfigForRoom(botId, roomId);
         if (!config) return sendJson(res, 403, { error:'Este bot não recebeu autorização para comandos nesta Room.' });
         const command = config.commands.find(item => item.name === commandName && item.enabled);
