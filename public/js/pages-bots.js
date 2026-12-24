@@ -59,7 +59,7 @@
       const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url'),business=h('input',{type:'checkbox'});
       const form=el('form',{class:'nib-panel nib-form'},
         field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
-        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),field('Bot Business Empresarial',business,'Disponível somente para o Super Admin. A solicitação é validada pelo servidor.'),
+        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),S.user&&S.user.superAdmin?field('Bot Business Empresarial',business,'Disponível somente para o Super Admin.'):null,
         button('Criar aplicativo',null,'nib-btn nib-btn-primary'));
       form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{
