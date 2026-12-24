@@ -89,6 +89,6 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
   function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}
-  return { create,list,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,authenticate,ping,addDm,dms,scopes:SCOPES,publicBot };
+  return { create,list,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,authenticate,runtimeConfig,ping,addDm,dms,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
