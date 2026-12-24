@@ -4,7 +4,7 @@
  const field=(label,el)=>UI.field(label,el);
  P.growth=()=>{
   const root=h('div',{class:'page growth-page'});
-  root.append(UI.pageHeader('Marketing e presença','Ferramentas práticas para preparar seu site, melhorar sua presença digital e planejar conteúdo.'));
+  root.append(L.pageHeader('Marketing e presença','Ferramentas práticas para preparar seu site, melhorar sua presença digital e planejar conteúdo.'));
   const name=h('input',{class:'input',placeholder:'Nome da empresa',value:'Nairbo'});
   const url=h('input',{class:'input',placeholder:'https://seusite.com.br',type:'url'});
   const desc=h('textarea',{class:'input',rows:3,placeholder:'O que sua empresa oferece? público, produtos e diferenciais.'});
