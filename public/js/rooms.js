@@ -204,7 +204,37 @@
       if (onlyFiles) return foot.replaceChildren(h('button', { type: 'button', class: 'dropzone', onclick: () => picker.click() }, icon('upload'), h('b', { text: c.kind === 'imagens' ? 'Enviar imagens' : 'Enviar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), picker);
       const input = h('textarea', { class: 'd-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
       composer = input;
-      const submit = async () => { const text = input.value.trim(); if (!text) return input.focus(); input.value = ''; input.style.height = 'auto'; try { await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight; } catch (e) { input.value = text; oops(e); } };
+      const submit = async () => {
+        const text = input.value.trim(); if (!text) return input.focus();
+        input.value = ''; input.style.height = 'auto';
+        try {
+          if (text.startsWith('/')) {
+            const commandName = text.slice(1).split(/[ \\t]/)[0].toLowerCase();
+            const installed = await api('GET', '/api/rooms/' + room.id + '/bots');
+            const matches = (installed.bots || []).filter(bot => bot.commands.some(command => command.name === commandName));
+            if (matches.length > 1) { input.value = text; toast('Mais de um bot oferece /' + commandName + '. Use o identificador do bot para escolher.', {error:true}); return; }
+            if (matches.length === 1) {
+              const bot = matches[0];
+              const pending = h('div',{class:'nib-command-pending'},h('span',{class:'bot-ava'},icon('bot')),h('span',{class:'nib-shimmer-text',text:bot.name+' está processando...'}));
+              stream.append(pending); stream.scrollTop = stream.scrollHeight;
+              try {
+                const output = await api('POST','/api/rooms/'+room.id+'/bots/'+bot.id+'/commands/'+commandName,{channelId:c.id,args:{text:text.slice(commandName.length+1).trim()}});
+                pending.remove(); await refresh(true);
+                const data = output.result || {}; const cardData = data.card || {};
+                const card = h('article',{class:'nib-room-card'},h('header',{},h('span',{class:'bot-ava'},icon('bot')),h('b',{text:bot.name}),h('span',{class:'tag',text:'BOT'}),bot.verified?badge():null,bot.business?h('span',{class:'tag',text:'EMPRESARIAL'}):null),
+                  h('h3',{text:String(cardData.title || bot.name)}),
+                  cardData.description ? h('p',{text:String(cardData.description)}) : null,
+                  Array.isArray(cardData.fields) ? h('div',{class:'nib-room-card-fields'},cardData.fields.slice(0,12).map(field=>h('div',{},h('b',{text:String(field.name||'')}),h('span',{text:String(field.value||'')})))) : null,
+                  data.message ? h('p',{text:String(data.message)}) : null,
+                  cardData.footer ? h('small',{text:String(cardData.footer)}) : null);
+                stream.append(card); stream.scrollTop=stream.scrollHeight; return;
+              } catch(error) { pending.remove(); throw error; }
+            }
+            if (!matches.length) { input.value = text; toast('Nenhum bot instalado oferece o comando /'+commandName+'.',{error:true}); return; }
+          }
+          await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight;
+        } catch (e) { input.value = text; oops(e); }
+      };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
       input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
       foot.replaceChildren(h('div', { class: 'd-composer' }, c.kind === 'tarefas' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Anexar arquivo', onclick: () => picker.click() }, icon('plus')), input, h('button', { type: 'button', class: 'icon-btn d-send', 'aria-label': 'Enviar', onclick: submit }, icon('send')), picker));
