@@ -113,3 +113,31 @@ test('NIB Studio: instalação em Room, revisão sensível, DMs e revogação',(
     fs.rmSync(dir,{recursive:true,force:true});
   }
 });
+
+
+test('NIB Studio: imagens de perfil e banner dos bots aparecem na Room',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nib-bot-profile-'));
+  try {
+    const owner={id:'owner-profile',name:'Dono'};
+    const store=createBotsStore(dir);
+    const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkioAAAAASUVORK5CYII=';
+    const created=store.create(owner,{name:'Profile Bot',username:'profile-bot',avatar:image,banner:image});
+    assert.equal(created.status,201);
+    assert.equal(created.bot.avatar,image);
+    assert.equal(created.bot.banner,image);
+    const roomId='room-profile-123';
+    assert.equal(store.install(owner,created.bot.id,roomId,['rooms.read','messages.send']).status,201);
+    let installed=store.installedInRoom(roomId)[0];
+    assert.equal(installed.avatar,image);
+    assert.equal(installed.banner,image);
+    assert.equal(installed.online,false);
+    store.ping(store.authenticate({headers:{authorization:'Bearer '+created.token}},created.bot.id));
+    installed=store.installedInRoom(roomId)[0];
+    assert.equal(installed.online,true);
+    const updated=store.update(owner,created.bot.id,{avatar:'',banner:image});
+    assert.equal(updated.status,200);
+    assert.equal(updated.bot.avatar,'');
+    assert.equal(updated.bot.banner,image);
+    assert.equal(store.create(owner,{name:'Bad Image',username:'bad-image',avatar:'data:image/svg+xml;base64,PHN2Zz4='}).status,400);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});

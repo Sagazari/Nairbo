@@ -25,6 +25,19 @@
   const section = (title,desc,content) => el('section',{class:'nib-panel'},el('div',{class:'nib-section-head'},el('div',{},el('h2',{},title),desc?el('p',{class:'nib-muted'},desc):null)),content);
   const pill = (label,kind='') => el('span',{class:'nib-pill '+kind},label);
   const iconBox = (name) => el('span',{class:'nib-icon-box'},icon(name));
+  const imagePicker = (label, initial='') => {
+    let value=initial||'';
+    const file=h('input',{class:'nib-input',type:'file',accept:'image/png,image/jpeg,image/webp'});
+    const preview=h('img',{class:'nib-image-preview',alt:label});
+    if(value){preview.src=value;preview.hidden=false;}else preview.hidden=true;
+    file.addEventListener('change',()=>{
+      const picked=file.files&&file.files[0];if(!picked)return;
+      if(!['image/png','image/jpeg','image/webp'].includes(picked.type)||picked.size>1024*1024){file.value='';toast('Escolha PNG, JPG ou WEBP de até 1 MB.',{error:true});return;}
+      const reader=new FileReader();reader.onload=()=>{value=String(reader.result||'');preview.src=value;preview.hidden=false;};reader.onerror=()=>toast('Não consegui abrir essa imagem.',{error:true});reader.readAsDataURL(picked);
+    });
+    const remove=button('Remover imagem',()=>{value='';file.value='';preview.removeAttribute('src');preview.hidden=true;},'nib-btn nib-btn-small');
+    return {node:el('div',{class:'nib-image-picker'},preview,field(label,file,'Selecione uma imagem PNG, JPG ou WEBP. Máximo de 1 MB.'),remove),value:()=>value};
+  };
   const avatar = (bot) => { if(!bot.avatar)return el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot')); const img=h('img',{class:'nib-avatar',src:bot.avatar,alt:''});img.addEventListener('error',()=>img.replaceWith(el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot'))));return img; };
   const empty = (title,desc) => el('div',{class:'nib-empty'},icon('bot'),el('b',{},title),el('p',{class:'nib-muted'},desc));
   const goHome = () => { location.hash='#/'; };
@@ -56,16 +69,16 @@
     const drawCreate=(main)=>{
       main.append(el('div',{class:'nib-page-head'},el('div',{},el('span',{class:'nib-eyebrow'},'NOVO APLICATIVO'),el('h1',{},'Crie seu bot'),el('p',{class:'nib-muted'},'Defina a identidade do aplicativo. Você poderá configurar comandos, permissões e infraestrutura depois.'))));
       const name=input('Ex.: Finance Assistant'),username=input('finance-assistant'),bio=textArea('O que seu bot faz?');
-      const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url'),business=h('input',{type:'checkbox'});
+      const avatarPick=imagePicker('Foto de perfil'),runtime=input('https://seu-bot.onrender.com','url'),business=h('input',{type:'checkbox'});
       const form=el('form',{class:'nib-panel nib-form'},
         field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
-        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),S.user&&S.user.superAdmin?field('Bot Business Empresarial',business,'Disponível somente para o Super Admin.'):null,
+        field('Bio',bio),avatarPick.node,field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),S.user&&S.user.superAdmin?field('Bot Business Empresarial',business,'Disponível somente para o Super Admin.'):null,
         button('Criar aplicativo',null,'nib-btn nib-btn-primary'));
       form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{
         e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;submit.textContent='Criando…';
         try{
-          const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value,business:business.checked});
+          const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarPick.value(),runtimeUrl:runtime.value,business:business.checked});
           bots.unshift(result.bot);selected=result.bot;botId=result.bot.id;freshToken=result.token;freshSigningSecret=result.signingSecret;tab='overview';
           toast('Bot criado com sucesso. Guarde o token exibido no painel.');draw();
         }catch(err){toast(err.message||'Não consegui criar o bot.',{error:true});submit.disabled=false;submit.textContent='Criar aplicativo';}
@@ -112,10 +125,10 @@
       main.append(metrics,identity,runtime,section('Acesso rápido','',actions),guidePanel);
     };
     const drawProfile=(main,b)=>{
-      const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
-      const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),field('URL da foto',avatarUrl),field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));
+      const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarPick=imagePicker('Foto de perfil',b.avatar),bannerPick=imagePicker('Banner do perfil',b.banner),runtime=input(b.runtimeUrl,'url');
+      const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),avatarPick.node,bannerPick.node,field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));
       form.querySelector('button').type='submit';
-      form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('PATCH','/api/bots/'+b.id,{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Perfil atualizado.');draw();}catch(err){toast(err.message||'Falha ao salvar perfil.',{error:true});}});
+      form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('PATCH','/api/bots/'+b.id,{name:name.value,username:username.value,bio:bio.value,avatar:avatarPick.value(),banner:bannerPick.value(),runtimeUrl:runtime.value});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Perfil atualizado.');draw();}catch(err){toast(err.message||'Falha ao salvar perfil.',{error:true});}});
       main.append(section('Identidade do bot','A foto aparece ao lado do nome nas mensagens e no diretório de aplicativos.',form),section('Verificação oficial','O selo é concedido após análise da Nairbo. Não é automático.',button(b.verified?'Bot verificado':'Solicitar verificação',async()=>{const reason=prompt('Explique por que este bot deve ser verificado:')||'';if(!reason.trim())return;try{await api('POST','/api/bots/'+b.id+'/verification',{reason});toast('Solicitação enviada para análise.');}catch(err){toast(err.message||'Não consegui solicitar a verificação.',{error:true});}},'nib-btn nib-btn-primary')));
     };
     const drawCommands=(main,b)=>{
