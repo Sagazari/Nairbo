@@ -341,6 +341,23 @@ function createServer(cfg) {
         : { ok: true, duplicate: false, transaction: result.transaction });
     }
 
+    // Runtime público dos bots: autenticação exclusiva por token individual do NIB Studio.
+    const runtimeParts = pathname.split('/');
+    if (runtimeParts[1] === 'api' && runtimeParts[2] === 'bot-runtime' && runtimeParts[3] && /^[a-f0-9]{16}$/.test(runtimeParts[3])) {
+      const runtimeBot = bots.authenticate(req, runtimeParts[3]);
+      if (!runtimeBot) return sendJson(res, 401, { error: 'Token de bot inválido ou revogado.' });
+      if (runtimeParts[4] === 'ping' && m === 'POST') return sendJson(res, 200, bots.ping(runtimeBot));
+      if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
+        if (!runtimeBot.grantedScopes.includes('dm.receive')) return sendJson(res, 403, { error: 'Permissão dm.receive não concedida.' });
+        if (m === 'GET') return sendJson(res, 200, { messages: bots.runtimeDms(runtimeBot) });
+      }
+      if (runtimeParts[4] === 'dms' && runtimeParts[5] && runtimeParts[6] === 'reply' && m === 'POST') {
+        if (!runtimeBot.grantedScopes.includes('dm.send')) return sendJson(res, 403, { error: 'Permissão dm.send não concedida.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const result = bots.replyDm(runtimeBot, runtimeParts[5], body.text);
+        return sendJson(res, result.status, result);
+      }
+    }
     // Webhook Kiwify: valida a assinatura HMAC-SHA1 sobre o corpo bruto antes de confiar no JSON.
     if (pathname === '/api/webhooks/kiwify' && m === 'POST') {
       const webhookToken = String(cfg.env.KIWIFY_WEBHOOK_TOKEN || '').trim();
