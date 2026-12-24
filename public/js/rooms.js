@@ -108,8 +108,13 @@
     async function refresh(force) {
       const q = `?channel=${encodeURIComponent(room.channel)}${force ? '' : '&rev=' + room.rev}`;
       const next = await api('GET', base + q);
-      if (next.unchanged) return;
-      try { roomBots = (await api('GET', base + '/bots')).bots || []; } catch { /* mantém os bots já carregados */ }
+      let botListChanged = false;
+      try {
+        const latestBots = (await api('GET', base + '/bots')).bots || [];
+        botListChanged = JSON.stringify(latestBots) !== JSON.stringify(roomBots);
+        roomBots = latestBots;
+      } catch { /* mantém os bots já carregados */ }
+      if (next.unchanged) { if (botListChanged) { mergeBotMembers(room); paintMembers(); } return; }
       mergeBotMembers(next);
       const chBefore = JSON.stringify(channel()) + JSON.stringify(room.perms);
       room = next; paint(chBefore !== JSON.stringify(channel()) + JSON.stringify(room.perms));
@@ -201,7 +206,7 @@
     const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
     let composer = null;
     const mention = (name) => { if (!composer) return; const v = composer.value; composer.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + name + ' '; composer.focus(); composer.dispatchEvent(new Event('input')); };
-    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, p.botName === 'Scup' && window.AI ? AI.spark() : icon('bot')) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: p.botName === 'Scup' ? 'IA' : 'BOT' }) : null, p.botVerified ? badge() : null, p.botBusiness ? h('span', { class: 'tag' }, icon('wrench'), ' EMPRESARIAL') : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? (p.botAvatar ? h('span',{class:'ava ava-md bot-ava'},h('img',{src:p.botAvatar,alt:''})) : h('span', { class: 'ava ava-md bot-ava' }, p.botName === 'Scup' && window.AI ? AI.spark() : icon('bot'))) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: p.botName === 'Scup' ? 'IA' : 'BOT' }) : null, p.botVerified ? badge() : null, p.botBusiness ? h('span', { class: 'tag' }, icon('wrench'), ' EMPRESARIAL') : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
       isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
 
     function paintStream() {
