@@ -350,7 +350,7 @@ function createServer(cfg) {
       if (runtimeParts[4] === 'ping' && m === 'POST') return sendJson(res, 200, bots.ping(runtimeBot));
       if (runtimeParts[4] === 'rooms' && m === 'GET') {
         if (!runtimeBot.grantedScopes.includes('rooms.read')) return sendJson(res, 403, { error:'Permissão rooms.read não concedida.' });
-        const rooms = social.ai.botRooms(runtimeBot.ownerId).filter(room => (runtimeBot.rooms || []).includes(room.id) && ((runtimeBot.roomScopes || {})[room.id] || []).includes('rooms.read'));
+        const rooms = (runtimeBot.rooms || []).flatMap(roomId => { const actorId=(runtimeBot.roomOwners||{})[roomId]||runtimeBot.ownerId; return social.ai.botRooms(actorId).filter(room => room.id===roomId && ((runtimeBot.roomScopes||{})[room.id]||[]).includes('rooms.read')); });
         return sendJson(res, 200, { rooms });
       }
       if (runtimeParts[4] === 'messages' && m === 'POST') {
@@ -358,9 +358,10 @@ function createServer(cfg) {
         const body = await readJson(req, res, 8192); if (!body) return;
         const roomId = String(body.roomId || ''), channelId = String(body.channelId || '');
         if (!(runtimeBot.rooms || []).includes(roomId) || !((runtimeBot.roomScopes || {})[roomId] || []).includes('messages.send')) return sendJson(res, 403, { error:'Este bot não recebeu a permissão de envio nesta Room.' });
-        const room = social.ai.botRooms(runtimeBot.ownerId).find(item => item.id === roomId);
+        const actorId = (runtimeBot.roomOwners || {})[roomId] || runtimeBot.ownerId;
+        const room = social.ai.botRooms(actorId).find(item => item.id === roomId);
         if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
-        const result = social.ai.botPublish(runtimeBot.ownerId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
+        const result = social.ai.botPublish(actorId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
         return sendJson(res, result.status || (result.ok ? 201 : 400), result);
       }
       if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
