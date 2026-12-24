@@ -551,6 +551,7 @@ function createServer(cfg) {
       const memberRoom = social.ai.botRooms(user.id).find(item => item.id === roomId);
       if (!memberRoom) return sendJson(res, 403, { error:'Você não participa desta Room.' });
       if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
+      if (roomBotsRoute.length === 6 && m === 'DELETE') { if (!['owner','admin'].includes(memberRoom.role)) return sendJson(res, 403, { error:'Somente o dono ou administrador pode remover bots.' }); const result=bots.uninstallFromRoom(roomBotsRoute[5],roomId); return sendJson(res,result.status,result); }
       if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
         const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).split('/').pop().toLowerCase();
         if (!L.apiKey.take('room-bot:'+botId).ok) return sendJson(res, 429, { error:'Limite de comandos do bot atingido.' });
@@ -593,6 +594,7 @@ function createServer(cfg) {
       if (botParts.length === 4 && m === 'GET') { const bot = bots.get(user, botId); return bot ? sendJson(res, 200, { bot }) : sendJson(res, 404, { error: 'Bot não encontrado.' }); }
       if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
+      if (botParts[4] === 'rooms' && botParts[5] && botParts.length === 6 && m === 'DELETE') { const result=bots.uninstall(user,botId,botParts[5]); return sendJson(res,result.status,result); }
       if (botParts[4] === 'commands' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.addCommand(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts[4] === 'commands' && botParts[5] && botParts.length === 6 && m === 'DELETE') return bots.removeCommand(user, botId, botParts[5]) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Comando não encontrado.' });
       if (botParts[4] === 'install' && m === 'POST') {
