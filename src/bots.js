@@ -35,7 +35,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     lastSeenAt:b.lastSeenAt || null, createdAt:b.createdAt, updatedAt:b.updatedAt
   });
   function create(user, body) {
-    const name = clean(body.name, 48), username = clean(body.username || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), 32).toLowerCase();
+    if(body.business && !isSuperAdmin(user)) return { status:403, error:'Somente o Super Admin pode criar bots Business Empresariais.' };\n    const name = clean(body.name, 48), username = clean(body.username || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), 32).toLowerCase();
     if (name.length < 2 || !/^[a-z0-9][a-z0-9-]{1,30}$/.test(username)) return { status:400, error:'Informe um nome e um identificador válido (letras, números e hífen).' };
     if (Object.values(state.bots).some(b => b.username === username)) return { status:409, error:'Esse identificador já está em uso.' };
     const token = 'nib_' + crypto.randomBytes(32).toString('base64url');
@@ -50,7 +50,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.bots[id]=bot; save();
     return { status:201, bot:publicBot(bot), token, signingSecret:secret };
   }
-  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(publicBot);}\n  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
+  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(publicBot);}\n  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
   function get(user,id) { const b=state.bots[id]; return owns(user,b)?publicBot(b):null; }
   function update(user,id,body) {
     const b=state.bots[id]; if(!owns(user,b)) return {status:404,error:'Bot não encontrado.'};
@@ -73,7 +73,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   function removeCommand(user,id,commandId){const b=state.bots[id];if(!owns(user,b))return false;const before=b.commands.length;b.commands=b.commands.filter(c=>c.id!==commandId);if(before===b.commands.length)return false;b.updatedAt=Date.now();save();return true;}
   function requestScopes(user,id,scopes,roomId=''){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
-    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
+    if(roomId && b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};\n    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
     if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão válida.'};
     const review={id:newId(16),botId:id,ownerId:user.id,roomId:clean(roomId,40),scopes:requested,status:'pending',createdAt:Date.now(),reviewedAt:null};
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
