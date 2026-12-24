@@ -17,7 +17,7 @@ const safeUrl = (v) => {
   try { const u = new URL(s); return ['https:', 'http:'].includes(u.protocol) ? u.toString() : ''; } catch { return ''; }
 };
 
-function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
+function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } = {}) {
   const dir = path.join(dataDir, 'bots'); ensureDir(dir);
   const file = path.join(dir, 'registry.json');
   const state = readJsonFile(file, null) || { bots: {}, reviews: [], dms: [] };
@@ -93,10 +93,10 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
   function addDm(user,id,text){
     const b=state.bots[id];if(!b||!b.grantedScopes.includes('dm.receive')||b.settings?.allowDm===false)return{status:403,error:'Este bot não está autorizado a receber DMs.'};
     const body=clean(text,4000);if(!body)return{status:400,error:'Escreva uma mensagem.'};
-    const item={id:newId(16),botId:id,userId:user.id,author:'user',text:body,createdAt:Date.now()};
+    const item={id:newId(16),botId:id,userId:user.id,author:'user',userName:users?.get(user.id)?.name||user.name||'Usuário',text:body,createdAt:Date.now()};
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
-  function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
+  function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}\n  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
   return { create,list,directory,findByUsername,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
