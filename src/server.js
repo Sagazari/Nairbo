@@ -359,7 +359,7 @@ function createServer(cfg) {
         if (!(runtimeBot.rooms || []).includes(roomId)) return sendJson(res, 403, { error:'Este bot não foi autorizado nesta Room.' });
         const room = social.ai.botRooms(runtimeBot.ownerId).find(item => item.id === roomId);
         if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
-        const result = social.ai.botPublish(runtimeBot.ownerId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name);
+        const result = social.ai.botPublish(runtimeBot.ownerId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
         return sendJson(res, result.status || (result.ok ? 201 : 400), result);
       }
       if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
@@ -512,8 +512,6 @@ function createServer(cfg) {
     if (pathname === '/api/bot-directory' && m === 'GET') return sendJson(res, 200, { bots:bots.directory(url.searchParams.get('q') || '') });
     const directoryParts = pathname.split('/');
     if (directoryParts[1] === 'api' && directoryParts[2] === 'bot-directory' && directoryParts[3] && directoryParts[4] === 'dms') {
-      const target = bots.get(user, directoryParts[3]);
-      const bot = target || bots.publicBotById?.(directoryParts[3]);
       if (m === 'GET') { const messages = bots.conversation(user, directoryParts[3]); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
       if (m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, directoryParts[3], body.text); return sendJson(res, result.status, result); }
     }
