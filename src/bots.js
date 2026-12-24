@@ -27,7 +27,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   const save = () => writeJsonAtomic(file, state);
   const owns = (user, bot) => Boolean(user && bot && (bot.ownerId === user.id || isSuperAdmin(user)));
   const publicBot = (b) => ({
-    id:b.id, ownerId:b.ownerId, name:b.name, username:b.username, bio:b.bio,
+    id:b.id, name:b.name, username:b.username, bio:b.bio,
     avatar:b.avatar, verified:Boolean(b.verified), business:Boolean(b.business), settings:b.settings || {allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
     commands:b.commands.map(({ name, description, responseType, enabled }) => ({ name, description, responseType, enabled })),
     requestedScopes:b.requestedScopes, grantedScopes:b.grantedScopes, rooms:b.rooms || [],
@@ -50,7 +50,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.bots[id]=bot; save();
     return { status:201, bot:publicBot(bot), token, signingSecret:secret };
   }
-  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(publicBot);}\n  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
+  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}\n  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
   function get(user,id) { const b=state.bots[id]; return owns(user,b)?publicBot(b):null; }
   function update(user,id,body) {
     const b=state.bots[id]; if(!owns(user,b)) return {status:404,error:'Bot não encontrado.'};
