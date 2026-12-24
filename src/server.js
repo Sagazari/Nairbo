@@ -604,6 +604,7 @@ function createServer(cfg) {
         const result = bots.install(user, botId, roomId, body.scopes); return sendJson(res, result.status, result);
       }
       if (botParts[4] === 'permissions' && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.requestScopes(user, botId, body.scopes, body.roomId || ''); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'dms' && botParts[5] && botParts[6] === 'reply' && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.replyAsOwner(user, botId, botParts[5], body.text); return sendJson(res, result.status, result); }
       if (botParts[4] === 'dms' && botParts.length === 5 && m === 'GET') { const messages = bots.dms(user, botId); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
       if (botParts[4] === 'dms' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, botId, body.text); return sendJson(res, result.status, result); }
       if (botParts[4] === 'execute' && m === 'POST') {
