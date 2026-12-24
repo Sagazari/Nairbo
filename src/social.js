@@ -517,6 +517,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     publish(uid, roomId, channelId, text) { return post(uid, roomId, channelId, { text }, { bot: true, botName: 'Nairbo IA' }); },
     botRooms(uid) { return roomsOf(uid).map((r) => ({ id: r.id, name: r.name, role: roleOf(r, uid), channels: r.channels.map((c) => ({ id: c.id, name: c.name, kind: c.kind })) })); },
     botPublish(uid, roomId, channelId, text, botName, botVerified, botBusiness) { return post(uid, roomId, channelId, { text }, { bot: true, botName, botVerified, botBusiness }); },
+    botInvite(uid, roomId, targetUserId) { return invite(uid, roomId, targetUserId); },
   };
 
   // Chamadas: a chave é "sala" ou "sala-canal". Só membros entram; com canal, ele precisa existir e ser de voz.
