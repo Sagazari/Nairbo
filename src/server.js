@@ -2,6 +2,9 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const dns = require('node:dns').promises;
+const net = require('node:net');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices } = require('./voice');
 const { createPiper } = require('./piper');
@@ -16,6 +19,7 @@ const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 const { createApiKeys } = require('./api-keys');
+const { createBotsStore } = require('./bots');
 const { createFinanceApi } = require('./finance-api');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
@@ -112,6 +116,24 @@ async function readRawBody(req, limit = 128 * 1024) {
   return Buffer.concat(chunks);
 }
 
+function isPrivateAddress(address) {
+  const ip = String(address || '').toLowerCase().split('%')[0];
+  if (net.isIP(ip) === 4) {
+    const p = ip.split('.').map(Number);
+    return p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
+  }
+  if (net.isIP(ip) === 6) {
+    if (ip === '::' || ip === '::1' || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb') || ip.startsWith('ff')) return true;
+    if (ip.startsWith('::ffff:')) return isPrivateAddress(ip.slice(7));
+  }
+  return net.isIP(ip) === 0;
+}
+async function safeBotEndpoint(raw) {
+  let base; try { base = new URL(String(raw || '')); } catch { return null; }
+  if (base.protocol !== 'https:' || base.username || base.password || !base.hostname || base.hostname === 'localhost' || base.hostname.endsWith('.localhost') || base.hostname.endsWith('.local') || base.hostname.endsWith('.internal')) return null;
+  try { const records = await dns.lookup(base.hostname, { all:true, verbatim:true }); if (!records.length || records.some(item => isPrivateAddress(item.address))) return null; } catch { return null; }
+  return new URL('/nib/events/command', base);
+}
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
   const admin = createAdminStore(cfg.dataDir, users);
@@ -130,6 +152,7 @@ function createServer(cfg) {
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const financeApi = createFinanceApi({ store });
   const apiKeys = createApiKeys({ users, store });
+  const bots = createBotsStore(cfg.dataDir, { isSuperAdmin: (u) => admin.isSuper(u), users });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Síntese de voz Murf Falcon 2.1 em português brasileiro; Piper desativado para evitar downloads no Render.
   const piper = null;
@@ -167,7 +190,7 @@ function createServer(cfg) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https: wss:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
@@ -338,6 +361,48 @@ function createServer(cfg) {
         : { ok: true, duplicate: false, transaction: result.transaction });
     }
 
+    // Runtime público dos bots: autenticação exclusiva por token individual do NIB Studio.
+    const runtimeParts = pathname.split('/');
+    if (runtimeParts[1] === 'api' && runtimeParts[2] === 'bot-runtime' && runtimeParts[3] && /^[a-f0-9]{16}$/.test(runtimeParts[3])) {
+      const runtimeBot = bots.authenticate(req, runtimeParts[3]);
+      if (!runtimeBot) return sendJson(res, 401, { error: 'Token de bot inválido ou revogado.' });
+      if (!L.apiKey.take('bot:'+runtimeBot.id).ok) return sendJson(res, 429, { error:'Limite de requisições do bot atingido.' });
+      if (runtimeParts[4] === 'ping' && m === 'POST') return sendJson(res, 200, bots.ping(runtimeBot));
+      if (runtimeParts[4] === 'rooms' && m === 'GET') {
+        if (!runtimeBot.grantedScopes.includes('rooms.read')) return sendJson(res, 403, { error:'Permissão rooms.read não concedida.' });
+        const rooms = (runtimeBot.rooms || []).flatMap(roomId => { const actorId=(runtimeBot.roomOwners||{})[roomId]||runtimeBot.ownerId; return social.ai.botRooms(actorId).filter(room => room.id===roomId && ((runtimeBot.roomScopes||{})[room.id]||[]).includes('rooms.read')); });
+        return sendJson(res, 200, { rooms });
+      }
+      if (runtimeParts[4] === 'messages' && m === 'POST') {
+        if (!runtimeBot.grantedScopes.includes('messages.send')) return sendJson(res, 403, { error:'Permissão messages.send não concedida.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const roomId = String(body.roomId || ''), channelId = String(body.channelId || '');
+        if (!(runtimeBot.rooms || []).includes(roomId) || !((runtimeBot.roomScopes || {})[roomId] || []).includes('messages.send')) return sendJson(res, 403, { error:'Este bot não recebeu a permissão de envio nesta Room.' });
+        const actorId = (runtimeBot.roomOwners || {})[roomId] || runtimeBot.ownerId;
+        const room = social.ai.botRooms(actorId).find(item => item.id === roomId);
+        if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
+        const result = social.ai.botPublish(actorId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
+        return sendJson(res, result.status || (result.ok ? 201 : 400), result);
+      }
+      if (runtimeParts[4] === 'invites' && m === 'POST') {
+        if (runtimeBot.settings?.allowInvites !== true || !runtimeBot.grantedScopes.includes('members.invite')) return sendJson(res, 403, { error:'Convites desativados ou sem permissão aprovada.' });
+        const body = await readJson(req, res, 4096); if (!body) return;
+        const roomId = String(body.roomId || ''), targetUserId = String(body.userId || '');
+        if (!(runtimeBot.rooms || []).includes(roomId) || !((runtimeBot.roomScopes || {})[roomId] || []).includes('members.invite')) return sendJson(res, 403, { error:'O bot não pode convidar membros nesta Room.' });
+        const actorId = (runtimeBot.roomOwners || {})[roomId] || runtimeBot.ownerId;
+        const result = social.ai.botInvite(actorId, roomId, targetUserId);
+        return sendJson(res, result.error ? (result.status || 400) : 201, result);
+      }      if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
+        if (!runtimeBot.grantedScopes.includes('dm.receive')) return sendJson(res, 403, { error: 'Permissão dm.receive não concedida.' });
+        if (m === 'GET') return sendJson(res, 200, { messages: bots.runtimeDms(runtimeBot) });
+      }
+      if (runtimeParts[4] === 'dms' && runtimeParts[5] && runtimeParts[6] === 'reply' && m === 'POST') {
+        if (!runtimeBot.grantedScopes.includes('dm.send')) return sendJson(res, 403, { error: 'Permissão dm.send não concedida.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const result = bots.replyDm(runtimeBot, runtimeParts[5], body.text);
+        return sendJson(res, result.status, result);
+      }
+    }
     // Webhook Kiwify: valida a assinatura HMAC-SHA1 sobre o corpo bruto antes de confiar no JSON.
     if (pathname === '/api/webhooks/kiwify' && m === 'POST') {
       const webhookToken = String(cfg.env.KIWIFY_WEBHOOK_TOKEN || '').trim();
@@ -473,6 +538,97 @@ function createServer(cfg) {
     if (!user) { const ban = banFromSession(req); if (ban) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban }); return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' }); }
 
 
+    // Diretório público de bots e conversas privadas por conta Nairbo.
+    if (pathname === '/api/bot-directory' && m === 'GET') return sendJson(res, 200, { bots:bots.directory(url.searchParams.get('q') || '') });
+    const directoryParts = pathname.split('/');
+    if (directoryParts[1] === 'api' && directoryParts[2] === 'bot-directory' && directoryParts[3] && directoryParts[4] === 'dms') {
+      if (m === 'GET') { const messages = bots.conversation(user, directoryParts[3]); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
+      if (m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, directoryParts[3], body.text); return sendJson(res, result.status, result); }
+    }
+    const roomBotsRoute = pathname.split('/');
+    if (roomBotsRoute[1] === 'api' && roomBotsRoute[2] === 'rooms' && /^[a-f0-9]{16}$/.test(roomBotsRoute[3] || '') && roomBotsRoute[4] === 'bots') {
+      const roomId = roomBotsRoute[3];
+      const memberRoom = social.ai.botRooms(user.id).find(item => item.id === roomId);
+      if (!memberRoom) return sendJson(res, 403, { error:'Você não participa desta Room.' });
+      if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && !social.ai.canInRoom(user.id, roomId, 'send')) return sendJson(res, 403, { error:'Você não tem permissão para executar comandos nesta Room.' });
+      if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
+      if (roomBotsRoute.length === 6 && m === 'DELETE') { if (!['owner','admin'].includes(memberRoom.role)) return sendJson(res, 403, { error:'Somente o dono ou administrador pode remover bots.' }); const result=bots.uninstallFromRoom(roomBotsRoute[5],roomId); return sendJson(res,result.status,result); }
+      if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
+        const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).split('/').pop().toLowerCase();
+        if (!L.apiKey.take('room-bot:'+botId).ok) return sendJson(res, 429, { error:'Limite de comandos do bot atingido.' });
+        const config = bots.runtimeConfigForRoom(botId, roomId);
+        if (!config) return sendJson(res, 403, { error:'Este bot não recebeu autorização para comandos nesta Room.' });
+        const command = config.commands.find(item => item.name === commandName && item.enabled);
+        if (!command) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const endpoint = await safeBotEndpoint(config.runtimeUrl);
+        if (!endpoint) return sendJson(res, 503, { error:'Configure um backend HTTPS público, sem redirecionamentos para endereços privados.' });
+        const event = { id:crypto.randomUUID(), type:'command.execute', botId, roomId, channelId:String(body.channelId || '').slice(0,12), command:command.name, args:body.args && typeof body.args === 'object' ? body.args : {}, user:{id:user.id,name:user.name}, createdAt:Date.now() };
+        const raw=JSON.stringify(event), signature=crypto.createHmac('sha256',config.signingSecret).update(raw).digest('hex');
+        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(30000), redirect:'error'});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
+        catch(error){return sendJson(res,504,{error:'O bot não respondeu a tempo. Verifique o serviço externo.',detail:String(error.message||'').slice(0,160)});}
+      }
+    }
+    // NIB Studio: bots, comandos, análise de permissões e mensagens diretas.
+    if (pathname === '/api/bots/catalog' && m === 'GET') return sendJson(res, 200, { bots:bots.catalog(url.searchParams.get('q') || '') });
+    if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
+    if (pathname === '/api/bots' && m === 'POST') {
+      const body = await readJson(req, res, 8192); if (!body) return;
+      const result = bots.create(user, body); return sendJson(res, result.status, result);
+    }
+    if (pathname === '/api/bots/reviews' && m === 'GET') {
+      const reviews = bots.reviews(user); return reviews ? sendJson(res, 200, { reviews }) : sendJson(res, 403, { error: 'Acesso restrito ao Super Admin.' });
+    }
+    if (pathname === '/api/bots/verification' && m === 'GET') { const requests = bots.verificationReviews(user); return requests ? sendJson(res, 200, { requests }) : sendJson(res, 403, { error:'Acesso restrito ao Super Admin.' }); }
+    const verificationParts = pathname.split('/');
+    if (verificationParts[1] === 'api' && verificationParts[2] === 'bots' && verificationParts[3] === 'verification' && verificationParts[4] && m === 'POST') { const body = await readJson(req, res, 2048); if (!body) return; const result = bots.reviewVerification(user, verificationParts[4], body.approved === true); return sendJson(res, result.status, result); }
+    const requestVerificationParts = pathname.split('/');
+    if (requestVerificationParts[1] === 'api' && requestVerificationParts[2] === 'bots' && /^[a-f0-9]{16}$/.test(requestVerificationParts[3] || '') && requestVerificationParts[4] === 'verification' && m === 'POST') { const body = await readJson(req, res, 2048); if (!body) return; const result = bots.requestVerification(user, requestVerificationParts[3], body.reason); return sendJson(res, result.status, result); }
+    const reviewParts = pathname.split('/');
+    if (reviewParts[1] === 'api' && reviewParts[2] === 'bots' && reviewParts[3] === 'reviews' && reviewParts[4] && m === 'POST') {
+      const body = await readJson(req, res, 2048); if (!body) return;
+      const result = bots.review(user, reviewParts[4], body.approved === true); return sendJson(res, result.status, result);
+    }
+    const botParts = pathname.split('/');
+    const botId = botParts[3] || '';
+    if (botParts[1] === 'api' && botParts[2] === 'bots' && /^[a-f0-9]{16}$/.test(botId)) {
+      if (botParts.length === 4 && m === 'GET') { const bot = bots.get(user, botId); return bot ? sendJson(res, 200, { bot }) : sendJson(res, 404, { error: 'Bot não encontrado.' }); }
+      if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
+      if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
+      if (botParts[4] === 'rooms' && botParts[5] && botParts.length === 6 && m === 'DELETE') { const result=bots.uninstall(user,botId,botParts[5]); return sendJson(res,result.status,result); }
+      if (botParts[4] === 'commands' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.addCommand(user, botId, body); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'commands' && botParts[5] && botParts.length === 6 && m === 'DELETE') return bots.removeCommand(user, botId, botParts[5]) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Comando não encontrado.' });
+      if (botParts[4] === 'install' && m === 'POST') {
+        const body = await readJson(req, res, 4096); if (!body) return;
+        const roomId = String(body.roomId || '');
+        const room = social.ai.botRooms(user.id).find(item => item.id === roomId);
+        if (!room) return sendJson(res, 403, { error:'Você precisa fazer parte da Room para adicionar um bot.' });
+        if (!['owner','admin'].includes(room.role)) return sendJson(res, 403, { error:'Somente o dono ou um administrador da Room pode autorizar bots.' });
+        const result = bots.install(user, botId, roomId, body.scopes); return sendJson(res, result.status, result);
+      }
+      if (botParts[4] === 'permissions' && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.requestScopes(user, botId, body.scopes, body.roomId || ''); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'dms' && botParts[5] && botParts[6] === 'reply' && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.replyAsOwner(user, botId, botParts[5], body.text); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'dms' && botParts.length === 5 && m === 'GET') { const messages = bots.dms(user, botId); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
+      if (botParts[4] === 'dms' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, botId, body.text); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'execute' && m === 'POST') {
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const config = bots.runtimeConfig(user, botId); if (!config) return sendJson(res, 404, { error:'Bot não encontrado.' });
+        if (!config.grantedScopes.includes('commands.use')) return sendJson(res, 403, { error:'Permissão commands.use não concedida.' });
+        const command = String(body.command || '').split('/').pop().toLowerCase();
+        const definition = config.commands.find(item => item.name === command && item.enabled);
+        if (!definition) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
+        const endpoint = await safeBotEndpoint(config.runtimeUrl);
+        if (!endpoint) return sendJson(res, 503, { error:'Configure um backend HTTPS público, sem redirecionamentos para endereços privados.' });
+        const event = { id:crypto.randomUUID(), type:'command.execute', botId, command:definition.name, args:body.args && typeof body.args === 'object' ? body.args : {}, roomId:String(body.roomId || '').slice(0,40), user:{ id:user.id, name:user.name }, createdAt:Date.now() };
+        const raw = JSON.stringify(event); const signature = crypto.createHmac('sha256', config.signingSecret).update(raw).digest('hex');
+        try {
+          const response = await fetch(endpoint, { method:'POST', headers:{ 'content-type':'application/json', 'x-nib-event-id':event.id, 'x-nib-signature':signature }, body:raw, signal:AbortSignal.timeout(30000) });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) return sendJson(res, 502, { error:'O backend do bot respondeu com erro HTTP ' + response.status + '.', detail:String(result.error || '').slice(0,200) });
+          return sendJson(res, 200, { ok:true, result, command:definition.name });
+        } catch (error) { return sendJson(res, 504, { error:'O bot não respondeu a tempo. Verifique o serviço externo.', detail:String(error.message || '').slice(0,160) }); }
+      }
+    }
     // Links de checkout configurados no servidor; nunca aceitar URLs do navegador.
     if (pathname === '/api/kiwify/checkout' && m === 'GET') {
       const plan = url.searchParams.get('plan');
