@@ -381,7 +381,7 @@ function createServer(cfg) {
         const actorId = (runtimeBot.roomOwners || {})[roomId] || runtimeBot.ownerId;
         const room = social.ai.botRooms(actorId).find(item => item.id === roomId);
         if (!room || !room.channels.some(channel => channel.id === channelId)) return sendJson(res, 404, { error:'Room ou canal não encontrado.' });
-        const result = social.ai.botPublish(actorId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business, runtimeBot.avatar);
+        const result = social.ai.botPublish(actorId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
         return sendJson(res, result.status || (result.ok ? 201 : 400), result);
       }
       if (runtimeParts[4] === 'invites' && m === 'POST') {
