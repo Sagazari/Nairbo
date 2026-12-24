@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/nib-studio-bots]
   pull_request:
-    branches: [main]
+    branches: [main, scup-app]
   workflow_dispatch:
 
 permissions:
