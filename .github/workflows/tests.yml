@@ -2,7 +2,7 @@ name: Testes e qualidade da Nairbo
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nib-studio-bots]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -32,9 +32,14 @@ jobs:
           node --check src/ai.js
           node --check src/ai-providers.js
           node --check src/server.js
+          node --check src/bots.js
           node --check public/js/pages-ai.js
           node --check public/js/interactive.js
           node --check public/js/pages-sales.js
+          node --check public/js/pages-bots.js
+          node --check public/js/rooms.js
+          node --check public/js/pages-connectors.js
+          node --check public/js/ui.js
           node --check public/js/kits.js
 
       - name: Executar toda a suíte de testes
