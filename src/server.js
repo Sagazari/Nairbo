@@ -384,7 +384,15 @@ function createServer(cfg) {
         const result = social.ai.botPublish(actorId, roomId, channelId, String(body.text || '').slice(0,4000), runtimeBot.name, runtimeBot.verified, runtimeBot.business);
         return sendJson(res, result.status || (result.ok ? 201 : 400), result);
       }
-      if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
+      if (runtimeParts[4] === 'invites' && m === 'POST') {
+        if (runtimeBot.settings?.allowInvites !== true || !runtimeBot.grantedScopes.includes('members.invite')) return sendJson(res, 403, { error:'Convites desativados ou sem permissão aprovada.' });
+        const body = await readJson(req, res, 4096); if (!body) return;
+        const roomId = String(body.roomId || ''), targetUserId = String(body.userId || '');
+        if (!(runtimeBot.rooms || []).includes(roomId) || !((runtimeBot.roomScopes || {})[roomId] || []).includes('members.invite')) return sendJson(res, 403, { error:'O bot não pode convidar membros nesta Room.' });
+        const actorId = (runtimeBot.roomOwners || {})[roomId] || runtimeBot.ownerId;
+        const result = social.ai.botInvite(actorId, roomId, targetUserId);
+        return sendJson(res, result.error ? (result.status || 400) : 201, result);
+      }      if (runtimeParts[4] === 'dms' && runtimeParts.length === 5) {
         if (!runtimeBot.grantedScopes.includes('dm.receive')) return sendJson(res, 403, { error: 'Permissão dm.receive não concedida.' });
         if (m === 'GET') return sendJson(res, 200, { messages: bots.runtimeDms(runtimeBot) });
       }
