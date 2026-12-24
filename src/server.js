@@ -595,6 +595,7 @@ function createServer(cfg) {
       if (botParts.length === 4 && m === 'GET') { const bot = bots.get(user, botId); return bot ? sendJson(res, 200, { bot }) : sendJson(res, 404, { error: 'Bot não encontrado.' }); }
       if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
+      if (botParts.length === 6 && botParts[4] === 'credentials' && botParts[5] === 'reset' && m === 'POST') { const result=bots.resetCredentials(user,botId); return sendJson(res,result.status,result); }
       if (botParts[4] === 'rooms' && botParts[5] && botParts.length === 6 && m === 'DELETE') { const result=bots.uninstall(user,botId,botParts[5]); return sendJson(res,result.status,result); }
       if (botParts[4] === 'commands' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.addCommand(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts[4] === 'commands' && botParts[5] && botParts.length === 6 && m === 'DELETE') return bots.removeCommand(user, botId, botParts[5]) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Comando não encontrado.' });
