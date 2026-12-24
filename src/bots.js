@@ -28,7 +28,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
   const owns = (user, bot) => Boolean(user && bot && (bot.ownerId === user.id || isSuperAdmin(user)));
   const publicBot = (b) => ({
     id:b.id, ownerId:b.ownerId, name:b.name, username:b.username, bio:b.bio,
-    avatar:b.avatar, verified:Boolean(b.verified), business:Boolean(b.business),
+    avatar:b.avatar, verified:Boolean(b.verified), business:Boolean(b.business), settings:b.settings || {allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
     commands:b.commands.map(({ name, description, responseType, enabled }) => ({ name, description, responseType, enabled })),
     requestedScopes:b.requestedScopes, grantedScopes:b.grantedScopes, rooms:b.rooms || [],
     runtimeUrl:b.runtimeUrl, online:Boolean(b.lastSeenAt && Date.now()-b.lastSeenAt < 90_000),
@@ -43,7 +43,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     const now = Date.now(), id = newId(16);
     const bot = {
       id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeUrl(body.avatar),
-      verified:false, business:Boolean(body.business && isSuperAdmin(user)),
+      verified:false, business:Boolean(body.business && isSuperAdmin(user)), settings:{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
       commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], runtimeUrl:safeUrl(body.runtimeUrl),
       tokenHash:hash(token), signingSecret:secret, lastSeenAt:0, createdAt:now, updatedAt:now
     };
@@ -57,7 +57,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
     if(body.name!==undefined){const v=clean(body.name,48);if(v.length<2)return{status:400,error:'O nome precisa ter pelo menos 2 caracteres.'};b.name=v;}
     if(body.bio!==undefined)b.bio=clean(body.bio,280);
     if(body.avatar!==undefined){const v=safeUrl(body.avatar);if(body.avatar && !v)return{status:400,error:'A foto precisa ser uma URL HTTP ou HTTPS válida.'};b.avatar=v;}
-    if(body.runtimeUrl!==undefined){const v=safeUrl(body.runtimeUrl);if(body.runtimeUrl && !v)return{status:400,error:'O endpoint precisa usar HTTP ou HTTPS.'};b.runtimeUrl=v;}
+    if(body.runtimeUrl!==undefined){const v=safeUrl(body.runtimeUrl);if(body.runtimeUrl && !v)return{status:400,error:'O endpoint precisa usar HTTP ou HTTPS.'};b.runtimeUrl=v;}\n    if(body.settings&&typeof body.settings==='object'){b.settings={...(b.settings||{}),allowInvites:Boolean(body.settings.allowInvites),allowDm:body.settings.allowDm!==false,showStatus:body.settings.showStatus!==false,allowRoomAdd:body.settings.allowRoomAdd!==false};}
     if(body.username!==undefined){const v=clean(body.username,32).toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(v))return{status:400,error:'Identificador inválido.'};if(Object.values(state.bots).some(x=>x.id!==id&&x.username===v))return{status:409,error:'Identificador já utilizado.'};b.username=v;}
     b.updatedAt=Date.now();save();return{status:200,bot:publicBot(b)};
   }
@@ -91,7 +91,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false } = {}) {
   function authenticate(req,id){const b=state.bots[id];const match=/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization||''));if(!b||!match||hash(match[1])!==b.tokenHash)return null;return b;}
   function ping(bot){bot.lastSeenAt=Date.now();save();return{ok:true,online:true,serverTime:Date.now()};}
   function addDm(user,id,text){
-    const b=state.bots[id];if(!b||!b.grantedScopes.includes('dm.receive'))return{status:403,error:'Este bot não está autorizado a receber DMs.'};
+    const b=state.bots[id];if(!b||!b.grantedScopes.includes('dm.receive')||b.settings?.allowDm===false)return{status:403,error:'Este bot não está autorizado a receber DMs.'};
     const body=clean(text,4000);if(!body)return{status:400,error:'Escreva uma mensagem.'};
     const item={id:newId(16),botId:id,userId:user.id,author:'user',text:body,createdAt:Date.now()};
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
