@@ -1,4 +1,4 @@
-/* Salas no estilo Discord: trilho de salas, canais por categoria, conversa, membros, permissões e convites. */
+/* Salas da Nairbo: tela cheia, canais em abas no topo, conversa ao centro, pessoas em painel lateral. */
 (function () {
   const badge = () => (window.NairboCalls ? window.NairboCalls.badge() : null);
   const { h, icon, toast, api, confirmBox, modal, busy, field } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages; const AI = window.AI;
@@ -86,23 +86,26 @@
     try { roomBots = (await api('GET', `/api/rooms/${roomId}/bots`)).bots || []; roomBotsFetchedAt = Date.now(); } catch { roomBots = []; }
     mergeBotMembers(room);
 
-    const root = h('div', { class: 'discord workspace-room' }); root.dataset.title = room.name;
-    const rail = h('nav', { class: 'd-rail', 'aria-label': 'Suas salas' });
-    const side = h('aside', { class: 'd-channels', 'aria-label': 'Canais' });
-    const head = h('header', { class: 'd-head' });
-    const stream = h('div', { class: 'd-stream', role: 'log', 'aria-live': 'polite' });
-    const foot = h('div', { class: 'd-foot' });
-    const people = h('aside', { class: 'd-members', 'aria-label': 'Membros' });
-    const shade = h('button', { class: 'd-shade', type: 'button', 'aria-label': 'Fechar painel', onclick: () => root.classList.remove('show-channels', 'show-members') });
-    root.append(rail, side, h('section', { class: 'd-chat' }, head, stream, foot), people, shade);
+    const root = h('div', { class: 'sl' }); root.dataset.title = room.name;
+    const switcher = h('details', { class: 'sl-switch' });
+    const tabs = h('nav', { class: 'sl-tabs', 'aria-label': 'Canais' });
+    const head = h('div', { class: 'sl-actions' });
+    const stream = h('div', { class: 'sl-stream', role: 'log', 'aria-live': 'polite' });
+    const foot = h('div', { class: 'sl-foot' });
+    const people = h('aside', { class: 'sl-people', 'aria-label': 'Membros' });
+    const shade = h('button', { class: 'sl-shade', type: 'button', 'aria-label': 'Fechar painel', onclick: () => root.classList.remove('show-members') });
+    const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Voltar para as salas', title: 'Voltar', onclick: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ctx.go('salas'); } }, icon('x'));
+    root.append(h('header', { class: 'sl-top' }, back, switcher, head), tabs, h('section', { class: 'sl-chat' }, stream, foot), people, shade);
+    const closeSwitch = (e) => { if (!root.isConnected) return document.removeEventListener('click', closeSwitch); if (!switcher.contains(e.target)) switcher.open = false; };
+    document.addEventListener('click', closeSwitch);
 
     const channel = () => room.channels.find((c) => c.id === room.channel);
     const base = `/api/rooms/${room.id}`;
     let stamp = '';
-    let voice = {}; // quem está em cada canal de voz, como no Discord
+    let voice = {}; // quem está em cada canal de voz
     async function voiceNow() {
       const keys = room.channels.filter((c) => c.kind === 'voz').map((c) => room.id + '-' + c.id); if (!keys.length) return;
-      try { const r = await api('POST', '/api/calls/presence', { rooms: keys }); const before = JSON.stringify(voice); voice = r.calls || {}; if (before !== JSON.stringify(voice)) paintSide(); } catch { /* sem LiveKit configurado */ }
+      try { const r = await api('POST', '/api/calls/presence', { rooms: keys }); const before = JSON.stringify(voice); voice = r.calls || {}; if (before !== JSON.stringify(voice)) paintTabs(); } catch { /* sem LiveKit configurado */ }
     }
 
     async function refresh(force) {
@@ -123,18 +126,26 @@
     }
     const run = async (fn) => { try { await fn(); await refresh(true); } catch (e) { oops(e); } };
 
-    function paintRail() {
-      rail.replaceChildren(...R.list.map((r) => h('a', { class: 'd-server' + (r.id === room.id ? ' active' : ''), href: '#/sala/' + r.id, title: r.name, 'aria-label': r.name, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + r.id); } }, roomIcon(r))), h('button', { type: 'button', class: 'd-server d-add', title: 'Criar sala', 'aria-label': 'Criar sala', onclick: () => newRoom(ctx.go) }, icon('plus')));
+    function paintSwitcher() {
+      const total = room.memberList.filter((m) => !m.bot).length;
+      switcher.replaceChildren(
+        h('summary', {}, roomIcon(room, 'sm'), h('span', { class: 'sl-switch-txt' }, h('b', { text: room.name }), h('small', { class: 'muted', text: total === 1 ? '1 membro' : total + ' membros' })), icon('chevron')),
+        h('div', { class: 'sl-menu' },
+          R.list.map((r) => h('a', { class: r.id === room.id ? 'on' : '', href: '#/sala/' + r.id, onclick: (e) => { e.preventDefault(); switcher.open = false; ctx.go('sala/' + r.id); } }, roomIcon(r, 'xs'), h('span', { text: r.name }))),
+          h('button', { type: 'button', onclick: () => { switcher.open = false; newRoom(ctx.go); } }, icon('plus'), h('span', { text: 'Criar sala' })),
+          h('button', { type: 'button', onclick: () => { switcher.open = false; settings('geral'); } }, icon('settings'), h('span', { text: 'Configurar esta sala' }))));
     }
-    function paintSide() {
-      const cats = new Map(); for (const c of room.channels) { if (!cats.has(c.category)) cats.set(c.category, []); cats.get(c.category).push(c); }
-      side.replaceChildren(
-        h('button', { type: 'button', class: 'd-title', onclick: () => settings('geral') }, h('b', { text: room.name }), icon('settings')),
-        h('div', { class: 'd-scroll' }, [...cats].map(([cat, list]) => h('div', { class: 'd-cat' }, h('div', { class: 'd-cat-head' }, h('span', { text: cat }), room.perms.manageChannels ? h('button', { type: 'button', 'aria-label': 'Novo canal em ' + cat, onclick: () => channelForm(null, cat) }, icon('plus')) : null),
-          list.map((c) => [h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : '') + (c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? ' in-call' : ''), href: `#/sala/${room.id}/${c.id}`, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + room.id + '/' + c.id); } }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name })),
-            c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? h('div', { class: 'd-voice-people', 'aria-label': 'Na chamada' }, voice[room.id + '-' + c.id].map((v) => h('div', { class: 'd-voice-person' }, avatar(v, 'sm'), h('span', { class: 'n' }, v.name, v.verified ? badge() : null)))) : null]))),
-          room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
-        h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', {}, S.user.name, S.user.verified ? badge() : null), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
+    function paintTabs() {
+      const scroll = tabs.scrollLeft;
+      tabs.replaceChildren(
+        ...room.channels.map((c) => {
+          const inCall = c.kind === 'voz' ? voice[room.id + '-' + c.id] || [] : [];
+          return h('a', { class: 'sl-tab' + (c.id === room.channel ? ' active' : ''), title: c.category, href: `#/sala/${room.id}/${c.id}`, 'aria-current': c.id === room.channel ? 'page' : null, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + room.id + '/' + c.id); } },
+            icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name }),
+            inCall.length ? h('span', { class: 'sl-incall', title: 'Na chamada: ' + inCall.map((v) => v.name).join(', ') }, inCall.slice(0, 3).map((v) => avatar(v, 'sm'))) : null);
+        }),
+        ...(room.perms.manageChannels ? [h('button', { type: 'button', class: 'sl-tab sl-tab-add', 'aria-label': 'Criar canal', title: 'Criar canal', onclick: () => channelForm(null) }, icon('plus'))] : []));
+      tabs.scrollLeft = scroll;
     }
     async function botInstallSheet() {
       try {
@@ -166,14 +177,13 @@
     }
     function paintHead() {
       const c = channel();
-      head.replaceChildren(
-        h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
-        h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
+      head.replaceChildren(...[
         ['owner','admin'].includes(room.role) ? h('button', { class:'btn btn-small', type:'button', 'aria-label':'Adicionar bot', title:'Adicionar bot', onclick:botInstallSheet }, icon('bot'), ' Aplicar bot') : null,
-        h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
+        h('button', { class: 'icon-btn sl-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
         c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Membros', title: 'Membros', onclick: () => root.classList.toggle(matchMedia('(max-width: 1180px)').matches ? 'show-members' : 'hide-members') }, icon('users')));
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Membros', title: 'Membros', onclick: () => root.classList.toggle('show-members') }, icon('users')),
+        document.fullscreenEnabled ? h('button', { class: 'icon-btn sl-full', type: 'button', 'aria-label': 'Tela cheia', title: 'Tela cheia', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Este aparelho não permitiu a tela cheia.', { error: true })) }, icon('maximize')) : null].filter(Boolean));
     }
     function botProfileCard(bot) {
       const screen=h('div',{class:'pf-screen',role:'dialog','aria-modal':'true','aria-label':'Perfil de '+bot.name});
@@ -196,7 +206,7 @@
     }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role + (m.bot?' d-person-bot':''), role: 'button', tabindex: '0', onclick: () => m.bot ? botProfileCard(m) : window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.bot ? h('span',{class:'tag bot-member-tag',text:'BOT'}) : null, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'sl-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'sl-person role-' + role + (m.bot?' sl-person-bot':''), role: 'button', tabindex: '0', onclick: () => m.bot ? botProfileCard(m) : window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.bot ? h('span',{class:'tag bot-member-tag',text:'BOT'}) : null, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
@@ -205,18 +215,18 @@
     const when = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     const view = (p) => modal({ title: p.fileName, body: h('img', { class: 'lightbox', src: p.file, alt: p.fileName }), actions: [() => h('a', { class: 'btn btn-primary', href: p.file + '?baixar', download: p.fileName, text: 'Baixar' })] });
     const del = async (p) => { if (await confirmBox('Excluir', 'Excluir este item?', 'Excluir', true)) run(() => api('DELETE', `${base}/posts/${p.id}`)); };
-    const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
+    const tools = (p) => h('div', { class: 'sl-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
     let composer = null;
     const mention = (name) => { if (!composer) return; const v = composer.value; composer.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + name + ' '; composer.focus(); composer.dispatchEvent(new Event('input')); };
-    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, p.botName === 'Scup' && window.AI ? AI.spark() : icon('bot')) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: p.botName === 'Scup' ? 'IA' : 'BOT' }) : null, p.botVerified ? badge() : null, p.botBusiness ? h('span', { class: 'tag' }, icon('wrench'), ' EMPRESARIAL') : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
-      isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
+    const message = (p) => h('article', { class: 'sl-msg' + (p.pinned ? ' pinned' : '') + (!p.bot && p.by === S.user.id ? ' mine' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, p.botName === 'Scup' && window.AI ? AI.spark() : icon('bot')) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: p.botName === 'Scup' ? 'IA' : 'BOT' }) : null, p.botVerified ? badge() : null, p.botBusiness ? h('span', { class: 'tag' }, icon('wrench'), ' EMPRESARIAL') : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+      isImg(p) ? h('button', { type: 'button', class: 'sl-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'sl-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
 
     function paintStream() {
       const c = channel(); const atEnd = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 80;
       const key = JSON.stringify([room.channel, room.posts, c && c.kind, room.perms]); if (key === stamp) return; const first = !stamp; stamp = key;
       if (!c) return stream.replaceChildren(L.emptyState('hash', 'Sala sem canais', 'Crie um canal para começar.', room.perms.manageChannels ? L.btn('Criar canal', { kind: 'primary', onclick: () => channelForm(null) }) : null));
       const posts = room.posts;
-      const welcome = h('div', { class: 'd-welcome' }, h('span', { class: 'd-welcome-ico' }, icon(KINDS[c.kind][1])), h('h2', { text: c.name }), h('p', { class: 'muted', text: c.topic || `Este é o começo do canal ${c.name}.` }));
+      const welcome = h('div', { class: 'sl-welcome' }, h('span', { class: 'sl-welcome-ico' }, icon(KINDS[c.kind][1])), h('h2', { text: c.name }), h('p', { class: 'muted', text: c.topic || `Este é o começo do canal ${c.name}.` }));
       let body;
       if (c.kind === 'imagens') body = posts.some(isImg) ? h('div', { class: 'gallery' }, posts.filter(isImg).reverse().map((p) => h('figure', {}, h('button', { type: 'button', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })), h('figcaption', {}, h('span', { text: p.author }), tools(p))))) : null;
       else if (c.kind === 'arquivos') body = h('ul', { class: 'rows' }, posts.filter((p) => p.file).reverse().map((p) => h('li', { class: 'row-line' }, h('span', { class: 'tx-ico' }, icon('archive')), h('div', { class: 'row-main grow' }, h('b', { text: p.fileName }), h('span', { class: 'muted', text: `${p.author} · ${when(p.ts)}` })), h('a', { class: 'mini', href: p.file + '?baixar', download: p.fileName, 'aria-label': 'Baixar' }, icon('download')), tools(p))));
@@ -226,7 +236,7 @@
         h('h3', { text: 'Canal de voz' }),
         h('p', { class: 'muted', text: 'Entre para conversar por voz com as pessoas desta sala.' }),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => window.NairboCalls ? window.NairboCalls.open(room.id + '-' + c.id, room.name + ' · ' + c.name) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone'), ' Entrar na chamada'));
-      else body = h('div', { class: 'd-msgs' }, (c.kind === 'anuncios' ? [...posts].sort((a, b) => Number(b.pinned) - Number(a.pinned)) : posts).map(message));
+      else body = h('div', { class: 'sl-msgs' }, (c.kind === 'anuncios' ? [...posts].sort((a, b) => Number(b.pinned) - Number(a.pinned)) : posts).map(message));
       stream.replaceChildren(welcome, body || h('p', { class: 'muted center-text', text: 'Nada aqui ainda.' }));
       if (c.kind !== 'imagens' && c.kind !== 'arquivos' && (atEnd || first)) requestAnimationFrame(() => { stream.scrollTop = stream.scrollHeight; });
     }
@@ -234,13 +244,13 @@
     function paintFoot() {
       const c = channel(); if (!c) return foot.replaceChildren();
       const why = c.locked && !room.perms.manageChannels ? 'Este canal está trancado.' : c.kind === 'anuncios' && !room.perms.announce ? 'Só quem tem permissão publica anúncios.' : c.kind !== 'anuncios' && !room.perms.send ? 'Sua função não envia mensagens nesta sala.' : '';
-      if (why) return foot.replaceChildren(h('p', { class: 'd-blocked' }, icon('lock'), why));
+      if (why) return foot.replaceChildren(h('p', { class: 'sl-blocked' }, icon('lock'), why));
       const onlyFiles = c.kind === 'imagens' || c.kind === 'arquivos';
       const url = () => `${base}/channels/${c.id}/posts`;
       const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: c.kind === 'imagens' ? 'image/png,image/jpeg,image/webp,image/gif' : AI.ACCEPT });
       picker.addEventListener('change', async () => { const list = [...picker.files].slice(0, 6); picker.value = ''; toast('Enviando…'); for (const f of list) await run(async () => { const up = await AI.upload(f); await api('POST', url(), { file: up.id }); }); });
       if (onlyFiles) return foot.replaceChildren(h('button', { type: 'button', class: 'dropzone', onclick: () => picker.click() }, icon('upload'), h('b', { text: c.kind === 'imagens' ? 'Enviar imagens' : 'Enviar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), picker);
-      const input = h('textarea', { class: 'd-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
+      const input = h('textarea', { class: 'sl-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
       composer = input;
       const submit = async () => {
         const text = input.value.trim(); if (!text) return input.focus();
@@ -275,10 +285,10 @@
       };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
       input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
-      foot.replaceChildren(h('div', { class: 'd-composer' }, c.kind === 'tarefas' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Anexar arquivo', onclick: () => picker.click() }, icon('plus')), input, h('button', { type: 'button', class: 'icon-btn d-send', 'aria-label': 'Enviar', onclick: submit }, icon('send')), picker));
+      foot.replaceChildren(h('div', { class: 'sl-composer' }, c.kind === 'tarefas' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Anexar arquivo', onclick: () => picker.click() }, icon('plus')), input, h('button', { type: 'button', class: 'icon-btn sl-send', 'aria-label': 'Enviar', onclick: submit }, icon('send')), picker));
     }
 
-    function paint(withFoot) { paintRail(); paintSide(); paintHead(); paintMembers(); paintStream(); if (withFoot) paintFoot(); }
+    function paint(withFoot) { paintSwitcher(); paintTabs(); paintHead(); paintMembers(); paintStream(); if (withFoot) paintFoot(); }
 
     async function channelForm(c, category) {
       const v = await L.formModal({ title: c ? 'Configurar canal' : 'Novo canal', remove: c ? { label: 'Excluir canal' } : null, fields: [{ name: 'name', label: 'Nome', required: true, max: 40, value: c && c.name }, { name: 'kind', label: 'Tipo', type: 'select', value: c ? c.kind : 'chat', options: Object.entries(KINDS).map(([k, x]) => [k, x[0]]) }, { name: 'category', label: 'Categoria', max: 30, value: c ? c.category : category || 'Conversas' }, { name: 'topic', label: 'Assunto', max: 200, value: c && c.topic }, { name: 'locked', label: 'Trancar canal (só quem gerencia canais publica)', type: 'checkbox', value: c && c.locked }] });

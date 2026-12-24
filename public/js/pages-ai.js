@@ -165,14 +165,13 @@
     return { el, input, getModel: () => selectedModel, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
+  // [ícone, rótulo curto, texto que vai para a caixa]
   const SUGGESTIONS = [
-    ['graduation-cap', 'Monte um plano de estudos e me ensine uma matéria do zero'],
-    ['clipboard-list', 'Crie um simulado interativo e corrija minhas respostas'],
-    ['pen-line', 'Revise meu texto e deixe a escrita mais clara e profissional'],
-    ['chart', 'Analise minha situação financeira deste mês'],
-    ['users', 'Crie a Sala 1 com canais de chat, anúncios e imagens'],
-    ['note', 'Crie um arquivo com um plano de ação para a minha semana'],
+    ['graduation-cap', 'Estudar', 'Monte um plano de estudos e me ensine uma matéria do zero'],
+    ['pen-line', 'Revisar texto', 'Revise meu texto e deixe a escrita mais clara e profissional'],
+    ['chart', 'Minhas finanças', 'Analise minha situação financeira deste mês'],
   ];
+
 
   // ---------- Etapas do carregando: cada uma tem sua animação em nova.css ----------
   const STAGES = [
@@ -715,7 +714,7 @@
       h('div', { class: 'ai-hero' }, spark('ai-hero-mark'), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
-      h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: t })))));
+      h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, label, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: label })))));
     if (window.__aiDraft) { const d = window.__aiDraft; window.__aiDraft = null; setTimeout(() => (info.ready ? send(d.text, d.files) : box.fill(d.text)), 0); }
     if (conv && info.running === conv.id) { const b = botBlock(); feed.append(b.el); follow(b, null); }
     else if (conv) { try { localStorage.removeItem(pendingKey); } catch { /* ok */ } }
