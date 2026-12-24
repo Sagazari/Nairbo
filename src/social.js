@@ -133,7 +133,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     const { room } = r;
     const members = Object.entries(room.members).map(([mid, m]) => { const u = users.get(mid); return u ? { ...person(u), role: m.role } : null; }).filter(Boolean).sort((a, b) => rank(b.role) - rank(a.role) || a.name.localeCompare(b.name));
     const channel = room.channels.find((c) => c.id === channelId) || room.channels[0];
-    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, botName: p.bot ? (p.botName || 'Scup') : '', botVerified: Boolean(p.botVerified), botBusiness: Boolean(p.botBusiness), author: p.bot ? (p.botName || 'Scup') : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), premium: Boolean(!p.bot && prem(u)), pronouns: !p.bot && u ? (u.pronouns || '') : '', file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
+    const posts = channel ? room.posts.filter((p) => p.channel === channel.id).map((p) => { const u = users.get(p.by); return { id: p.id, channel: p.channel, text: p.text, ts: p.ts, pinned: p.pinned, done: p.done, by: p.by, bot: p.bot, botName: p.bot ? (p.botName || 'Scup') : '', botVerified: Boolean(p.botVerified), botBusiness: Boolean(p.botBusiness), botAvatar: p.bot ? (p.botAvatar || '') : '', author: p.bot ? (p.botName || 'Scup') : u ? u.name : p.name, avatar: p.bot ? '' : avatarUrl(u), verified: Boolean(!p.bot && u && isVerified(u)), premium: Boolean(!p.bot && prem(u)), pronouns: !p.bot && u ? (u.pronouns || '') : '', file: p.file ? `/api/rooms/${room.id}/files/${p.id}` : '', fileName: p.fileName }; }) : [];
     const pending = can(room, uid, 'invite') ? invites.filter((i) => i.room === id).map((i) => { const u = users.get(i.to); return u ? { id: i.id, ts: i.ts, user: person(u) } : null; }).filter(Boolean) : [];
     return { ...summary(room, uid), channel: channel ? channel.id : '', memberList: members, posts, invites: pending, rolePerms: room.perms };
   }
@@ -187,7 +187,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     if (!can(room, uid, c.kind === 'anuncios' ? 'announce' : 'send')) return c.kind === 'anuncios' ? 'Sua função não publica anúncios.' : 'Sua função não envia mensagens.';
     return '';
   }
-  function post(uid, id, channelId, b, { bot = false, botName = '', botVerified = false, botBusiness = false } = {}) {
+  function post(uid, id, channelId, b, { bot = false, botName = '', botVerified = false, botBusiness = false, botAvatar = '' } = {}) {
     const r = need(uid, id); if (r.error) return r;
     const { room } = r;
     const c = room.channels.find((x) => x.id === channelId); if (!c) return fail('Canal não encontrado.', 404);
@@ -196,7 +196,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     let file = '', fileName = '';
     if (b.file) { const f = files.get(uid, String(b.file)); if (!f) return fail('Arquivo não encontrado.'); file = String(b.file); fileName = f.name.slice(0, 120); }
     if (!text && !file) return fail('Escreva uma mensagem.');
-    const p = { id: newId(8), channel: c.id, text, file, fileName, by: uid, name: users.get(uid)?.name || '', bot, botName: bot ? clip(botName, 40) : '', botVerified: Boolean(bot && botVerified), botBusiness: Boolean(bot && botBusiness), ts: Date.now(), pinned: false, done: false };
+    const p = { id: newId(8), channel: c.id, text, file, fileName, by: uid, name: users.get(uid)?.name || '', bot, botName: bot ? clip(botName, 40) : '', botVerified: Boolean(bot && botVerified), botBusiness: Boolean(bot && botBusiness), botAvatar: bot ? clip(botAvatar, 2_000_000) : '', ts: Date.now(), pinned: false, done: false };
     room.posts.push(p);
     const inChannel = room.posts.filter((x) => x.channel === c.id);
     if (inChannel.length > MAX_POSTS) { const old = inChannel.find((x) => !x.pinned) || inChannel[0]; room.posts.splice(room.posts.indexOf(old), 1); }
@@ -516,7 +516,7 @@ function createSocial({ dataDir, users, files, store, mailer, env = {}, isVerifi
     addChannel(uid, roomId, c) { return saveChannel(uid, roomId, '', c); },
     publish(uid, roomId, channelId, text) { return post(uid, roomId, channelId, { text }, { bot: true, botName: 'Scup' }); },
     botRooms(uid) { return roomsOf(uid).map((r) => ({ id: r.id, name: r.name, role: roleOf(r, uid), channels: r.channels.map((c) => ({ id: c.id, name: c.name, kind: c.kind })) })); },
-    botPublish(uid, roomId, channelId, text, botName, botVerified, botBusiness) { return post(uid, roomId, channelId, { text }, { bot: true, botName, botVerified, botBusiness }); },
+    botPublish(uid, roomId, channelId, text, botName, botVerified, botBusiness, botAvatar) { return post(uid, roomId, channelId, { text }, { bot: true, botName, botVerified, botBusiness, botAvatar }); },
     botInvite(uid, roomId, targetUserId) { return invite(uid, roomId, targetUserId); },
     canInRoom(uid, roomId, permission) { const room=rooms.get(roomId); return Boolean(room && can(room,uid,permission)); },
   };
