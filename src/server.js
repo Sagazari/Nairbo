@@ -3,6 +3,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const dns = require('node:dns').promises;
+const net = require('node:net');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices } = require('./voice');
 const { createPiper } = require('./piper');
@@ -114,6 +116,24 @@ async function readRawBody(req, limit = 128 * 1024) {
   return Buffer.concat(chunks);
 }
 
+function isPrivateAddress(address) {
+  const ip = String(address || '').toLowerCase().split('%')[0];
+  if (net.isIP(ip) === 4) {
+    const p = ip.split('.').map(Number);
+    return p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
+  }
+  if (net.isIP(ip) === 6) {
+    if (ip === '::' || ip === '::1' || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb') || ip.startsWith('ff')) return true;
+    if (ip.startsWith('::ffff:')) return isPrivateAddress(ip.slice(7));
+  }
+  return net.isIP(ip) === 0;
+}
+async function safeBotEndpoint(raw) {
+  let base; try { base = new URL(String(raw || '')); } catch { return null; }
+  if (base.protocol !== 'https:' || base.username || base.password || !base.hostname || base.hostname === 'localhost' || base.hostname.endsWith('.localhost') || base.hostname.endsWith('.local') || base.hostname.endsWith('.internal')) return null;
+  try { const records = await dns.lookup(base.hostname, { all:true, verbatim:true }); if (!records.length || records.some(item => isPrivateAddress(item.address))) return null; } catch { return null; }
+  return new URL('/nib/events/command', base);
+}
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
   const admin = createAdminStore(cfg.dataDir, users);
@@ -531,11 +551,11 @@ function createServer(cfg) {
         const command = config.commands.find(item => item.name === commandName && item.enabled);
         if (!command) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
         const body = await readJson(req, res, 8192); if (!body) return;
-        let endpoint; try { endpoint = new URL('/nib/events/command', config.runtimeUrl); } catch { return sendJson(res, 503, { error:'O backend deste bot ainda não foi configurado.' }); }
-        if (!config.runtimeUrl || endpoint.protocol !== 'https:') return sendJson(res, 503, { error:'O backend do bot precisa de uma URL HTTPS pública.' });
+        const endpoint = await safeBotEndpoint(config.runtimeUrl);
+        if (!endpoint) return sendJson(res, 503, { error:'Configure um backend HTTPS público, sem redirecionamentos para endereços privados.' });
         const event = { id:crypto.randomUUID(), type:'command.execute', botId, roomId, channelId:String(body.channelId || '').slice(0,12), command:command.name, args:body.args && typeof body.args === 'object' ? body.args : {}, user:{id:user.id,name:user.name}, createdAt:Date.now() };
         const raw=JSON.stringify(event), signature=crypto.createHmac('sha256',config.signingSecret).update(raw).digest('hex');
-        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(12000)});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
+        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(12000), redirect:'error'});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
         catch(error){return sendJson(res,504,{error:'O bot não respondeu a tempo. Verifique o serviço externo.',detail:String(error.message||'').slice(0,160)});}
       }
     }
@@ -585,8 +605,8 @@ function createServer(cfg) {
         const command = String(body.command || '').split('/').pop().toLowerCase();
         const definition = config.commands.find(item => item.name === command && item.enabled);
         if (!definition) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
-        let endpoint; try { endpoint = new URL('/nib/events/command', config.runtimeUrl); } catch { return sendJson(res, 503, { error:'Configure a URL HTTPS do backend do bot.' }); }
-        if (!config.runtimeUrl || endpoint.protocol !== 'https:') return sendJson(res, 503, { error:'O backend do bot precisa de uma URL HTTPS pública.' });
+        const endpoint = await safeBotEndpoint(config.runtimeUrl);
+        if (!endpoint) return sendJson(res, 503, { error:'Configure um backend HTTPS público, sem redirecionamentos para endereços privados.' });
         const event = { id:crypto.randomUUID(), type:'command.execute', botId, command:definition.name, args:body.args && typeof body.args === 'object' ? body.args : {}, roomId:String(body.roomId || '').slice(0,40), user:{ id:user.id, name:user.name }, createdAt:Date.now() };
         const raw = JSON.stringify(event); const signature = crypto.createHmac('sha256', config.signingSecret).update(raw).digest('hex');
         try {
