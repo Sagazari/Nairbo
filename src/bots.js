@@ -82,7 +82,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const rid=clean(roomId,40);if(!rid)return{status:400,error:'Selecione uma Room.'};
     if(b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};
     const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão.'};
-    const sensitive=new Set(['members.invite','messages.manage','rooms.manage','finance.read','business.read']);
+    const sensitive=new Set(['members.read','members.invite','messages.manage','rooms.manage','dm.receive','dm.send','finance.read','business.read']);
     const immediate=requested.filter(s=>!sensitive.has(s));const review=requested.filter(s=>sensitive.has(s));
     b.rooms=[...new Set([...(b.rooms||[]),rid])];b.roomScopes=b.roomScopes||{};b.roomOwners=b.roomOwners||{};b.roomOwners[rid]=user.id;b.roomScopes[rid]=[...new Set([...(b.roomScopes[rid]||[]),...immediate])];
     b.grantedScopes=[...new Set([...b.grantedScopes,...immediate])];
