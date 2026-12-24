@@ -149,7 +149,7 @@
         const messages=grouped.get(selectedUserId)||[],lastUser=[...messages].reverse().find(m=>m.author==='user');
         const history=el('div',{class:'nib-chat-messages'},...messages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?(m.userName||'Usuário'):b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
         const compose=input('Responder a '+(messages.find(m=>m.author==='user')?.userName||'usuário')+'…');
-        const form=el('form',{class:'nib-chat-compose'},compose,button('Responder',null,'nib-btn nib-btn-primary'));form.querySelector('button').type='submit';
+        const replyButton=button('Responder',null,'nib-btn nib-btn-primary');replyButton.disabled=!(b.grantedScopes||[]).includes('dm.send')||b.settings?.allowDm===false;const form=el('form',{class:'nib-chat-compose'},compose,replyButton);form.querySelector('button').type='submit';if(replyButton.disabled)compose.placeholder='Solicite dm.send para responder mensagens';
         form.addEventListener('submit',async e=>{e.preventDefault();if(!lastUser||!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms/'+lastUser.id+'/reply',{text:compose.value});all.push(r.message);paint();}catch(err){toast(err.message||'Não consegui enviar a resposta.',{error:true});}});
         panel.replaceChildren(el('div',{class:'nib-inbox-chat-head'},el('span',{class:'nib-inbox-face'},icon('user')),el('div',{},el('b',{},messages.find(m=>m.author==='user')?.userName||'Usuário'),el('small',{},'Conversa privada')),status(b)),history,form);
         history.scrollTop=history.scrollHeight;
