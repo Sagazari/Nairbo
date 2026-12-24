@@ -55,15 +55,15 @@
     const drawCreate=(main)=>{
       main.append(el('div',{class:'nib-page-head'},el('div',{},el('span',{class:'nib-eyebrow'},'NOVO APLICATIVO'),el('h1',{},'Crie seu bot'),el('p',{class:'nib-muted'},'Defina a identidade do aplicativo. Você poderá configurar comandos, permissões e infraestrutura depois.'))));
       const name=input('Ex.: Finance Assistant'),username=input('finance-assistant'),bio=textArea('O que seu bot faz?');
-      const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url');
+      const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url'),business=h('input',{type:'checkbox'});
       const form=el('form',{class:'nib-panel nib-form'},
         field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
-        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),
+        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),S.user&&S.user.admin?field('Bot Business Empresarial',business,'Disponível somente para o Super Admin.'):null,
         button('Criar aplicativo',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{
         e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;submit.textContent='Criando…';
         try{
-          const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});
+          const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value,business:business.checked});
           bots.unshift(result.bot);selected=result.bot;botId=result.bot.id;freshToken=result.token;tab='overview';
           const secret=el('div',{class:'nib-secret'},el('b',{},'Token de acesso — copie agora'),el('p',{class:'nib-muted'},'Este segredo é exibido somente uma vez. Guarde-o no ambiente seguro do seu backend.'),el('code',{},result.token),button('Copiar token',()=>navigator.clipboard.writeText(result.token).then(()=>toast('Token copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn nib-btn-primary'));
           toast('Bot criado com sucesso. Guarde o token exibido no painel.');draw();
@@ -77,7 +77,7 @@
       const nav=el('nav',{class:'nib-tabs'},...[
         ['overview','Visão geral','activity'],['profile','Perfil','user'],['commands','Comandos','code-2'],['permissions','Permissões','shield-check'],['dms','Mensagens diretas','message-circle'],['install','Adicionar à Room','plus']
       ].map(([id,label,ico])=>el('button',{type:'button',class:'nib-tab'+(tab===id?' active':''),onclick:()=>{tab=id;draw();}},icon(ico),label)));
-      main.append(el('div',{class:'nib-page-head nib-bot-heading'},el('div',{class:'nib-bot-identity'},avatar(b),el('div',{},el('div',{class:'nib-title-line'},el('h1',{},b.name),pill('BOT','nib-bot-tag'),b.verified?pill('Verificado','is-verified'):null,b.business?pill('Empresarial','is-business'):null),el('p',{class:'nib-muted'},'@'+b.username+' · '+(b.bio||'Sem bio cadastrada')))),el('div',{class:'nib-status-wrap'},status(b),el('small',{class:'nib-muted'},'Presença atualizada pelo backend'))),nav);
+      main.append(el('div',{class:'nib-page-head nib-bot-heading'},el('div',{class:'nib-bot-identity'},avatar(b),el('div',{},el('div',{class:'nib-title-line'},el('h1',{},b.name),pill('BOT','nib-bot-tag'),b.verified?el('span',{class:'nib-pill is-verified'},icon('badge-check'),' Verificado'):null,b.business?el('span',{class:'nib-pill is-business'},icon('wrench'),' Empresarial'):null),el('p',{class:'nib-muted'},'@'+b.username+' · '+(b.bio||'Sem bio cadastrada')))),el('div',{class:'nib-status-wrap'},status(b),el('small',{class:'nib-muted'},'Presença atualizada pelo backend'))),nav);
       if(tab==='overview') drawOverview(main,b);
       if(tab==='profile') drawProfile(main,b);
       if(tab==='commands') drawCommands(main,b);
@@ -97,7 +97,7 @@
       const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
       const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),field('URL da foto',avatarUrl),field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('PATCH','/api/bots/'+b.id,{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Perfil atualizado.');draw();}catch(err){toast(err.message||'Falha ao salvar perfil.',{error:true});}});
-      main.append(section('Identidade do bot','A foto aparece ao lado do nome nas mensagens e no diretório de aplicativos.',form));
+      main.append(section('Identidade do bot','A foto aparece ao lado do nome nas mensagens e no diretório de aplicativos.',form),section('Verificação oficial','O selo é concedido após análise da Nairbo. Não é automático.',button(b.verified?'Bot verificado':'Solicitar verificação',async()=>{const reason=prompt('Explique por que este bot deve ser verificado:')||'';if(!reason.trim())return;try{await api('POST','/api/bots/'+b.id+'/verification',{reason});toast('Solicitação enviada para análise.');}catch(err){toast(err.message||'Não consegui solicitar a verificação.',{error:true});}},'nib-btn nib-btn-primary')));
     };
     const drawCommands=(main,b)=>{
       const name=input('status'),desc=input('Mostra o estado operacional do serviço');
@@ -129,7 +129,7 @@
     };
     const drawReviews=async(main)=>{
       main.append(el('div',{class:'nib-page-head'},el('span',{class:'nib-eyebrow'},'CONTROLE DE CONFIANÇA'),el('h1',{},'Análise de permissões'),el('p',{class:'nib-muted'},'Solicitações sensíveis e de acesso global aguardando revisão do Super Admin.')));
-      try{const r=await api('GET','/api/bots/reviews');main.append(section('Solicitações pendentes','',el('div',{class:'nib-review-list'},...(r.reviews||[]).filter(x=>x.status==='pending').map(x=>el('article',{class:'nib-review'},el('b',{},x.bot?x.bot.name:'Bot removido'),el('p',{class:'nib-muted'},x.scopes.join(' · ')),button('Aprovar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:true});toast('Permissões aprovadas.');draw();},'nib-btn nib-btn-primary'),button('Recusar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:false});toast('Solicitação recusada.');draw();},'nib-btn nib-btn-danger'))))));}
+      try{const [r,v]=await Promise.all([api('GET','/api/bots/reviews'),api('GET','/api/bots/verification')]);main.append(section('Permissões pendentes','',el('div',{class:'nib-review-list'},...(r.reviews||[]).filter(x=>x.status==='pending').map(x=>el('article',{class:'nib-review'},el('b',{},x.bot?x.bot.name:'Bot removido'),el('p',{class:'nib-muted'},x.scopes.join(' · ')),button('Aprovar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:true});toast('Permissões aprovadas.');draw();},'nib-btn nib-btn-primary'),button('Recusar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:false});toast('Solicitação recusada.');draw();},'nib-btn nib-btn-danger'))))),section('Verificação de bots','',el('div',{class:'nib-review-list'},...(v.requests||[]).filter(x=>x.status==='pending').map(x=>el('article',{class:'nib-review'},el('b',{},x.bot?x.bot.name:'Bot removido'),el('p',{class:'nib-muted'},x.reason||'Sem justificativa'),button('Conceder selo',async()=>{await api('POST','/api/bots/verification/'+x.id,{approved:true});toast('Bot verificado.');draw();},'nib-btn nib-btn-primary'),button('Recusar',async()=>{await api('POST','/api/bots/verification/'+x.id,{approved:false});toast('Solicitação recusada.');draw();},'nib-btn nib-btn-danger'))))));}
       catch(err){main.append(empty('Área restrita','Somente o Super Admin pode analisar estas solicitações.'));}
     };
     const draw=()=>renderList();
