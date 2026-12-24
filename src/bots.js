@@ -57,8 +57,11 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const token = 'nib_' + crypto.randomBytes(32).toString('base64url');
     const secret = crypto.randomBytes(32).toString('base64url');
     const now = Date.now(), id = newId(8);
+    const avatar = safeImage(body.avatar), banner = safeImage(body.banner);
+    if (body.avatar && avatar === null) return { status:400, error:'Envie uma foto PNG, JPG ou WEBP de até 1 MB.' };
+    if (body.banner && banner === null) return { status:400, error:'Envie um banner PNG, JPG ou WEBP de até 1 MB.' };
     const bot = {
-      id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeImage(body.avatar) || '', banner:safeImage(body.banner) || '',
+      id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:avatar || '', banner:banner || '',
       verified:false, business:Boolean(body.business && isSuperAdmin(user)), settings:{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
       commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], roomScopes:{}, roomOwners:{}, runtimeUrl:safeUrl(body.runtimeUrl),
       tokenHash:hash(token), signingSecret:secret, lastSeenAt:0, createdAt:now, updatedAt:now
