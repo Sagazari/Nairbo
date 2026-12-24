@@ -77,13 +77,13 @@
     let room;
     try { room = await api('GET', `/api/rooms/${encodeURIComponent(roomId)}?channel=${encodeURIComponent(wanted || '')}`); }
     catch (e) { return page('Salas', L.card(null, L.emptyState('lock', 'Sala indisponível', e.message, L.btn('Ver minhas salas', { kind: 'primary', onclick: () => ctx.go('salas') })))); }
-    let roomBots = [];
+    let roomBots = [], roomBotsFetchedAt = 0;
     const mergeBotMembers = (target) => {
       target.memberList = [...(target.memberList || []).filter((m) => !m.bot), ...roomBots.map((bot) => ({
         ...bot, bot:true, role:'member', presence:{status:bot.online?'online':'offline'}
       }))];
     };
-    try { roomBots = (await api('GET', `/api/rooms/${roomId}/bots`)).bots || []; } catch { roomBots = []; }
+    try { roomBots = (await api('GET', `/api/rooms/${roomId}/bots`)).bots || []; roomBotsFetchedAt = Date.now(); } catch { roomBots = []; }
     mergeBotMembers(room);
 
     const root = h('div', { class: 'discord workspace-room' }); root.dataset.title = room.name;
@@ -109,11 +109,13 @@
       const q = `?channel=${encodeURIComponent(room.channel)}${force ? '' : '&rev=' + room.rev}`;
       const next = await api('GET', base + q);
       let botListChanged = false;
-      try {
-        const latestBots = (await api('GET', base + '/bots')).bots || [];
-        botListChanged = JSON.stringify(latestBots) !== JSON.stringify(roomBots);
-        roomBots = latestBots;
-      } catch { /* mantém os bots já carregados */ }
+      if (Date.now() - roomBotsFetchedAt > 15000) {
+        try {
+          const latestBots = (await api('GET', base + '/bots')).bots || [];
+          botListChanged = JSON.stringify(latestBots) !== JSON.stringify(roomBots);
+          roomBots = latestBots; roomBotsFetchedAt = Date.now();
+        } catch { /* mantém os bots já carregados */ }
+      }
       if (next.unchanged) { if (botListChanged) { mergeBotMembers(room); paintMembers(); } return; }
       mergeBotMembers(next);
       const chBefore = JSON.stringify(channel()) + JSON.stringify(room.perms);
