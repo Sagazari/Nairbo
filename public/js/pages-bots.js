@@ -1,0 +1,152 @@
+/* NIB Studio — portal próprio de bots, comandos, permissões e mensagens. */
+(function () {
+  const { h, icon, toast, api, loader } = UI;
+  const P = (window.Pages = window.Pages || {});
+  const S = window.Store;
+  const scopes = [
+    ['rooms.read','Visualizar salas','Consultar as salas em que o bot foi autorizado.'],
+    ['messages.read','Ler mensagens','Ler mensagens nos espaços autorizados.'],
+    ['messages.send','Enviar mensagens','Publicar respostas e notificações.'],
+    ['commands.use','Executar comandos','Receber e executar comandos publicados.'],
+    ['members.read','Consultar membros','Ver nomes e perfis básicos dos participantes.'],
+    ['members.invite','Convidar membros','Enviar convites quando permitido pela sala.'],
+    ['messages.manage','Gerenciar mensagens','Fixar ou remover mensagens.'],
+    ['rooms.manage','Gerenciar salas','Alterar configurações de salas autorizadas.'],
+    ['dm.receive','Receber mensagens diretas','Receber mensagens privadas enviadas ao bot.'],
+    ['dm.send','Responder mensagens diretas','Enviar respostas privadas aos usuários.'],
+    ['finance.read','Consultar dados financeiros','Acesso sensível, sujeito a análise especial.'],
+    ['business.read','Consultar dados empresariais','Acesso sensível, sujeito a análise especial.']
+  ];
+  const el = (tag, props, ...children) => h(tag, props || {}, ...children);
+  const button = (label, action, cls='nib-btn') => h('button',{type:'button',class:cls,onclick:action},label);
+  const field = (label, input, hint='') => el('label',{class:'nib-field'},el('span',{class:'nib-field-label'},label),input,hint?el('small',{class:'nib-muted'},hint):null);
+  const input = (placeholder='',type='text') => h('input',{class:'nib-input',type,placeholder,autocomplete:'off'});
+  const textArea = (placeholder='') => h('textarea',{class:'nib-input nib-textarea',rows:'3',placeholder});
+  const section = (title,desc,content) => el('section',{class:'nib-panel'},el('div',{class:'nib-section-head'},el('div',{},el('h2',{},title),desc?el('p',{class:'nib-muted'},desc):null)),content);
+  const pill = (label,kind='') => el('span',{class:'nib-pill '+kind},label);
+  const iconBox = (name) => el('span',{class:'nib-icon-box'},icon(name));
+  const avatar = (bot) => bot.avatar ? el('img',{class:'nib-avatar',src:bot.avatar,alt:''}) : el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot'));
+  const empty = (title,desc) => el('div',{class:'nib-empty'},icon('bot'),el('b',{},title),el('p',{class:'nib-muted'},desc));
+  const goHome = () => { location.hash='#/'; };
+  const status = (bot) => bot.online ? pill('Online','is-online') : pill('Offline','is-offline');
+
+  P['nib-studio'] = async (ctx) => {
+    const root=el('div',{class:'nib-studio-screen'});
+    let bots=[],selected=null,tab='overview',busy=false,dmMessages=[];
+    let botId=String(ctx.param||'').split('/')[0];
+    const top=el('header',{class:'nib-topbar'},
+      el('a',{class:'nib-brand',href:'#/', 'aria-label':'Voltar para Nairbo'},icon('arrow-left'),el('span',{},'NIB Studio')),
+      el('div',{class:'nib-top-meta'},pill('Developer platform','nib-neutral')),
+      button('Sair',goHome,'nib-exit'));
+    const body=el('div',{class:'nib-studio-body'});
+    root.append(top,body);
+    const renderList=()=>{
+      const sidebar=el('aside',{class:'nib-sidebar'},el('div',{class:'nib-sidebar-title'},'Seus aplicativos'),
+        ...bots.map(b=>el('button',{type:'button',class:'nib-bot-nav'+(selected&&selected.id===b.id?' active':''),onclick:()=>{location.hash='#/nib-studio/'+b.id;}},
+          avatar(b),el('span',{class:'nib-bot-nav-copy'},el('b',{},b.name),el('small',{},'@'+b.username)),status(b))),
+        button('+ Criar bot',()=>{botId='';selected=null;tab='create';draw();},'nib-btn nib-btn-primary'),
+        el('div',{class:'nib-sidebar-foot'},icon('shield-check'),el('span',{},'Permissões com controle e auditoria')));
+      const main=el('main',{class:'nib-main'});
+      body.replaceChildren(sidebar,main);
+      if(tab==='create'||(!selected&&tab!=='reviews')) return drawCreate(main);
+      if(tab==='reviews') return drawReviews(main);
+      drawBot(main);
+    };
+    const drawCreate=(main)=>{
+      main.append(el('div',{class:'nib-page-head'},el('div',{},el('span',{class:'nib-eyebrow'},'NOVO APLICATIVO'),el('h1',{},'Crie seu bot'),el('p',{class:'nib-muted'},'Defina a identidade do aplicativo. Você poderá configurar comandos, permissões e infraestrutura depois.'))));
+      const name=input('Ex.: Finance Assistant'),username=input('finance-assistant'),bio=textArea('O que seu bot faz?');
+      const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url');
+      const form=el('form',{class:'nib-panel nib-form'},
+        field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
+        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),
+        button('Criar aplicativo',null,'nib-btn nib-btn-primary'));
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;submit.textContent='Criando…';
+        try{
+          const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});
+          bots.unshift(result.bot);selected=result.bot;botId=result.bot.id;tab='overview';
+          const secret=el('div',{class:'nib-secret'},el('b',{},'Token de acesso — copie agora'),el('p',{class:'nib-muted'},'Este segredo é exibido somente uma vez. Guarde-o no ambiente seguro do seu backend.'),el('code',{},result.token),button('Copiar token',()=>navigator.clipboard.writeText(result.token).then(()=>toast('Token copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn nib-btn-primary'));
+          main.append(secret);toast('Bot criado com sucesso.');draw();
+        }catch(err){toast(err.message||'Não consegui criar o bot.',{error:true});submit.disabled=false;submit.textContent='Criar aplicativo';}
+      });
+      main.append(form);
+    };
+    const drawBot=(main)=>{
+      if(!selected)return;
+      const b=selected;
+      const nav=el('nav',{class:'nib-tabs'},...[
+        ['overview','Visão geral','activity'],['profile','Perfil','user'],['commands','Comandos','code-2'],['permissions','Permissões','shield-check'],['dms','Mensagens diretas','message-circle'],['install','Adicionar à Room','plus']
+      ].map(([id,label,ico])=>el('button',{type:'button',class:'nib-tab'+(tab===id?' active':''),onclick:()=>{tab=id;draw();}},icon(ico),label)));
+      main.append(el('div',{class:'nib-page-head nib-bot-heading'},el('div',{class:'nib-bot-identity'},avatar(b),el('div',{},el('div',{class:'nib-title-line'},el('h1',{},b.name),pill('BOT','nib-bot-tag'),b.verified?pill('Verificado','is-verified'):null,b.business?pill('Empresarial','is-business'):null),el('p',{class:'nib-muted'},'@'+b.username+' · '+(b.bio||'Sem bio cadastrada')))),el('div',{class:'nib-status-wrap'},status(b),el('small',{class:'nib-muted'},'Presença atualizada pelo backend'))),nav);
+      if(tab==='overview') drawOverview(main,b);
+      if(tab==='profile') drawProfile(main,b);
+      if(tab==='commands') drawCommands(main,b);
+      if(tab==='permissions') drawPermissions(main,b);
+      if(tab==='dms') drawDms(main,b);
+      if(tab==='install') drawInstall(main,b);
+    };
+    const drawOverview=(main,b)=>{
+      const metrics=el('div',{class:'nib-metrics'},...[
+        ['Comandos',String(b.commands.length),'code-2'],['Permissões',String(b.grantedScopes.length),'shield-check'],['Estado',b.online?'Online':'Offline','activity']
+      ].map(([label,value,ico])=>el('div',{class:'nib-metric'},iconBox(ico),el('small',{},label),el('b',{},value))));
+      const runtime=section('Infraestrutura','O bot pode executar em um serviço separado, como Render.',el('div',{class:'nib-runtime'},el('div',{},el('b',{},b.runtimeUrl||'Backend ainda não configurado'),el('p',{class:'nib-muted'},'O NIB envia eventos assinados para /nib/events/command.')),pill(b.runtimeUrl?'Configurado':'Pendente',b.runtimeUrl?'is-online':'is-offline')));
+      const actions=el('div',{class:'nib-action-grid'},button('Gerenciar comandos',()=>{tab='commands';draw();}),button('Configurar permissões',()=>{tab='permissions';draw();}),button('Adicionar a uma Room',()=>{tab='install';draw();}));
+      main.append(metrics,runtime,section('Acesso rápido','',actions));
+    };
+    const drawProfile=(main,b)=>{
+      const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
+      const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),field('URL da foto',avatarUrl),field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));
+      form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('PATCH','/api/bots/'+b.id,{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Perfil atualizado.');draw();}catch(err){toast(err.message||'Falha ao salvar perfil.',{error:true});}});
+      main.append(section('Identidade do bot','A foto aparece ao lado do nome nas mensagens e no diretório de aplicativos.',form));
+    };
+    const drawCommands=(main,b)=>{
+      const name=input('status'),desc=input('Mostra o estado operacional do serviço');
+      const form=el('form',{class:'nib-inline-form'},field('Nome do comando',name),field('Descrição',desc),button('Adicionar comando',null,'nib-btn nib-btn-primary'));
+      form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('POST','/api/bots/'+b.id+'/commands',{name:name.value,description:desc.value,responseType:'card'});selected.commands.push(r.command);toast('Comando criado.');draw();}catch(err){toast(err.message||'Falha ao criar comando.',{error:true});}});
+      const rows=el('div',{class:'nib-command-list'},...b.commands.map(c=>el('article',{class:'nib-command-row'},el('div',{},el('b',{},'/'+c.name),el('p',{class:'nib-muted'},c.description||'Sem descrição')),pill(c.enabled?'Publicado':'Desativado',c.enabled?'is-online':'is-offline'),button('Testar',async()=>{if(busy)return;busy=true;const wait=el('div',{class:'nib-processing'},el('span',{class:'nib-shimmer-dot'}),el('b',{class:'nib-shimmer-text'},b.name+' está processando...'));main.append(wait);try{const r=await api('POST','/api/bots/'+b.id+'/execute',{command:c.name});wait.remove();toast('Comando processado.');if(r.result&&r.result.message)main.append(section('Resposta do bot','',el('div',{class:'nib-card-response'},String(r.result.message))));}catch(err){wait.remove();toast(err.message||'O bot não respondeu.',{error:true});}finally{busy=false;}},'nib-btn nib-btn-small'),button('Excluir',async()=>{if(!confirm('Excluir o comando /'+c.name+'?'))return;try{await api('DELETE','/api/bots/'+b.id+'/commands/'+c.id);selected.commands=selected.commands.filter(x=>x.id!==c.id);draw();}catch(err){toast(err.message||'Falha ao excluir.',{error:true});}},'nib-btn nib-btn-small nib-btn-danger'))));
+      main.append(section('Criar comando','Comandos são publicados com nome, descrição e podem ser executados pelo backend do bot.',form),section('Comandos publicados',b.commands.length?'Teste o processamento no backend configurado.':'Nenhum comando criado ainda.',rows));
+    };
+    const drawPermissions=(main,b)=>{
+      const chosen=new Set();const checks=el('div',{class:'nib-scope-list'},...scopes.map(([id,label,desc])=>{const box=h('input',{type:'checkbox',value:id});box.checked=b.grantedScopes.includes(id);box.disabled=box.checked;box.addEventListener('change',()=>box.checked?chosen.add(id):chosen.delete(id));return el('label',{class:'nib-scope'},box,el('span',{},el('b',{},label),el('small',{},desc)),pill(['finance.read','business.read'].includes(id)?'Análise especial':'Solicitação','nib-neutral'));}));
+      const send=button('Solicitar permissões selecionadas',async()=>{if(!chosen.size)return toast('Selecione ao menos uma permissão.',{error:true});try{await api('POST','/api/bots/'+b.id+'/permissions',{scopes:[...chosen]});toast('Solicitação enviada para análise.');}catch(err){toast(err.message||'Falha ao solicitar permissões.',{error:true});}},'nib-btn nib-btn-primary');
+      main.append(section('Permissões concedidas e solicitadas','Permissões sensíveis exigem análise. As já concedidas ficam bloqueadas para evitar pedidos duplicados.',checks),send);
+    };
+    const drawInstall=(main,b)=>{
+      const room=input('ID da Room'),checks=el('div',{class:'nib-scope-list'});
+      const chosen=new Set(['rooms.read','messages.send','commands.use']);
+      for(const [id,label,desc] of scopes.slice(0,10)){const box=h('input',{type:'checkbox',value:id});box.checked=chosen.has(id);box.addEventListener('change',()=>box.checked?chosen.add(id):chosen.delete(id));checks.append(el('label',{class:'nib-scope'},box,el('span',{},el('b',{},label),el('small',{},desc))));}
+      main.append(section('Adicionar bot a uma Room','Informe o identificador da Room e selecione somente os acessos necessários.',el('div',{class:'nib-form'},field('Room ID',room),checks,button('Enviar solicitação',async()=>{if(!room.value.trim())return toast('Informe o ID da Room.',{error:true});try{await api('POST','/api/bots/'+b.id+'/permissions',{roomId:room.value.trim(),scopes:[...chosen]});toast('Solicitação enviada. A Room só receberá o bot após aprovação.');}catch(err){toast(err.message||'Falha ao solicitar acesso.',{error:true});}},'nib-btn nib-btn-primary'))));
+    };
+    const drawDms=(main,b)=>{
+      const chat=el('div',{class:'nib-chat'});
+      const messages=el('div',{class:'nib-chat-messages'});
+      const form=el('form',{class:'nib-chat-compose'}),compose=input('Escreva uma mensagem para o bot…');
+      form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));
+      const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?'Você':b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
+      form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms',{text:compose.value});dmMessages.push(r.message);compose.value='';paint();messages.scrollTop=messages.scrollHeight;}catch(err){toast(err.message||'O bot não pode receber DMs sem a permissão correspondente.',{error:true});}});
+      chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada com o bot. Para receber e responder mensagens, habilite dm.receive e dm.send.',chat));
+      api('GET','/api/bots/'+b.id+'/dms').then(r=>{dmMessages=r.messages||[];paint();}).catch(()=>{});
+    };
+    const drawReviews=async(main)=>{
+      main.append(el('div',{class:'nib-page-head'},el('span',{class:'nib-eyebrow'},'CONTROLE DE CONFIANÇA'),el('h1',{},'Análise de permissões'),el('p',{class:'nib-muted'},'Solicitações sensíveis e de acesso global aguardando revisão do Super Admin.')));
+      try{const r=await api('GET','/api/bots/reviews');main.append(section('Solicitações pendentes','',el('div',{class:'nib-review-list'},...(r.reviews||[]).filter(x=>x.status==='pending').map(x=>el('article',{class:'nib-review'},el('b',{},x.bot?x.bot.name:'Bot removido'),el('p',{class:'nib-muted'},x.scopes.join(' · ')),button('Aprovar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:true});toast('Permissões aprovadas.');draw();},'nib-btn nib-btn-primary'),button('Recusar',async()=>{await api('POST','/api/bots/reviews/'+x.id,{approved:false});toast('Solicitação recusada.');draw();},'nib-btn nib-btn-danger'))))));}
+      catch(err){main.append(empty('Área restrita','Somente o Super Admin pode analisar estas solicitações.'));}
+    };
+    const draw=()=>renderList();
+    try{
+      const result=await api('GET','/api/bots');bots=result.bots||[];
+      if(botId)selected=bots.find(b=>b.id===botId)||null;
+      if(!selected&&bots.length&&tab!=='create')selected=bots[0];
+      if(tab==='reviews')selected=null;
+      draw();
+    }catch(err){body.append(empty('Não foi possível carregar o NIB Studio',err.message||'Tente novamente.'));}
+    return root;
+  };
+
+  P['scup-code'] = () => {
+    const root=el('div',{class:'nib-studio-screen nib-coming-soon'});
+    root.append(el('header',{class:'nib-topbar'},el('a',{class:'nib-brand',href:'#/nib-studio'},icon('arrow-left'),el('span',{},'ScupCode')),pill('Em breve','nib-coming-tag'),button('Sair',goHome,'nib-exit')),
+      el('main',{class:'nib-coming-content'},icon('code-2'),el('span',{class:'nib-eyebrow'},'AMBIENTE DE DESENVOLVIMENTO'),el('h1',{},'ScupCode'),el('p',{class:'nib-muted'},'Um ambiente próprio para desenvolver, testar e publicar integrações e aplicações conectadas à Nairbo e ao NIB.'),el('div',{class:'nib-coming-features'},pill('Editor de código'),pill('Ambientes de teste'),pill('Deploy e logs'))));
+    return root;
+  };
+})();
