@@ -542,6 +542,14 @@ function createServer(cfg) {
       if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
       if (botParts[4] === 'commands' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.addCommand(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts[4] === 'commands' && botParts[5] && botParts.length === 6 && m === 'DELETE') return bots.removeCommand(user, botId, botParts[5]) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Comando não encontrado.' });
+      if (botParts[4] === 'install' && m === 'POST') {
+        const body = await readJson(req, res, 4096); if (!body) return;
+        const roomId = String(body.roomId || '');
+        const room = social.ai.botRooms(user.id).find(item => item.id === roomId);
+        if (!room) return sendJson(res, 403, { error:'Você precisa fazer parte da Room para adicionar um bot.' });
+        if (!['owner','admin'].includes(room.role)) return sendJson(res, 403, { error:'Somente o dono ou um administrador da Room pode autorizar bots.' });
+        const result = bots.install(user, botId, roomId, body.scopes); return sendJson(res, result.status, result);
+      }
       if (botParts[4] === 'permissions' && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.requestScopes(user, botId, body.scopes, body.roomId || ''); return sendJson(res, result.status, result); }
       if (botParts[4] === 'dms' && botParts.length === 5 && m === 'GET') { const messages = bots.dms(user, botId); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
       if (botParts[4] === 'dms' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, botId, body.text); return sendJson(res, result.status, result); }
