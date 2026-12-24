@@ -121,7 +121,7 @@
     }
     async function botInstallSheet() {
       try {
-        const result = await api('GET', '/api/bots');
+        const result = await api('GET', '/api/bots/catalog');
         const bots = result.bots || [];
         if (!bots.length) { toast('Crie um bot no NIB Studio antes de adicioná-lo.', { action: { label:'Abrir NIB Studio', href:'#/nib-studio' } }); return; }
         const overlay = h('div', { class:'nib-permission-backdrop' });
