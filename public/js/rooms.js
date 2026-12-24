@@ -121,13 +121,13 @@
     }
     async function botInstallSheet() {
       try {
-        const result = await api('GET', '/api/bots/catalog');
-        const bots = result.bots || [];
-        if (!bots.length) { toast('Crie um bot no NIB Studio antes de adicioná-lo.', { action: { label:'Abrir NIB Studio', href:'#/nib-studio' } }); return; }
+        const [result, installedResult] = await Promise.all([api('GET', '/api/bots/catalog'),api('GET','/api/rooms/'+room.id+'/bots')]);
+        const bots = result.bots || [], installedBots = installedResult.bots || [];
+        if (!bots.length && !installedBots.length) { toast('Ainda não há bots disponíveis. Crie um no NIB Studio.'); return; }
         const overlay = h('div', { class:'nib-permission-backdrop' });
         const close = () => overlay.remove();
         const sheet = h('section', { class:'nib-permission-sheet', role:'dialog', 'aria-modal':'true', 'aria-label':'Autorizar bot na Room' });
-        const select = h('select', { class:'input', 'aria-label':'Selecionar bot' }, bots.map((bot) => h('option', { value:bot.id, text:bot.name+' · @'+bot.username })));
+        const select = h('select', { class:'input', 'aria-label':'Selecionar bot', disabled:!bots.length }, bots.map((bot) => h('option', { value:bot.id, text:bot.name+' · @'+bot.username })));
         const requested = [['rooms.read','Visualizar esta Room'],['messages.read','Ler mensagens'],['messages.send','Enviar mensagens'],['commands.use','Executar comandos'],['dm.receive','Receber mensagens diretas'],['dm.send','Responder mensagens diretas'],['members.read','Consultar membros'],['members.invite','Convidar membros'],['messages.manage','Gerenciar mensagens'],['rooms.manage','Gerenciar a Room']];
         const chosen = new Set(['rooms.read','messages.read','messages.send','commands.use']);
         const checks = h('div', { class:'nib-permission-checks' });
@@ -136,12 +136,14 @@
           input.addEventListener('change', () => input.checked ? chosen.add(scope) : chosen.delete(scope));
           checks.append(h('label', { class:'nib-permission-check' }, input, h('span', { text:label })));
         }
-        const apply = h('button', { type:'button', class:'btn btn-primary', text:'Autorizar e adicionar bot', onclick:async()=>{
+        const apply = h('button', { type:'button', class:'btn btn-primary', text:'Autorizar e adicionar bot', disabled:!bots.length, onclick:async()=>{
           apply.disabled=true;apply.textContent='Autorizando…';
           try { const response=await api('POST','/api/bots/'+select.value+'/install',{roomId:room.id,scopes:[...chosen]});toast(response.pending&&response.pending.length?'Bot adicionado. Permissões sensíveis enviadas para análise.':'Bot adicionado à Room.');close(); }
           catch(error){toast(error.message||'Não foi possível adicionar o bot.',{error:true});apply.disabled=false;apply.textContent='Autorizar e adicionar bot';}
         }});
-        sheet.append(h('div',{class:'nib-sheet-grabber'}),h('div',{class:'nib-sheet-head'},h('div',{},h('span',{class:'nib-eyebrow',text:'NIB · AUTORIZAÇÃO'}),h('h2',{text:'Adicionar bot à Room'}),h('p',{class:'muted',text:'Escolha o aplicativo e revise os acessos antes de autorizar.'})),h('button',{type:'button',class:'icon-btn','aria-label':'Fechar',onclick:close},icon('x'))),h('div',{class:'nib-sheet-bot'},icon('bot'),select),h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Permissões solicitadas'}),h('span',{class:'muted',text:room.name})),checks,h('p',{class:'nib-sheet-note'},icon('shield-check'),' Acesso a DMs, dados de membros, moderação, gestão, convites e dados empresariais exige análise adicional. Você pode revogar o acesso nas configurações da Room.'),apply);
+        const installedList=h('div',{class:'nib-installed-list'});
+        if(installedBots.length){for(const bot of installedBots){const row=h('div',{class:'nib-installed-room'},h('span',{},h('b',{text:bot.name}),h('small',{class:'muted',text:'@'+bot.username})),h('button',{type:'button',class:'btn btn-small',text:'Remover',onclick:async()=>{if(!confirm('Remover '+bot.name+' desta Room?'))return;try{await api('DELETE','/api/rooms/'+room.id+'/bots/'+bot.id);row.remove();toast('Acesso do bot revogado.');}catch(error){toast(error.message||'Não consegui remover o bot.',{error:true});}}}));installedList.append(row);}}else installedList.append(h('p',{class:'muted',text:'Nenhum bot instalado nesta Room.'}));
+        sheet.append(h('div',{class:'nib-sheet-grabber'}),h('div',{class:'nib-sheet-head'},h('div',{},h('span',{class:'nib-eyebrow',text:'NIB · AUTORIZAÇÃO'}),h('h2',{text:'Adicionar bot à Room'}),h('p',{class:'muted',text:'Escolha o aplicativo e revise os acessos antes de autorizar.'})),h('button',{type:'button',class:'icon-btn','aria-label':'Fechar',onclick:close},icon('x'))),h('div',{class:'nib-sheet-bot'},icon('bot'),select),h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Bots já instalados'}),h('span',{class:'muted',text:room.name})),installedList,h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Permissões solicitadas'})),checks,h('p',{class:'nib-sheet-note'},icon('shield-check'),' Acesso a DMs, dados de membros, moderação, gestão, convites e dados empresariais exige análise adicional. Você pode revogar o acesso aqui ou nas configurações da Room.'),apply);
         overlay.append(sheet);overlay.addEventListener('click',(event)=>{if(event.target===overlay)close();});document.body.append(overlay);
       } catch (error) { oops(error); }
     }
