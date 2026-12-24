@@ -69,3 +69,44 @@ test('NIB Studio: DMs respeitam a configuração de privacidade e os escopos',as
     assert.equal((await directory.json()).bots.length,0);
   } finally { await s.close(); }
 });
+
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createBotsStore } = require('../src/bots');
+
+test('NIB Studio: instalação em Room, revisão sensível, DMs e revogação',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nib-store-'));
+  try {
+    const owner={id:'owner-1',name:'Dono do bot'};
+    const roomAdmin={id:'room-admin',name:'Admin da Room'};
+    const superAdmin={id:'super-admin',name:'Super Admin'};
+    const member={id:'member-1',name:'Membro'};
+    const users=new Map([[owner.id,owner],[roomAdmin.id,roomAdmin],[superAdmin.id,superAdmin],[member.id,member]]);
+    const store=createBotsStore(dir,{users,isSuperAdmin:user=>user.id===superAdmin.id});
+    const created=store.create(owner,{name:'Room Helper',username:'room-helper'});
+    assert.equal(created.status,201);
+    const roomId='abcdef0123456789';
+    const installed=store.install(roomAdmin,created.bot.id,roomId,['rooms.read','commands.use','dm.receive','dm.send']);
+    assert.equal(installed.status,201);
+    assert.equal(installed.installed,true);
+    assert.deepEqual(installed.pending,['dm.receive','dm.send']);
+    assert.equal(store.directory('').length,0);
+    assert.ok(store.runtimeConfigForRoom(created.bot.id,roomId));
+    const approved=store.review(superAdmin,installed.request.id,true);
+    assert.equal(approved.status,200);
+    assert.equal(store.directory('').length,1);
+    const incoming=store.addDm(member,created.bot.id,'Olá, bot!');
+    assert.equal(incoming.status,201);
+    const reply=store.replyAsOwner(owner,created.bot.id,incoming.message.id,'Olá! Como posso ajudar?');
+    assert.equal(reply.status,201);
+    assert.equal(store.dms(owner,created.bot.id).length,2);
+    assert.equal(store.uninstallFromRoom(created.bot.id,roomId).status,200);
+    assert.equal(store.runtimeConfigForRoom(created.bot.id,roomId),null);
+  } finally {
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});
