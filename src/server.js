@@ -502,6 +502,11 @@ function createServer(cfg) {
     if (pathname === '/api/bots/reviews' && m === 'GET') {
       const reviews = bots.reviews(user); return reviews ? sendJson(res, 200, { reviews }) : sendJson(res, 403, { error: 'Acesso restrito ao Super Admin.' });
     }
+    if (pathname === '/api/bots/verification' && m === 'GET') { const requests = bots.verificationReviews(user); return requests ? sendJson(res, 200, { requests }) : sendJson(res, 403, { error:'Acesso restrito ao Super Admin.' }); }
+    const verificationParts = pathname.split('/');
+    if (verificationParts[1] === 'api' && verificationParts[2] === 'bots' && verificationParts[3] === 'verification' && verificationParts[4] && m === 'POST') { const body = await readJson(req, res, 2048); if (!body) return; const result = bots.reviewVerification(user, verificationParts[4], body.approved === true); return sendJson(res, result.status, result); }
+    const requestVerificationParts = pathname.split('/');
+    if (requestVerificationParts[1] === 'api' && requestVerificationParts[2] === 'bots' && /^[a-f0-9]{16}$/.test(requestVerificationParts[3] || '') && requestVerificationParts[4] === 'verification' && m === 'POST') { const body = await readJson(req, res, 2048); if (!body) return; const result = bots.requestVerification(user, requestVerificationParts[3], body.reason); return sendJson(res, result.status, result); }
     const reviewParts = pathname.split('/');
     if (reviewParts[1] === 'api' && reviewParts[2] === 'bots' && reviewParts[3] === 'reviews' && reviewParts[4] && m === 'POST') {
       const body = await readJson(req, res, 2048); if (!body) return;
