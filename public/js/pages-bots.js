@@ -25,7 +25,7 @@
   const section = (title,desc,content) => el('section',{class:'nib-panel'},el('div',{class:'nib-section-head'},el('div',{},el('h2',{},title),desc?el('p',{class:'nib-muted'},desc):null)),content);
   const pill = (label,kind='') => el('span',{class:'nib-pill '+kind},label);
   const iconBox = (name) => el('span',{class:'nib-icon-box'},icon(name));
-  const avatar = (bot) => bot.avatar ? el('img',{class:'nib-avatar',src:bot.avatar,alt:''}) : el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot'));
+  const avatar = (bot) => { if(!bot.avatar)return el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot')); const img=h('img',{class:'nib-avatar',src:bot.avatar,alt:''});img.addEventListener('error',()=>img.replaceWith(el('span',{class:'nib-avatar nib-avatar-fallback'},icon('bot'))));return img; };
   const empty = (title,desc) => el('div',{class:'nib-empty'},icon('bot'),el('b',{},title),el('p',{class:'nib-muted'},desc));
   const goHome = () => { location.hash='#/'; };
   const status = (bot) => bot.online ? pill('Online','is-online') : pill('Offline','is-offline');
@@ -58,7 +58,7 @@
       const avatarUrl=input('https://.../avatar.png','url'),runtime=input('https://seu-bot.onrender.com','url'),business=h('input',{type:'checkbox'});
       const form=el('form',{class:'nib-panel nib-form'},
         field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
-        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),S.user&&S.user.admin?field('Bot Business Empresarial',business,'Disponível somente para o Super Admin.'):null,
+        field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),field('Bot Business Empresarial',business,'Disponível somente para o Super Admin. A solicitação é validada pelo servidor.'),
         button('Criar aplicativo',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{
         e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;submit.textContent='Criando…';
