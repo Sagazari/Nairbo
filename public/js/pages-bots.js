@@ -75,7 +75,7 @@
       if(!selected)return;
       const b=selected;
       const nav=el('nav',{class:'nib-tabs'},...[
-        ['overview','Visão geral','activity'],['profile','Perfil','user'],['commands','Comandos','code-2'],['permissions','Permissões','shield-check'],['dms','Mensagens diretas','message-circle'],['install','Adicionar à Room','plus']
+        ['overview','Visão geral','activity'],['profile','Perfil','user'],['commands','Comandos','code-2'],['permissions','Permissões','shield-check'],['dms','Mensagens diretas','message-circle'],['install','Adicionar à Room','plus'],['settings','Configurações','settings']
       ].map(([id,label,ico])=>el('button',{type:'button',class:'nib-tab'+(tab===id?' active':''),onclick:()=>{tab=id;draw();}},icon(ico),label)));
       main.append(el('div',{class:'nib-page-head nib-bot-heading'},el('div',{class:'nib-bot-identity'},avatar(b),el('div',{},el('div',{class:'nib-title-line'},el('h1',{},b.name),pill('BOT','nib-bot-tag'),b.verified?el('span',{class:'nib-pill is-verified'},icon('badge-check'),' Verificado'):null,b.business?el('span',{class:'nib-pill is-business'},icon('wrench'),' Empresarial'):null),el('p',{class:'nib-muted'},'@'+b.username+' · '+(b.bio||'Sem bio cadastrada')))),el('div',{class:'nib-status-wrap'},status(b),el('small',{class:'nib-muted'},'Presença atualizada pelo backend'))),nav);
       if(tab==='overview') drawOverview(main,b);
@@ -83,7 +83,7 @@
       if(tab==='commands') drawCommands(main,b);
       if(tab==='permissions') drawPermissions(main,b);
       if(tab==='dms') drawDms(main,b);
-      if(tab==='install') drawInstall(main,b);
+      if(tab==='install') drawInstall(main,b);\n      if(tab==='settings') drawSettings(main,b);
     };
     const drawOverview=(main,b)=>{
       const metrics=el('div',{class:'nib-metrics'},...[
@@ -124,8 +124,14 @@
       form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
       const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?'Você':b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
       form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms',{text:compose.value});dmMessages.push(r.message);compose.value='';paint();messages.scrollTop=messages.scrollHeight;}catch(err){toast(err.message||'O bot não pode receber DMs sem a permissão correspondente.',{error:true});}});
-      chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada com o bot. Para receber e responder mensagens, habilite dm.receive e dm.send.',chat));
+      chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada de teste com o bot. Para atender usuários, habilite dm.receive e dm.send.',chat),button('Explorar bots por nome',()=>{location.hash='#/bot-directory';},'nib-btn'));
       api('GET','/api/bots/'+b.id+'/dms').then(r=>{dmMessages=r.messages||[];paint();}).catch(()=>{});
+    };
+    const drawSettings=(main,b)=>{
+      const current=b.settings||{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true};
+      const options=[['allowInvites','Permitir convites','Permite que o bot envie convites quando tiver a permissão necessária.'],['allowDm','Permitir mensagens diretas','Aceita novas conversas privadas com usuários.'],['showStatus','Exibir status online','Mostra a presença do bot no perfil e nos diretórios.'],['allowRoomAdd','Permitir adição a Rooms','Permite receber solicitações para entrar em salas.']];
+      const checks=el('div',{class:'nib-scope-list'},...options.map(([key,label,desc])=>{const box=h('input',{type:'checkbox'});box.checked=current[key]!==false;return el('label',{class:'nib-scope'},box,el('span',{},el('b',{},label),el('small',{},desc)));}));
+      main.append(section('Privacidade e convites','Essas preferências não substituem as permissões concedidas pela Nairbo ou pelos administradores das Rooms.',checks),button('Salvar configurações',async()=>{const values={};[...checks.querySelectorAll('input')].forEach((box,i)=>values[options[i][0]]=box.checked);try{const r=await api('PATCH','/api/bots/'+b.id,{settings:values});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Configurações salvas.');}catch(err){toast(err.message||'Falha ao salvar configurações.',{error:true});}},'nib-btn nib-btn-primary'));
     };
     const drawReviews=async(main)=>{
       main.append(el('div',{class:'nib-page-head'},el('span',{class:'nib-eyebrow'},'CONTROLE DE CONFIANÇA'),el('h1',{},'Análise de permissões'),el('p',{class:'nib-muted'},'Solicitações sensíveis e de acesso global aguardando revisão do Super Admin.')));
@@ -143,6 +149,25 @@
     return root;
   };
 
+  P['bot-directory'] = async () => {
+    const root=el('div',{class:'nib-studio-screen nib-directory-screen'});
+    const top=el('header',{class:'nib-topbar'},el('a',{class:'nib-brand',href:'#/nib-studio', 'aria-label':'Voltar ao NIB Studio'},icon('arrow-left'),el('span',{},'Diretório de bots')),pill('NIB','nib-neutral'),button('Sair',goHome,'nib-exit'));
+    const body=el('div',{class:'nib-directory-layout'}),list=el('aside',{class:'nib-directory-list'}),chat=el('main',{class:'nib-directory-chat'});
+    const search=input('Pesquisar por nome ou identificador');search.addEventListener('input',()=>loadList());
+    let active=null,messages=[];
+    const drawChat=()=>{
+      if(!active){chat.replaceChildren(empty('Escolha um bot','Pesquise pelo nome e abra uma conversa privada.'));return;}
+      const history=el('div',{class:'nib-chat-messages'});
+      history.replaceChildren(...messages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?'Você':active.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
+      const compose=input('Mensagem para @'+active.username);
+      const form=el('form',{class:'nib-chat-compose'},compose,button('Enviar',null,'nib-btn nib-btn-primary'));form.querySelector('button').type='submit';
+      form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bot-directory/'+active.id+'/dms',{text:compose.value});messages.push(r.message);compose.value='';drawChat();}catch(err){toast(err.message||'Este bot não aceita mensagens diretas.',{error:true});}});
+      chat.replaceChildren(el('div',{class:'nib-directory-chat-head'},avatar(active),el('div',{},el('b',{},active.name),el('small',{},'@'+active.username+' · '+(active.online?'Online':'Offline'))),status(active)),history,form);
+      history.scrollTop=history.scrollHeight;
+    };
+    const loadList=async()=>{try{const r=await api('GET','/api/bot-directory?q='+encodeURIComponent(search.value));list.replaceChildren(search,...(r.bots||[]).map(b=>el('button',{type:'button',class:'nib-directory-bot'+(active&&active.id===b.id?' active':''),onclick:async()=>{active=b;const d=await api('GET','/api/bot-directory/'+b.id+'/dms');messages=d.messages||[];loadList();drawChat();}},avatar(b),el('span',{},el('b',{},b.name),el('small',{},'@'+b.username)),status(b))));if(!(r.bots||[]).length)list.append(empty('Nenhum bot encontrado','Tente outro nome ou identificador.'));}catch(err){list.replaceChildren(empty('Diretório indisponível',err.message||'Tente novamente.'));}};
+    body.append(list,chat);root.append(top,body);await loadList();drawChat();return root;
+  };
   P['scup-code'] = () => {
     const root=el('div',{class:'nib-studio-screen nib-coming-soon'});
     root.append(el('header',{class:'nib-topbar'},el('a',{class:'nib-brand',href:'#/nib-studio'},icon('arrow-left'),el('span',{},'ScupCode')),pill('Em breve','nib-coming-tag'),button('Sair',goHome,'nib-exit')),
