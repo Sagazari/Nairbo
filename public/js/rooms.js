@@ -77,6 +77,14 @@
     let room;
     try { room = await api('GET', `/api/rooms/${encodeURIComponent(roomId)}?channel=${encodeURIComponent(wanted || '')}`); }
     catch (e) { return page('Salas', L.card(null, L.emptyState('lock', 'Sala indisponível', e.message, L.btn('Ver minhas salas', { kind: 'primary', onclick: () => ctx.go('salas') })))); }
+    let roomBots = [];
+    const mergeBotMembers = (target) => {
+      target.memberList = [...(target.memberList || []).filter((m) => !m.bot), ...roomBots.map((bot) => ({
+        ...bot, bot:true, role:'member', presence:{status:bot.online?'online':'offline'}
+      }))];
+    };
+    try { roomBots = (await api('GET', `/api/rooms/${roomId}/bots`)).bots || []; } catch { roomBots = []; }
+    mergeBotMembers(room);
 
     const root = h('div', { class: 'discord workspace-room' }); root.dataset.title = room.name;
     const rail = h('nav', { class: 'd-rail', 'aria-label': 'Suas salas' });
@@ -101,6 +109,8 @@
       const q = `?channel=${encodeURIComponent(room.channel)}${force ? '' : '&rev=' + room.rev}`;
       const next = await api('GET', base + q);
       if (next.unchanged) return;
+      try { roomBots = (await api('GET', base + '/bots')).bots || []; } catch { /* mantém os bots já carregados */ }
+      mergeBotMembers(next);
       const chBefore = JSON.stringify(channel()) + JSON.stringify(room.perms);
       room = next; paint(chBefore !== JSON.stringify(channel()) + JSON.stringify(room.perms));
     }
@@ -158,9 +168,28 @@
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Membros', title: 'Membros', onclick: () => root.classList.toggle(matchMedia('(max-width: 1180px)').matches ? 'show-members' : 'hide-members') }, icon('users')));
     }
+    function botProfileCard(bot) {
+      const screen=h('div',{class:'pf-screen',role:'dialog','aria-modal':'true','aria-label':'Perfil de '+bot.name});
+      const close=()=>{screen.remove();document.body.classList.remove('profile-screen-open');document.removeEventListener('keydown',onKey);};
+      const onKey=(event)=>{if(event.key==='Escape')close();};
+      const banner=h('div',{class:'pf-banner'});
+      if(bot.banner)banner.append(h('img',{src:bot.banner,alt:''}));
+      const ava=avatar(bot,'xl');ava.classList.add('pf-ava');
+      const body=h('div',{class:'pf-body'},ava,
+        h('div',{class:'pf-name'},h('b',{text:bot.name}),h('span',{class:'tag',text:'BOT'}),bot.verified?badge():null),
+        h('div',{class:'muted pf-pron',text:'@'+bot.username}),
+        bot.bio?h('p',{class:'pf-bio',text:bot.bio}):null,
+        h('div',{class:'bot-profile-presence'},h('i',{class:'presence-dot is-'+(bot.online?'online':'offline')}),bot.online?'Online':'Offline'),
+        bot.business?h('span',{class:'tag'},icon('wrench'),' Empresarial'):null);
+      const box=h('div',{class:'pf-card pf-full-card bot-profile-card'},banner,body);
+      const closeButton=h('button',{type:'button',class:'pf-screen-close','aria-label':'Fechar perfil',onclick:close},icon('x'));
+      screen.append(h('header',{class:'pf-screen-head'},h('span',{text:'Perfil do bot'}),closeButton),box);
+      screen.addEventListener('click',(event)=>{if(event.target===screen)close();});
+      document.body.classList.add('profile-screen-open');document.body.append(screen);document.addEventListener('keydown',onKey);closeButton.focus();
+    }
     function paintMembers() {
       const groups = ['owner', 'admin', 'mod', 'member'].map((role) => [role, room.memberList.filter((m) => m.role === role)]).filter(([, l]) => l.length);
-      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role, role: 'button', tabindex: '0', onclick: () => window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
+      people.replaceChildren(...groups.map(([role, list]) => h('div', {}, h('div', { class: 'd-cat-head' }, h('span', { text: `${ROLES[role]} · ${list.length}` })), list.map((m) => h('div', { class: 'd-person role-' + role + (m.bot?' d-person-bot':''), role: 'button', tabindex: '0', onclick: () => m.bot ? botProfileCard(m) : window.Profile && window.Profile.card(m.id) }, avatar(m, 'sm'), h('i', { class: 'presence-dot is-' + ((m.presence && m.presence.status) || 'offline'), title: ((m.presence && m.presence.status) || 'offline') }), h('span', {}, m.name, m.bot ? h('span',{class:'tag bot-member-tag',text:'BOT'}) : null, m.verified ? badge() : null, m.premium && window.Profile ? window.Profile.premiumIcon() : null), role === 'owner' ? icon('crown') : null)))),
         room.perms.invite ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => settings('convidar') }, icon('user-plus'), 'Convidar') : null);
     }
 
