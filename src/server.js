@@ -539,6 +539,7 @@ function createServer(cfg) {
       }
     }
     // NIB Studio: bots, comandos, análise de permissões e mensagens diretas.
+    if (pathname === '/api/bots/catalog' && m === 'GET') return sendJson(res, 200, { bots:bots.catalog(url.searchParams.get('q') || '') });
     if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
     if (pathname === '/api/bots' && m === 'POST') {
       const body = await readJson(req, res, 8192); if (!body) return;
