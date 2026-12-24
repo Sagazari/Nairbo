@@ -119,11 +119,38 @@
           room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
         h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', {}, S.user.name, S.user.verified ? badge() : null), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
     }
+    async function botInstallSheet() {
+      try {
+        const result = await api('GET', '/api/bots');
+        const bots = result.bots || [];
+        if (!bots.length) { toast('Crie um bot no NIB Studio antes de adicioná-lo.', { action: { label:'Abrir NIB Studio', href:'#/nib-studio' } }); return; }
+        const overlay = h('div', { class:'nib-permission-backdrop' });
+        const close = () => overlay.remove();
+        const sheet = h('section', { class:'nib-permission-sheet', role:'dialog', 'aria-modal':'true', 'aria-label':'Autorizar bot na Room' });
+        const select = h('select', { class:'input', 'aria-label':'Selecionar bot' }, bots.map((bot) => h('option', { value:bot.id, text:bot.name+' · @'+bot.username })));
+        const requested = [['rooms.read','Visualizar esta Room'],['messages.read','Ler mensagens'],['messages.send','Enviar mensagens'],['commands.use','Executar comandos'],['dm.receive','Receber mensagens diretas'],['dm.send','Responder mensagens diretas'],['members.read','Consultar membros'],['members.invite','Convidar membros'],['messages.manage','Gerenciar mensagens'],['rooms.manage','Gerenciar a Room']];
+        const chosen = new Set(['rooms.read','messages.read','messages.send','commands.use']);
+        const checks = h('div', { class:'nib-permission-checks' });
+        for (const [scope,label] of requested) {
+          const input = h('input', { type:'checkbox', value:scope }); input.checked = chosen.has(scope);
+          input.addEventListener('change', () => input.checked ? chosen.add(scope) : chosen.delete(scope));
+          checks.append(h('label', { class:'nib-permission-check' }, input, h('span', { text:label })));
+        }
+        const apply = h('button', { type:'button', class:'btn btn-primary', text:'Autorizar e adicionar bot', onclick:async()=>{
+          apply.disabled=true;apply.textContent='Autorizando…';
+          try { const response=await api('POST','/api/bots/'+select.value+'/install',{roomId:room.id,scopes:[...chosen]});toast(response.pending&&response.pending.length?'Bot adicionado. Permissões sensíveis enviadas para análise.':'Bot adicionado à Room.');close(); }
+          catch(error){toast(error.message||'Não foi possível adicionar o bot.',{error:true});apply.disabled=false;apply.textContent='Autorizar e adicionar bot';}
+        }});
+        sheet.append(h('div',{class:'nib-sheet-grabber'}),h('div',{class:'nib-sheet-head'},h('div',{},h('span',{class:'nib-eyebrow',text:'NIB · AUTORIZAÇÃO'}),h('h2',{text:'Adicionar bot à Room'}),h('p',{class:'muted',text:'Escolha o aplicativo e revise os acessos antes de autorizar.'})),h('button',{type:'button',class:'icon-btn','aria-label':'Fechar',onclick:close},icon('x'))),h('div',{class:'nib-sheet-bot'},icon('bot'),select),h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Permissões solicitadas'}),h('span',{class:'muted',text:room.name})),checks,h('p',{class:'nib-sheet-note'},icon('shield-check'),' Acesso a dados financeiros, gestão e convites exige análise adicional. Você pode revogar o acesso nas configurações da Room.'),apply);
+        overlay.append(sheet);overlay.addEventListener('click',(event)=>{if(event.target===overlay)close();});document.body.append(overlay);
+      } catch (error) { oops(error); }
+    }
     function paintHead() {
       const c = channel();
       head.replaceChildren(
         h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
         h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
+        room.perms.manageRoom ? h('button', { class:'icon-btn', type:'button', 'aria-label':'Adicionar bot', title:'Adicionar bot', onclick:botInstallSheet }, icon('bot')) : null,
         h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
         c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
