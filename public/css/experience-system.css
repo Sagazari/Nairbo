@@ -1,0 +1,51 @@
+/* Nairbo Experience System — progressive, non-invasive global polish. */
+:root{
+  --nx-accent:#e85b22;
+  --nx-ease:cubic-bezier(.2,.72,.2,1);
+  --nx-ring:0 0 0 3px rgba(232,91,34,.17);
+}
+html{scroll-behavior:smooth;scroll-padding-top:5rem}
+body{text-rendering:optimizeLegibility}
+::selection{background:rgba(232,91,34,.24)}
+:focus-visible{outline:2px solid var(--nx-accent)!important;outline-offset:3px!important}
+button,a,[role=button]{-webkit-tap-highlight-color:transparent}
+button:disabled,[aria-disabled=true]{cursor:not-allowed}
+a{text-underline-offset:4px}
+button,.btn,.cta,[role=button]{touch-action:manipulation}
+.btn,.cta,.btn-primary,.btn-dark,.btn-ghost,.btn-google{
+  transition:transform .22s var(--nx-ease),background-color .22s,border-color .22s,box-shadow .22s,color .22s;
+}
+.btn:hover,.cta:hover,.btn-primary:hover,.btn-dark:hover,.btn-ghost:hover,.btn-google:hover{transform:translateY(-2px)}
+.btn:active,.cta:active,.btn-primary:active,.btn-dark:active,.btn-ghost:active,.btn-google:active{transform:translateY(0) scale(.985)}
+.panel,.stat,.tool-card,.wallet-card,.note-card,.shortcut,.room-card,.pf-card,
+.card,.sc,.pc,.ps,.preview,.auth-card,.ban-card,.cards>article,.cards>div{
+  transition:border-color .24s,box-shadow .24s,transform .24s var(--nx-ease),background-color .24s;
+}
+[data-nx-spotlight]{position:relative;isolation:isolate;overflow:hidden}
+[data-nx-spotlight]::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  background:radial-gradient(380px circle at var(--nx-x,50%) var(--nx-y,50%),rgba(232,91,34,.105),transparent 68%);
+  transition:opacity .25s;
+}
+[data-nx-spotlight]:hover::before{opacity:1}
+[data-nx-reveal]{opacity:0;transform:translateY(14px);transition:opacity .65s var(--nx-ease),transform .65s var(--nx-ease);transition-delay:var(--nx-delay,0ms)}
+[data-nx-reveal].nx-visible{opacity:1;transform:none}
+[data-nx-magnetic]{will-change:transform}
+.nx-kicker,.kicker,.eyebrow{letter-spacing:.11em;text-transform:uppercase}
+input,select,textarea,.input{transition:border-color .18s,box-shadow .18s,background-color .18s}
+input:focus,select:focus,textarea:focus,.input:focus{border-color:var(--nx-accent)!important;box-shadow:var(--nx-ring)!important;outline:0}
+.card:hover,.sc:hover,.ps:hover,.cards>article:hover,.cards>div:hover{border-color:rgba(232,91,34,.38)}
+.auth-card .btn-primary{box-shadow:0 8px 22px rgba(232,91,34,.15)}
+.hero h1,.auth-copy h1,.page-head h1{text-wrap:balance}
+.hero .acts .btn:first-child,.hero .acts .cta{box-shadow:0 8px 24px rgba(232,91,34,.14)}
+#main{isolation:isolate}
+#main .panel,#main .stat,#main .tool-card,#main .wallet-card,#main .note-card,#main .shortcut,#main .room-card{border-color:var(--line)}
+#main .panel:hover,#main .tool-card:hover,#main .wallet-card:hover,#main .note-card:hover,#main .shortcut:hover,#main .room-card:hover{border-color:var(--line-strong);box-shadow:0 12px 34px rgba(0,0,0,.06)}
+#main .btn-primary{box-shadow:0 7px 18px rgba(232,91,34,.12)}
+@keyframes nx-page-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:760px){[data-nx-magnetic]{transform:none!important}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  [data-nx-reveal]{opacity:1;transform:none}
+  [data-nx-magnetic]{transform:none!important;will-change:auto}
+}
