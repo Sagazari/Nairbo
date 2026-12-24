@@ -42,7 +42,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     if (Object.values(state.bots).some(b => b.username === username)) return { status:409, error:'Esse identificador já está em uso.' };
     const token = 'nib_' + crypto.randomBytes(32).toString('base64url');
     const secret = crypto.randomBytes(32).toString('base64url');
-    const now = Date.now(), id = newId(16);
+    const now = Date.now(), id = newId(8);
     const bot = {
       id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeUrl(body.avatar),
       verified:false, business:Boolean(body.business && isSuperAdmin(user)), settings:{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
@@ -86,7 +86,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const immediate=requested.filter(s=>!sensitive.has(s));const review=requested.filter(s=>sensitive.has(s));
     b.rooms=[...new Set([...(b.rooms||[]),rid])];b.roomScopes=b.roomScopes||{};b.roomOwners=b.roomOwners||{};b.roomOwners[rid]=user.id;b.roomScopes[rid]=[...new Set([...(b.roomScopes[rid]||[]),...immediate])];
     b.grantedScopes=[...new Set([...b.grantedScopes,...immediate])];
-    let request=null;if(review.length){request={id:newId(16),botId:id,ownerId:user.id,roomId:rid,scopes:review,status:'pending',createdAt:Date.now(),reviewedAt:null};state.reviews.unshift(request);b.requestedScopes=[...new Set([...b.requestedScopes,...review])];}
+    let request=null;if(review.length){request={id:newId(8),botId:id,ownerId:user.id,roomId:rid,scopes:review,status:'pending',createdAt:Date.now(),reviewedAt:null};state.reviews.unshift(request);b.requestedScopes=[...new Set([...b.requestedScopes,...review])];}
     b.updatedAt=Date.now();save();return{status:201,installed:true,roomId:rid,granted:immediate,pending:review,request};
   }
   function requestScopes(user,id,scopes,roomId=''){
@@ -94,7 +94,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     if(roomId && b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};
     const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
     if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão válida.'};
-    const review={id:newId(16),botId:id,ownerId:user.id,roomId:clean(roomId,40),scopes:requested,status:'pending',createdAt:Date.now(),reviewedAt:null};
+    const review={id:newId(8),botId:id,ownerId:user.id,roomId:clean(roomId,40),scopes:requested,status:'pending',createdAt:Date.now(),reviewedAt:null};
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
   }
   function reviews(user){if(!isSuperAdmin(user))return null;return state.reviews.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
@@ -103,7 +103,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
     if(b.verified)return{status:409,error:'Este bot já está verificado.'};
     if(state.verificationRequests.some(x=>x.botId===id&&x.status==='pending'))return{status:409,error:'Já existe uma solicitação de verificação em análise.'};
-    const request={id:newId(16),botId:id,ownerId:user.id,reason:clean(reason,500),status:'pending',createdAt:Date.now(),reviewedAt:null};state.verificationRequests.unshift(request);save();return{status:201,request};
+    const request={id:newId(8),botId:id,ownerId:user.id,reason:clean(reason,500),status:'pending',createdAt:Date.now(),reviewedAt:null};state.verificationRequests.unshift(request);save();return{status:201,request};
   }
   function verificationReviews(user){if(!isSuperAdmin(user))return null;return state.verificationRequests.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
   function reviewVerification(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode verificar bots.'};const r=state.verificationRequests.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.verified=true;b.updatedAt=Date.now();}save();return{status:200,request:r};}
@@ -114,13 +114,13 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   function addDm(user,id,text){
     const b=state.bots[id];if(!b||!b.grantedScopes.includes('dm.receive')||b.settings?.allowDm===false)return{status:403,error:'Este bot não está autorizado a receber DMs.'};
     const body=clean(text,4000);if(!body)return{status:400,error:'Escreva uma mensagem.'};
-    const item={id:newId(16),botId:id,userId:user.id,author:'user',userName:users?.get(user.id)?.name||user.name||'Usuário',text:body,createdAt:Date.now()};
+    const item={id:newId(8),botId:id,userId:user.id,author:'user',userName:users?.get(user.id)?.name||user.name||'Usuário',text:body,createdAt:Date.now()};
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
   function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}
   function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}
   function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}
-  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
+  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(8),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
   return { create,list,directory,catalog,findByUsername,get,update,remove,addCommand,removeCommand,install,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
