@@ -524,7 +524,7 @@ function createServer(cfg) {
       if (!memberRoom) return sendJson(res, 403, { error:'Você não participa desta Room.' });
       if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
       if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
-        const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).replace(/^\\/+/, '').toLowerCase();
+        const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).split('/').pop().toLowerCase();
         if (!L.apiKey.take('room-bot:'+botId).ok) return sendJson(res, 429, { error:'Limite de comandos do bot atingido.' });
         const config = bots.runtimeConfigForRoom(botId, roomId);
         if (!config) return sendJson(res, 403, { error:'Este bot não recebeu autorização para comandos nesta Room.' });
@@ -582,7 +582,7 @@ function createServer(cfg) {
         const body = await readJson(req, res, 8192); if (!body) return;
         const config = bots.runtimeConfig(user, botId); if (!config) return sendJson(res, 404, { error:'Bot não encontrado.' });
         if (!config.grantedScopes.includes('commands.use')) return sendJson(res, 403, { error:'Permissão commands.use não concedida.' });
-        const command = String(body.command || '').replace(/^\\/+/, '').toLowerCase();
+        const command = String(body.command || '').split('/').pop().toLowerCase();
         const definition = config.commands.find(item => item.name === command && item.enabled);
         if (!definition) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
         let endpoint; try { endpoint = new URL('/nib/events/command', config.runtimeUrl); } catch { return sendJson(res, 503, { error:'Configure a URL HTTPS do backend do bot.' }); }
