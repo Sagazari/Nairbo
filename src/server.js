@@ -593,7 +593,7 @@ function createServer(cfg) {
     const botId = botParts[3] || '';
     if (botParts[1] === 'api' && botParts[2] === 'bots' && /^[a-f0-9]{16}$/.test(botId)) {
       if (botParts.length === 4 && m === 'GET') { const bot = bots.get(user, botId); return bot ? sendJson(res, 200, { bot }) : sendJson(res, 404, { error: 'Bot não encontrado.' }); }
-      if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 2 * 1024 * 1024); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
+      if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 3 * 1024 * 1024); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
       if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
       if (botParts.length === 6 && botParts[4] === 'credentials' && botParts[5] === 'reset' && m === 'POST') { const result=bots.resetCredentials(user,botId); return sendJson(res,result.status,result); }
       if (botParts[4] === 'rooms' && botParts[5] && botParts.length === 6 && m === 'DELETE') { const result=bots.uninstall(user,botId,botParts[5]); return sendJson(res,result.status,result); }
