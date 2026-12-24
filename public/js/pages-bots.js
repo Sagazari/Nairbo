@@ -44,7 +44,8 @@
       const sidebar=el('aside',{class:'nib-sidebar'},el('div',{class:'nib-sidebar-title'},'Seus aplicativos'),
         ...bots.map(b=>el('button',{type:'button',class:'nib-bot-nav'+(selected&&selected.id===b.id?' active':''),onclick:()=>{location.hash='#/nib-studio/'+b.id;}},
           avatar(b),el('span',{class:'nib-bot-nav-copy'},el('b',{},b.name),el('small',{},'@'+b.username)),status(b))),
-        button('+ Criar bot',()=>{botId='';selected=null;tab='create';draw();},'nib-btn nib-btn-primary'),\n        button('Analisar solicitações',()=>{selected=null;tab='reviews';draw();},'nib-btn'),
+        button('+ Criar bot',()=>{botId='';selected=null;tab='create';draw();},'nib-btn nib-btn-primary'),
+        button('Analisar solicitações',()=>{selected=null;tab='reviews';draw();},'nib-btn'),
         el('div',{class:'nib-sidebar-foot'},icon('shield-check'),el('span',{},'Permissões com controle e auditoria')));
       const main=el('main',{class:'nib-main'});
       body.replaceChildren(sidebar,main);
@@ -59,13 +60,13 @@
       const form=el('form',{class:'nib-panel nib-form'},
         field('Nome do bot',name),field('Identificador',username,'Letras minúsculas, números e hífen.'),
         field('Bio',bio),field('URL da foto de perfil',avatarUrl),field('Backend HTTPS',runtime,'Endpoint público do serviço que processará os comandos.'),field('Bot Business Empresarial',business,'Disponível somente para o Super Admin. A solicitação é validada pelo servidor.'),
-        button('Criar aplicativo',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
+        button('Criar aplicativo',null,'nib-btn nib-btn-primary'));
+      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{
         e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;submit.textContent='Criando…';
         try{
           const result=await api('POST','/api/bots',{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value,business:business.checked});
           bots.unshift(result.bot);selected=result.bot;botId=result.bot.id;freshToken=result.token;freshSigningSecret=result.signingSecret;tab='overview';
-          const secret=el('div',{class:'nib-secret'},el('b',{},'Token de acesso — copie agora'),el('p',{class:'nib-muted'},'Este segredo é exibido somente uma vez. Guarde-o no ambiente seguro do seu backend.'),el('code',{},result.token),button('Copiar token',()=>navigator.clipboard.writeText(result.token).then(()=>toast('Token copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn nib-btn-primary'));
           toast('Bot criado com sucesso. Guarde o token exibido no painel.');draw();
         }catch(err){toast(err.message||'Não consegui criar o bot.',{error:true});submit.disabled=false;submit.textContent='Criar aplicativo';}
       });
@@ -74,6 +75,7 @@
     const drawBot=(main)=>{
       if(!selected)return;
       const b=selected;
+      if(freshToken){const secretPanel=el('div',{class:'nib-secret'},el('b',{},'Credenciais do bot — copie agora'),el('p',{class:'nib-muted'},'O token e o segredo de assinatura aparecem somente nesta criação. Guarde ambos no ambiente seguro do backend externo.'),el('small',{class:'nib-muted'},'Token de acesso'),el('code',{},freshToken),button('Copiar token',()=>navigator.clipboard.writeText(freshToken).then(()=>toast('Token copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn nib-btn-primary'),el('small',{class:'nib-muted'},'Segredo HMAC-SHA256'),el('code',{},freshSigningSecret),button('Copiar segredo',()=>navigator.clipboard.writeText(freshSigningSecret).then(()=>toast('Segredo copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn'));main.append(secretPanel);freshToken='';freshSigningSecret='';}
       const nav=el('nav',{class:'nib-tabs'},...[
         ['overview','Visão geral','activity'],['profile','Perfil','user'],['commands','Comandos','code-2'],['permissions','Permissões','shield-check'],['dms','Mensagens diretas','message-circle'],['install','Adicionar à Room','plus'],['settings','Configurações','settings']
       ].map(([id,label,ico])=>el('button',{type:'button',class:'nib-tab'+(tab===id?' active':''),onclick:()=>{tab=id;draw();}},icon(ico),label)));
@@ -83,7 +85,8 @@
       if(tab==='commands') drawCommands(main,b);
       if(tab==='permissions') drawPermissions(main,b);
       if(tab==='dms') drawDms(main,b);
-      if(tab==='install') drawInstall(main,b);\n      if(tab==='settings') drawSettings(main,b);
+      if(tab==='install') drawInstall(main,b);
+      if(tab==='settings') drawSettings(main,b);
     };
     const drawOverview=(main,b)=>{
       const metrics=el('div',{class:'nib-metrics'},...[
@@ -95,13 +98,15 @@
     };
     const drawProfile=(main,b)=>{
       const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
-      const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),field('URL da foto',avatarUrl),field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
+      const form=el('form',{class:'nib-panel nib-form'},field('Nome público',name),field('Identificador',username),field('Bio',bio),field('URL da foto',avatarUrl),field('Backend HTTPS',runtime),button('Salvar alterações',null,'nib-btn nib-btn-primary'));
+      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('PATCH','/api/bots/'+b.id,{name:name.value,username:username.value,bio:bio.value,avatar:avatarUrl.value,runtimeUrl:runtime.value});selected=r.bot;bots=bots.map(x=>x.id===b.id?r.bot:x);toast('Perfil atualizado.');draw();}catch(err){toast(err.message||'Falha ao salvar perfil.',{error:true});}});
       main.append(section('Identidade do bot','A foto aparece ao lado do nome nas mensagens e no diretório de aplicativos.',form),section('Verificação oficial','O selo é concedido após análise da Nairbo. Não é automático.',button(b.verified?'Bot verificado':'Solicitar verificação',async()=>{const reason=prompt('Explique por que este bot deve ser verificado:')||'';if(!reason.trim())return;try{await api('POST','/api/bots/'+b.id+'/verification',{reason});toast('Solicitação enviada para análise.');}catch(err){toast(err.message||'Não consegui solicitar a verificação.',{error:true});}},'nib-btn nib-btn-primary')));
     };
     const drawCommands=(main,b)=>{
       const name=input('status'),desc=input('Mostra o estado operacional do serviço');
-      const form=el('form',{class:'nib-inline-form'},field('Nome do comando',name),field('Descrição',desc),button('Adicionar comando',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
+      const form=el('form',{class:'nib-inline-form'},field('Nome do comando',name),field('Descrição',desc),button('Adicionar comando',null,'nib-btn nib-btn-primary'));
+      form.querySelector('button').type='submit';
       form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api('POST','/api/bots/'+b.id+'/commands',{name:name.value,description:desc.value,responseType:'card'});selected.commands.push(r.command);toast('Comando criado.');draw();}catch(err){toast(err.message||'Falha ao criar comando.',{error:true});}});
       const rows=el('div',{class:'nib-command-list'},...b.commands.map(c=>el('article',{class:'nib-command-row'},el('div',{},el('b',{},'/'+c.name),el('p',{class:'nib-muted'},c.description||'Sem descrição')),pill(c.enabled?'Publicado':'Desativado',c.enabled?'is-online':'is-offline'),button('Testar',async()=>{if(busy)return;busy=true;const wait=el('div',{class:'nib-processing'},el('span',{class:'nib-shimmer-dot'}),el('b',{class:'nib-shimmer-text'},b.name+' está processando...'));main.append(wait);try{const r=await api('POST','/api/bots/'+b.id+'/execute',{command:c.name});wait.remove();toast('Comando processado.');if(r.result&&r.result.card){const card=r.result.card;main.append(section('Resposta do bot','',el('article',{class:'nib-card-response'},el('h3',{},String(card.title||b.name)),el('p',{},String(card.description||'')),...(Array.isArray(card.fields)?card.fields.slice(0,12).map(f=>el('div',{class:'nib-card-field'},el('b',{},String(f.name||'')),el('span',{},String(f.value||'')))):[]),card.footer?el('small',{},String(card.footer)):null)));}else if(r.result&&r.result.message)main.append(section('Resposta do bot','',el('div',{class:'nib-card-response'},String(r.result.message))));}catch(err){wait.remove();toast(err.message||'O bot não respondeu.',{error:true});}finally{busy=false;}},'nib-btn nib-btn-small'),button('Excluir',async()=>{if(!confirm('Excluir o comando /'+c.name+'?'))return;try{await api('DELETE','/api/bots/'+b.id+'/commands/'+c.id);selected.commands=selected.commands.filter(x=>x.id!==c.id);draw();}catch(err){toast(err.message||'Falha ao excluir.',{error:true});}},'nib-btn nib-btn-small nib-btn-danger'))));
       main.append(section('Criar comando','Comandos são publicados com nome, descrição e podem ser executados pelo backend do bot.',form),section('Comandos publicados',b.commands.length?'Teste o processamento no backend configurado.':'Nenhum comando criado ainda.',rows));
@@ -121,7 +126,8 @@
       const chat=el('div',{class:'nib-chat'});
       const messages=el('div',{class:'nib-chat-messages'});
       const form=el('form',{class:'nib-chat-compose'}),compose=input('Escreva uma mensagem para o bot…');
-      form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
+      form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));
+      form.querySelector('button').type='submit';
       const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?(m.userName||'Usuário'):b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
       form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms',{text:compose.value});dmMessages.push(r.message);compose.value='';paint();messages.scrollTop=messages.scrollHeight;}catch(err){toast(err.message||'O bot não pode receber DMs sem a permissão correspondente.',{error:true});}});
       chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada de teste com o bot. Para atender usuários, habilite dm.receive e dm.send.',chat),button('Explorar bots por nome',()=>{location.hash='#/bot-directory';},'nib-btn'));
