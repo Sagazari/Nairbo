@@ -115,7 +115,7 @@
       const room=input('ID da Room'),checks=el('div',{class:'nib-scope-list'});
       const chosen=new Set(['rooms.read','messages.send','commands.use']);
       for(const [id,label,desc] of scopes.slice(0,10)){const box=h('input',{type:'checkbox',value:id});box.checked=chosen.has(id);box.addEventListener('change',()=>box.checked?chosen.add(id):chosen.delete(id));checks.append(el('label',{class:'nib-scope'},box,el('span',{},el('b',{},label),el('small',{},desc))));}
-      main.append(section('Adicionar bot a uma Room','Informe o identificador da Room e selecione somente os acessos necessários.',el('div',{class:'nib-form'},field('Room ID',room),checks,button('Enviar solicitação',async()=>{if(!room.value.trim())return toast('Informe o ID da Room.',{error:true});try{await api('POST','/api/bots/'+b.id+'/permissions',{roomId:room.value.trim(),scopes:[...chosen]});toast('Solicitação enviada. A Room só receberá o bot após aprovação.');}catch(err){toast(err.message||'Falha ao solicitar acesso.',{error:true});}},'nib-btn nib-btn-primary'))));
+      main.append(section('Adicionar bot a uma Room','Informe o identificador da Room e selecione somente os acessos necessários.',el('div',{class:'nib-form'},field('Room ID',room),checks,button('Enviar solicitação',async()=>{if(!room.value.trim())return toast('Informe o ID da Room.',{error:true});try{await api('POST','/api/bots/'+b.id+'/install',{roomId:room.value.trim(),scopes:[...chosen]});toast('Bot adicionado à Room. Permissões sensíveis seguem para análise.');}catch(err){toast(err.message||'Falha ao solicitar acesso.',{error:true});}},'nib-btn nib-btn-primary'))));
     };
     const drawDms=(main,b)=>{
       const chat=el('div',{class:'nib-chat'});
