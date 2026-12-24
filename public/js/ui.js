@@ -79,6 +79,14 @@
   });
 
   Object.assign(PATHS, { 'disc-3':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 12h.01M12 6a6 6 0 016 6M12 17a5 5 0 01-5-5' });
+  Object.assign(PATHS, {
+    bot:'M8 8V6a4 4 0 018 0v2M5 9h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2zM9 14h.01M15 14h.01M9 17h6',
+    activity:'M3 12h4l3-8 4 16 3-8h4',
+    terminal:'M4 5l6 7-6 7M12 19h8',
+    command:'M8 5L3 12l5 7M16 5l5 7-5 7M14 3l-4 18',
+    server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01M12 7h5M12 17h5',
+    'circle-dot':'M12 12h.01M12 22a10 10 0 100-20 10 10 0 000 20z'
+  });
   function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
