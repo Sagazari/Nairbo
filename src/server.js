@@ -564,7 +564,7 @@ function createServer(cfg) {
         if (!endpoint) return sendJson(res, 503, { error:'Configure um backend HTTPS público, sem redirecionamentos para endereços privados.' });
         const event = { id:crypto.randomUUID(), type:'command.execute', botId, roomId, channelId:String(body.channelId || '').slice(0,12), command:command.name, args:body.args && typeof body.args === 'object' ? body.args : {}, user:{id:user.id,name:user.name}, createdAt:Date.now() };
         const raw=JSON.stringify(event), signature=crypto.createHmac('sha256',config.signingSecret).update(raw).digest('hex');
-        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(12000), redirect:'error'});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
+        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(30000), redirect:'error'});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
         catch(error){return sendJson(res,504,{error:'O bot não respondeu a tempo. Verifique o serviço externo.',detail:String(error.message||'').slice(0,160)});}
       }
     }
@@ -621,7 +621,7 @@ function createServer(cfg) {
         const event = { id:crypto.randomUUID(), type:'command.execute', botId, command:definition.name, args:body.args && typeof body.args === 'object' ? body.args : {}, roomId:String(body.roomId || '').slice(0,40), user:{ id:user.id, name:user.name }, createdAt:Date.now() };
         const raw = JSON.stringify(event); const signature = crypto.createHmac('sha256', config.signingSecret).update(raw).digest('hex');
         try {
-          const response = await fetch(endpoint, { method:'POST', headers:{ 'content-type':'application/json', 'x-nib-event-id':event.id, 'x-nib-signature':signature }, body:raw, signal:AbortSignal.timeout(12000) });
+          const response = await fetch(endpoint, { method:'POST', headers:{ 'content-type':'application/json', 'x-nib-event-id':event.id, 'x-nib-signature':signature }, body:raw, signal:AbortSignal.timeout(30000) });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) return sendJson(res, 502, { error:'O backend do bot respondeu com erro HTTP ' + response.status + '.', detail:String(result.error || '').slice(0,200) });
           return sendJson(res, 200, { ok:true, result, command:definition.name });
