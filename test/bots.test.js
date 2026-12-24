@@ -1,0 +1,71 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer, loadConfig } = require('../src/server');
+
+async function start() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nairbo-bots-'));
+  const server = createServer(loadConfig({ NODE_ENV:'test', DATA_DIR:dir, SESSION_SECRET:'test-secret-for-bots' }));
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  return { dir, server, base:'http://127.0.0.1:'+server.address().port, close:async()=>{await new Promise(resolve=>{server.closeAllConnections?.();server.close(resolve);});fs.rmSync(dir,{recursive:true,force:true});} };
+}
+const cookieOf = (response) => {
+  const raw = response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie') || ''];
+  return raw.map(x=>x.split(';')[0]).filter(Boolean).join('; ');
+};
+async function call(base,method,url,body,cookie,headers={}) {
+  return fetch(base+url,{method,headers:{...(body===undefined?{}:{'content-type':'application/json'}),...(cookie?{cookie}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
+}
+
+test('NIB Studio: cria bot, publica comandos e autentica runtime',async()=>{
+  const s=await start();
+  try {
+    const signup=await call(s.base,'POST','/api/auth/register',{name:'Bot Owner',password:'SenhaForte123'});
+    assert.equal(signup.status,201);
+    const cookie=cookieOf(signup);
+    const created=await call(s.base,'POST','/api/bots',{name:'Finance Assistant',username:'finance-assistant',bio:'Ajuda com relatórios.'},cookie);
+    assert.equal(created.status,201);
+    const data=await created.json();
+    assert.match(data.token,/^nib_/);
+    assert.ok(data.signingSecret);
+    assert.equal(data.bot.name,'Finance Assistant');
+    assert.equal('token' in data.bot,false);
+    const id=data.bot.id;
+    const command=await call(s.base,'POST','/api/bots/'+id+'/commands',{name:'/status',description:'Estado operacional',responseType:'card'},cookie);
+    assert.equal(command.status,201);
+    assert.equal((await command.json()).command.name,'status');
+    const invalid=await call(s.base,'POST','/api/bots/'+id+'/commands',{name:'comando com espaços'},cookie);
+    assert.equal(invalid.status,400);
+    const noAuth=await call(s.base,'POST','/api/bot-runtime/'+id+'/ping',{});
+    assert.equal(noAuth.status,401);
+    const ping=await call(s.base,'POST','/api/bot-runtime/'+id+'/ping',{},null,{authorization:'Bearer '+data.token});
+    assert.equal(ping.status,200);
+    assert.equal((await ping.json()).online,true);
+    const scope=await call(s.base,'POST','/api/bots/'+id+'/permissions',{scopes:['dm.receive','messages.send']},cookie);
+    assert.equal(scope.status,201);
+    const updated=await call(s.base,'PATCH','/api/bots/'+id,{bio:'Assistente atualizado',settings:{allowDm:false}},cookie);
+    assert.equal(updated.status,200);
+    assert.equal((await updated.json()).bot.settings.allowDm,false);
+    const listed=await call(s.base,'GET','/api/bots',undefined,cookie);
+    assert.equal((await listed.json()).bots.length,1);
+  } finally { await s.close(); }
+});
+
+test('NIB Studio: DMs respeitam a configuração de privacidade e os escopos',async()=>{
+  const s=await start();
+  try {
+    const signup=await call(s.base,'POST','/api/auth/register',{name:'Owner DM',password:'SenhaForte123'});
+    const cookie=cookieOf(signup);
+    const created=await call(s.base,'POST','/api/bots',{name:'Private Bot',username:'private-bot'},cookie);
+    const bot=(await created.json()).bot;
+    const denied=await call(s.base,'POST','/api/bots/'+bot.id+'/dms',{text:'Oi'},cookie);
+    assert.equal(denied.status,403);
+    const request=await call(s.base,'POST','/api/bots/'+bot.id+'/permissions',{scopes:['dm.receive']},cookie);
+    assert.equal(request.status,201);
+    const directory=await call(s.base,'GET','/api/bot-directory',undefined,cookie);
+    assert.equal((await directory.json()).bots.length,0);
+  } finally { await s.close(); }
+});
