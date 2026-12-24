@@ -50,7 +50,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.bots[id]=bot; save();
     return { status:201, bot:publicBot(bot), token, signingSecret:secret };
   }
-  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}\n  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
+  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}\n  function catalog(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.settings?.allowRoomAdd!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,100).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000)}));}
+  function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
   function get(user,id) { const b=state.bots[id]; return owns(user,b)?publicBot(b):null; }
   function update(user,id,body) {
     const b=state.bots[id]; if(!owns(user,b)) return {status:404,error:'Bot não encontrado.'};
@@ -72,7 +73,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   }
   function removeCommand(user,id,commandId){const b=state.bots[id];if(!owns(user,b))return false;const before=b.commands.length;b.commands=b.commands.filter(c=>c.id!==commandId);if(before===b.commands.length)return false;b.updatedAt=Date.now();save();return true;}
   function install(user,id,roomId,scopes){
-    const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
+    const b=state.bots[id];if(!b)return{status:404,error:'Bot não encontrado.'};
     const rid=clean(roomId,40);if(!rid)return{status:400,error:'Selecione uma Room.'};
     if(b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};
     const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão.'};
@@ -111,6 +112,6 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
   function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}\n  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
-  return { create,list,directory,findByUsername,get,update,remove,addCommand,removeCommand,install,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
+  return { create,list,directory,catalog,findByUsername,get,update,remove,addCommand,removeCommand,install,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
