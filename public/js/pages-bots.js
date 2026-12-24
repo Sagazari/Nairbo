@@ -122,7 +122,7 @@
       const messages=el('div',{class:'nib-chat-messages'});
       const form=el('form',{class:'nib-chat-compose'}),compose=input('Escreva uma mensagem para o bot…');
       form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));\n      form.querySelector('button').type='submit';
-      const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?'Você':b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
+      const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?(m.userName||'Usuário'):b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
       form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms',{text:compose.value});dmMessages.push(r.message);compose.value='';paint();messages.scrollTop=messages.scrollHeight;}catch(err){toast(err.message||'O bot não pode receber DMs sem a permissão correspondente.',{error:true});}});
       chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada de teste com o bot. Para atender usuários, habilite dm.receive e dm.send.',chat),button('Explorar bots por nome',()=>{location.hash='#/bot-directory';},'nib-btn'));
       api('GET','/api/bots/'+b.id+'/dms').then(r=>{dmMessages=r.messages||[];paint();}).catch(()=>{});
