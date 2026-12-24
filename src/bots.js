@@ -67,7 +67,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     if(body.username!==undefined){const v=clean(body.username,32).toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(v))return{status:400,error:'Identificador inválido.'};if(Object.values(state.bots).some(x=>x.id!==id&&x.username===v))return{status:409,error:'Identificador já utilizado.'};b.username=v;}
     b.updatedAt=Date.now();save();return{status:200,bot:publicBot(b)};
   }
-  function remove(user,id){const b=state.bots[id];if(!owns(user,b))return false;delete state.bots[id];state.reviews=state.reviews.filter(x=>x.botId!==id);state.dms=state.dms.filter(x=>x.botId!==id);save();return true;}
+  function remove(user,id){const b=state.bots[id];if(!owns(user,b))return false;delete state.bots[id];state.reviews=state.reviews.filter(x=>x.botId!==id);state.verificationRequests=state.verificationRequests.filter(x=>x.botId!==id);state.dms=state.dms.filter(x=>x.botId!==id);save();return true;}
+  function resetCredentials(user,id){const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};const token='nib_'+crypto.randomBytes(32).toString('base64url');const signingSecret=crypto.randomBytes(32).toString('base64url');b.tokenHash=hash(token);b.signingSecret=signingSecret;b.lastSeenAt=0;b.updatedAt=Date.now();save();return{status:200,token,signingSecret};}
   function addCommand(user,id,body){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
     const name=clean(body.name,32).toLowerCase().replace(/^\/+/, '');
@@ -125,6 +126,6 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}
   function replyAsOwner(user,id,messageId,text){const bot=state.bots[id];if(!owns(user,bot))return{status:404,error:'Bot não encontrado.'};if(!bot.grantedScopes.includes('dm.send')||bot.settings?.allowDm===false)return{status:403,error:'O bot ainda não possui permissão para responder DMs.'};return replyDm(bot,messageId,text);}
   function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(8),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
-  return { create,list,directory,catalog,findByUsername,get,update,remove,addCommand,removeCommand,install,uninstall,uninstallFromRoom,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,replyAsOwner,scopes:SCOPES,publicBot };
+  return { create,list,directory,catalog,findByUsername,get,update,remove,resetCredentials,addCommand,removeCommand,install,uninstall,uninstallFromRoom,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,replyAsOwner,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};

@@ -44,6 +44,15 @@ test('NIB Studio: cria bot, publica comandos e autentica runtime',async()=>{
     const ping=await call(s.base,'POST','/api/bot-runtime/'+id+'/ping',{},null,{authorization:'Bearer '+data.token});
     assert.equal(ping.status,200);
     assert.equal((await ping.json()).online,true);
+    const rotated=await call(s.base,'POST','/api/bots/'+id+'/credentials/reset',{},cookie);
+    assert.equal(rotated.status,200);
+    const credentials=await rotated.json();
+    assert.match(credentials.token,/^nib_/);
+    assert.ok(credentials.signingSecret);
+    const oldTokenPing=await call(s.base,'POST','/api/bot-runtime/'+id+'/ping',{},null,{authorization:'Bearer '+data.token});
+    assert.equal(oldTokenPing.status,401);
+    const newTokenPing=await call(s.base,'POST','/api/bot-runtime/'+id+'/ping',{},null,{authorization:'Bearer '+credentials.token});
+    assert.equal(newTokenPing.status,200);
     const scope=await call(s.base,'POST','/api/bots/'+id+'/permissions',{scopes:['dm.receive','messages.send']},cookie);
     assert.equal(scope.status,201);
     const updated=await call(s.base,'PATCH','/api/bots/'+id,{bio:'Assistente atualizado',settings:{allowDm:false}},cookie);
