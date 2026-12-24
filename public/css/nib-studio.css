@@ -132,3 +132,19 @@
 .nib-card-field{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}.nib-card-field span{color:var(--text-2);text-align:right}
 .nib-coming-content .nib-pill{padding:8px 11px}
 @media(max-width:760px){.nib-directory-layout{grid-template-columns:1fr;grid-template-rows:minmax(170px,32%) minmax(0,1fr)}.nib-directory-list{border-right:0;border-bottom:1px solid var(--line);padding:10px 12px}.nib-directory-chat{padding:12px}.nib-directory-chat>.nib-chat-messages{min-height:120px}}
+
+/* Painel inferior de consentimento para instalar um bot em uma Room. */
+.nib-permission-backdrop{position:fixed;z-index:10020;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,5,7,.58);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:nib-backdrop-in .18s ease-out}
+.nib-permission-sheet{width:min(100%,720px);max-height:min(88dvh,820px);overflow:auto;padding:10px 24px calc(22px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--surface);color:var(--text);box-shadow:0 -18px 70px rgba(0,0,0,.25);animation:nib-sheet-in .28s cubic-bezier(.2,.8,.2,1)}
+.nib-sheet-grabber{width:42px;height:4px;border-radius:99px;background:var(--text-3);opacity:.35;margin:2px auto 18px}
+.nib-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:18px}.nib-sheet-head h2{font-size:22px;letter-spacing:-.04em;margin:4px 0}.nib-sheet-head p{margin:0}
+.nib-sheet-bot{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);margin-bottom:17px}.nib-sheet-bot>.icon{color:var(--orange);width:22px;height:22px}.nib-sheet-bot select{flex:1;min-width:0}
+.nib-sheet-scope-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px;font-size:13px}
+.nib-permission-checks{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-bottom:15px}
+.nib-permission-check{display:flex;align-items:center;gap:9px;padding:11px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--text-2)}
+.nib-permission-check input{width:17px;height:17px;accent-color:var(--orange);flex:none}
+.nib-sheet-note{display:flex;align-items:flex-start;gap:8px;color:var(--text-3);font-size:11px;line-height:1.5;margin:14px 0 18px}.nib-sheet-note .icon{width:16px;height:16px;color:var(--orange);flex:none}
+.nib-permission-sheet>.btn{width:100%;min-height:50px;border-radius:999px;background:var(--orange);color:#1b1109;border:0;font-weight:750}
+@keyframes nib-backdrop-in{from{opacity:0}to{opacity:1}}@keyframes nib-sheet-in{from{transform:translateY(40px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@media(max-width:560px){.nib-permission-sheet{padding-left:17px;padding-right:17px}.nib-permission-checks{grid-template-columns:1fr}.nib-sheet-head h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.nib-permission-backdrop,.nib-permission-sheet{animation:none}}
