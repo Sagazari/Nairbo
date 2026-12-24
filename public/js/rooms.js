@@ -66,7 +66,7 @@
       L.pageHeader('Salas', 'Espaços com canais, membros e permissões. Convide qualquer pessoa que tenha conta.', [L.btn('Criar sala', { kind: 'primary', ico: 'plus', onclick: () => newRoom(ctx.go) })]),
       h('div', { class: 'rooms-summary' }, h('span', {}, h('b', { text: String(R.list.length) }), R.list.length === 1 ? ' sala' : ' salas'), R.invites.length ? h('span', { class: 'tag warn', text: R.invites.length === 1 ? '1 convite' : R.invites.length + ' convites' }) : null),
       R.invites.length ? L.card('Convites para você', inviteList(ctx.go, ctx.rerender)) : null,
-      R.list.length ? h('ul', { class: 'room-list' }, R.list.map((r) => h('li', {}, h('a', { class: 'room-row rip-host', href: '#/sala/' + r.id }, roomIcon(r, 'lg'), h('span', { class: 'room-txt' }, h('b', { text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' })), h('span', { class: 'room-stats' }, h('span', { title: 'Membros' }, icon('users'), `${r.members}`), h('span', { title: 'Canais' }, icon('hash'), `${r.channels.length}`), h('span', { class: 'tag', text: ROLES[r.role] })), icon('chevron')))))
+      R.list.length ? h('ul', { class: 'room-list' }, R.list.map((r) => h('li', {}, h('a', { class: 'room-row rip-host', href: '#/sala/' + r.id, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + r.id); } }, roomIcon(r, 'lg'), h('span', { class: 'room-txt' }, h('b', { text: r.name }), h('span', { class: 'muted', text: r.desc || 'Sem descrição' })), h('span', { class: 'room-stats' }, h('span', { title: 'Membros' }, icon('users'), `${r.members}`), h('span', { title: 'Canais' }, icon('hash'), `${r.channels.length}`), h('span', { class: 'tag', text: ROLES[r.role] })), icon('chevron')))))
         : L.card(null, L.emptyState('users', 'Nenhuma sala ainda', 'Crie a primeira sala, aceite um convite ou peça para a IA: "crie a sala Time com chat e anúncios".', L.btn('Criar sala', { kind: 'primary', onclick: () => newRoom(ctx.go) }))));
   };
 
@@ -107,14 +107,14 @@
     const run = async (fn) => { try { await fn(); await refresh(true); } catch (e) { oops(e); } };
 
     function paintRail() {
-      rail.replaceChildren(...R.list.map((r) => h('a', { class: 'd-server' + (r.id === room.id ? ' active' : ''), href: '#/sala/' + r.id, title: r.name, 'aria-label': r.name }, roomIcon(r))), h('button', { type: 'button', class: 'd-server d-add', title: 'Criar sala', 'aria-label': 'Criar sala', onclick: () => newRoom(ctx.go) }, icon('plus')));
+      rail.replaceChildren(...R.list.map((r) => h('a', { class: 'd-server' + (r.id === room.id ? ' active' : ''), href: '#/sala/' + r.id, title: r.name, 'aria-label': r.name, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + r.id); } }, roomIcon(r))), h('button', { type: 'button', class: 'd-server d-add', title: 'Criar sala', 'aria-label': 'Criar sala', onclick: () => newRoom(ctx.go) }, icon('plus')));
     }
     function paintSide() {
       const cats = new Map(); for (const c of room.channels) { if (!cats.has(c.category)) cats.set(c.category, []); cats.get(c.category).push(c); }
       side.replaceChildren(
         h('button', { type: 'button', class: 'd-title', onclick: () => settings('geral') }, h('b', { text: room.name }), icon('settings')),
         h('div', { class: 'd-scroll' }, [...cats].map(([cat, list]) => h('div', { class: 'd-cat' }, h('div', { class: 'd-cat-head' }, h('span', { text: cat }), room.perms.manageChannels ? h('button', { type: 'button', 'aria-label': 'Novo canal em ' + cat, onclick: () => channelForm(null, cat) }, icon('plus')) : null),
-          list.map((c) => [h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : '') + (c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? ' in-call' : ''), href: `#/sala/${room.id}/${c.id}` }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name })),
+          list.map((c) => [h('a', { class: 'd-ch' + (c.id === room.channel ? ' active' : '') + (c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? ' in-call' : ''), href: `#/sala/${room.id}/${c.id}`, onclick: (e) => { e.preventDefault(); ctx.go('sala/' + room.id + '/' + c.id); } }, icon(c.locked ? 'lock' : KINDS[c.kind][1]), h('span', { text: c.name })),
             c.kind === 'voz' && (voice[room.id + '-' + c.id] || []).length ? h('div', { class: 'd-voice-people', 'aria-label': 'Na chamada' }, voice[room.id + '-' + c.id].map((v) => h('div', { class: 'd-voice-person' }, avatar(v, 'sm'), h('span', { class: 'n' }, v.name, v.verified ? badge() : null)))) : null]))),
           room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
         h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', {}, S.user.name, S.user.verified ? badge() : null), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
