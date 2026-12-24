@@ -550,6 +550,7 @@ function createServer(cfg) {
       const roomId = roomBotsRoute[3];
       const memberRoom = social.ai.botRooms(user.id).find(item => item.id === roomId);
       if (!memberRoom) return sendJson(res, 403, { error:'Você não participa desta Room.' });
+      if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && !social.ai.canInRoom(user.id, roomId, 'send')) return sendJson(res, 403, { error:'Você não tem permissão para executar comandos nesta Room.' });
       if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
       if (roomBotsRoute.length === 6 && m === 'DELETE') { if (!['owner','admin'].includes(memberRoom.role)) return sendJson(res, 403, { error:'Somente o dono ou administrador pode remover bots.' }); const result=bots.uninstallFromRoom(roomBotsRoute[5],roomId); return sendJson(res,result.status,result); }
       if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
