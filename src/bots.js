@@ -33,7 +33,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     commands:b.commands.map(({ name, description, responseType, enabled }) => ({ name, description, responseType, enabled })),
     requestedScopes:b.requestedScopes, grantedScopes:b.grantedScopes, rooms:b.rooms || [],
     runtimeUrl:b.runtimeUrl, online:Boolean(b.settings?.showStatus!==false && b.lastSeenAt && Date.now()-b.lastSeenAt < 90_000),
-    lastSeenAt:b.lastSeenAt || null, createdAt:b.createdAt, updatedAt:b.updatedAt
+    lastSeenAt:b.settings?.showStatus===false?null:(b.lastSeenAt || null), createdAt:b.createdAt, updatedAt:b.updatedAt
   });
   function create(user, body) {
     if(body.business && !isSuperAdmin(user)) return { status:403, error:'Somente o Super Admin pode criar bots Business Empresariais.' };
@@ -53,7 +53,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     return { status:201, bot:publicBot(bot), token, signingSecret:secret };
   }
   function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }
-  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.settings?.showStatus!==false&&b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}
+  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.settings?.showStatus!==false&&b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.settings?.showStatus===false?null:(b.lastSeenAt||null)}));}
   function catalog(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.settings?.allowRoomAdd!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,100).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000)}));}
   function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
   function get(user,id) { const b=state.bots[id]; return owns(user,b)?publicBot(b):null; }
