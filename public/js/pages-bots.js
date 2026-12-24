@@ -135,6 +135,13 @@
       const chosen=new Set(['rooms.read','messages.send','commands.use']);
       for(const [id,label,desc] of scopes.slice(0,10)){const box=h('input',{type:'checkbox',value:id});box.checked=chosen.has(id);box.addEventListener('change',()=>box.checked?chosen.add(id):chosen.delete(id));checks.append(el('label',{class:'nib-scope'},box,el('span',{},el('b',{},label),el('small',{},desc))));}
       main.append(section('Adicionar bot a uma Room','Informe o identificador da Room e selecione somente os acessos necessários.',el('div',{class:'nib-form'},field('Room ID',room),checks,button('Enviar solicitação',async()=>{if(!room.value.trim())return toast('Informe o ID da Room.',{error:true});try{await api('POST','/api/bots/'+b.id+'/install',{roomId:room.value.trim(),scopes:[...chosen]});toast('Bot adicionado à Room. Permissões sensíveis seguem para análise.');}catch(err){toast(err.message||'Falha ao solicitar acesso.',{error:true});}},'nib-btn nib-btn-primary'))));
+      const installedRooms=el('div',{class:'nib-installed-list'},el('span',{class:'nib-muted'},'Carregando Rooms…'));
+      main.append(section('Rooms instaladas','Você pode revogar o acesso do bot a qualquer momento.',installedRooms));
+      api('GET','/api/rooms').then(result=>{
+        const names=new Map((result.rooms||[]).map(item=>[item.id,item.name]));
+        installedRooms.replaceChildren(...(b.rooms||[]).map(roomId=>el('div',{class:'nib-installed-room'},el('span',{},el('b',{},names.get(roomId)||'Room'),el('small',{class:'nib-muted'},roomId)),button('Remover',async()=>{try{await api('DELETE','/api/bots/'+b.id+'/rooms/'+roomId);selected.rooms=(selected.rooms||[]).filter(x=>x!==roomId);toast('Acesso revogado.');draw();}catch(err){toast(err.message||'Não consegui revogar o acesso.',{error:true});}},'nib-btn nib-btn-small nib-btn-danger'))));
+        if(!(b.rooms||[]).length)installedRooms.append(el('span',{class:'nib-muted'},'Este bot ainda não está em nenhuma Room.'));
+      }).catch(()=>installedRooms.replaceChildren(el('span',{class:'nib-muted'},'Não foi possível carregar as Rooms.')));
     };
     const drawDms=(main,b)=>{
       const inbox=el('div',{class:'nib-inbox'}),threads=el('aside',{class:'nib-inbox-threads'}),panel=el('div',{class:'nib-inbox-panel'});
