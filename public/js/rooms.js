@@ -152,7 +152,7 @@
       head.replaceChildren(
         h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
         h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
-        ['owner','admin'].includes(room.role) ? h('button', { class:'icon-btn', type:'button', 'aria-label':'Adicionar bot', title:'Adicionar bot', onclick:botInstallSheet }, icon('bot')) : null,
+        ['owner','admin'].includes(room.role) ? h('button', { class:'btn btn-small', type:'button', 'aria-label':'Adicionar bot', title:'Adicionar bot', onclick:botInstallSheet }, icon('bot'), ' Aplicar bot') : null,
         h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
         c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
