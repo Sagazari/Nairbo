@@ -1,5 +1,5 @@
 /* Nairbo conversion refresh — editorial minimalism with unmistakable orange actions. */
-:root{--nairbo-orange:#e85b24;--nairbo-orange-hover:#cf4818}
+:root{--nairbo-orange:#e34400;--nairbo-orange-hover:#c83b00}
 .btn.dk,.btn.or,.hero .btn.dk,.hero .btn.or,.sc .btn,.ps .btn,.end .btn.or,.acts .btn.dk{background:var(--nairbo-orange)!important;border-color:var(--nairbo-orange)!important;color:#fff!important;box-shadow:0 5px 16px rgba(232,91,36,.13)}
 .btn.dk:hover,.btn.or:hover,.sc .btn:hover,.ps .btn:hover{background:var(--nairbo-orange-hover)!important;border-color:var(--nairbo-orange-hover)!important;transform:translateY(-1px)}
 .btn.gh{background:transparent;border:1px solid var(--line);color:var(--ink)}
@@ -37,3 +37,18 @@
 .cn-brand img[hidden]{display:none}
 @media(max-width:820px){.auth{width:min(620px,calc(100% - 32px));grid-template-columns:1fr}.auth-brand{border:0;padding:12px 0 0}.auth-copy h1{font-size:clamp(34px,9vw,48px)}.auth-brand .preview{display:none}.auth-card{padding:22px}.auth-top{margin-bottom:8px}}
 @media(max-width:600px){.hero{padding-top:120px}.hero h1{font-size:clamp(42px,12vw,64px)}.hero .hrow{display:grid;gap:20px}.hero .acts{width:100%}.hero .acts .btn{flex:1;justify-content:center}.nav .nr .btn.dk{display:none}.auth{width:calc(100% - 28px)}}
+
+.growth-page{max-width:1080px;margin:0 auto;gap:16px}
+.growth-page>.page-head{margin-bottom:4px}
+.growth-page .panel{gap:14px}
+.growth-page .panel h2{font-size:19px;font-weight:600}
+.growth-page .panel>p{line-height:1.6}
+.growth-page textarea{resize:vertical;min-height:100px}
+.growth-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.growth-checks .check{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);min-width:0}
+.growth-checks .check input{margin-top:3px;accent-color:var(--nairbo-orange);flex:none}
+.growth-checks .check span{display:grid;gap:3px;font-size:13px;line-height:1.4}
+.growth-checks .check small{font-size:11px}
+.growth-page .page-actions{display:flex;gap:8px;flex-wrap:wrap}
+.growth-page .page-actions .btn{min-height:42px}
+@media(max-width:640px){.growth-checks{grid-template-columns:1fr}.growth-page .page-actions .btn{flex:1 1 auto}}
