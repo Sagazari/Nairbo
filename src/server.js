@@ -493,6 +493,50 @@ function createServer(cfg) {
     if (!user) { const ban = banFromSession(req); if (ban) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban }); return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' }); }
 
 
+    // NIB Studio: bots, comandos, análise de permissões e mensagens diretas.
+    if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
+    if (pathname === '/api/bots' && m === 'POST') {
+      const body = await readJson(req, res, 8192); if (!body) return;
+      const result = bots.create(user, body); return sendJson(res, result.status, result);
+    }
+    if (pathname === '/api/bots/reviews' && m === 'GET') {
+      const reviews = bots.reviews(user); return reviews ? sendJson(res, 200, { reviews }) : sendJson(res, 403, { error: 'Acesso restrito ao Super Admin.' });
+    }
+    const reviewParts = pathname.split('/');
+    if (reviewParts[1] === 'api' && reviewParts[2] === 'bots' && reviewParts[3] === 'reviews' && reviewParts[4] && m === 'POST') {
+      const body = await readJson(req, res, 2048); if (!body) return;
+      const result = bots.review(user, reviewParts[4], body.approved === true); return sendJson(res, result.status, result);
+    }
+    const botParts = pathname.split('/');
+    const botId = botParts[3] || '';
+    if (botParts[1] === 'api' && botParts[2] === 'bots' && /^[a-f0-9]{16}$/.test(botId)) {
+      if (botParts.length === 4 && m === 'GET') { const bot = bots.get(user, botId); return bot ? sendJson(res, 200, { bot }) : sendJson(res, 404, { error: 'Bot não encontrado.' }); }
+      if (botParts.length === 4 && m === 'PATCH') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.update(user, botId, body); return sendJson(res, result.status, result); }
+      if (botParts.length === 4 && m === 'DELETE') return bots.remove(user, botId) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Bot não encontrado.' });
+      if (botParts[4] === 'commands' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.addCommand(user, botId, body); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'commands' && botParts[5] && botParts.length === 6 && m === 'DELETE') return bots.removeCommand(user, botId, botParts[5]) ? sendJson(res, 200, { ok:true }) : sendJson(res, 404, { error:'Comando não encontrado.' });
+      if (botParts[4] === 'permissions' && m === 'POST') { const body = await readJson(req, res, 4096); if (!body) return; const result = bots.requestScopes(user, botId, body.scopes, body.roomId || ''); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'dms' && botParts.length === 5 && m === 'GET') { const messages = bots.dms(user, botId); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
+      if (botParts[4] === 'dms' && botParts.length === 5 && m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, botId, body.text); return sendJson(res, result.status, result); }
+      if (botParts[4] === 'execute' && m === 'POST') {
+        const body = await readJson(req, res, 8192); if (!body) return;
+        const config = bots.runtimeConfig(user, botId); if (!config) return sendJson(res, 404, { error:'Bot não encontrado.' });
+        if (!config.grantedScopes.includes('commands.use')) return sendJson(res, 403, { error:'Permissão commands.use não concedida.' });
+        const command = String(body.command || '').replace(/^\\/+/, '').toLowerCase();
+        const definition = config.commands.find(item => item.name === command && item.enabled);
+        if (!definition) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
+        let endpoint; try { endpoint = new URL('/nib/events/command', config.runtimeUrl); } catch { return sendJson(res, 503, { error:'Configure a URL HTTPS do backend do bot.' }); }
+        if (!config.runtimeUrl || endpoint.protocol !== 'https:') return sendJson(res, 503, { error:'O backend do bot precisa de uma URL HTTPS pública.' });
+        const event = { id:crypto.randomUUID(), type:'command.execute', botId, command:definition.name, args:body.args && typeof body.args === 'object' ? body.args : {}, roomId:String(body.roomId || '').slice(0,40), user:{ id:user.id, name:user.name }, createdAt:Date.now() };
+        const raw = JSON.stringify(event); const signature = crypto.createHmac('sha256', config.signingSecret).update(raw).digest('hex');
+        try {
+          const response = await fetch(endpoint, { method:'POST', headers:{ 'content-type':'application/json', 'x-nib-event-id':event.id, 'x-nib-signature':signature }, body:raw, signal:AbortSignal.timeout(12000) });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) return sendJson(res, 502, { error:'O backend do bot respondeu com erro HTTP ' + response.status + '.', detail:String(result.error || '').slice(0,200) });
+          return sendJson(res, 200, { ok:true, result, command:definition.name });
+        } catch (error) { return sendJson(res, 504, { error:'O bot não respondeu a tempo. Verifique o serviço externo.', detail:String(error.message || '').slice(0,160) }); }
+      }
+    }
     // Links de checkout configurados no servidor; nunca aceitar URLs do navegador.
     if (pathname === '/api/kiwify/checkout' && m === 'GET') {
       const plan = url.searchParams.get('plan');
