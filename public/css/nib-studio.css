@@ -178,3 +178,7 @@
 .nib-inbox-panel .nib-chat-messages{flex:1;min-height:0;margin:10px 0;border-radius:12px}
 .nib-inbox-panel .nib-chat-compose{border:1px solid var(--line);border-radius:12px;padding:8px}
 @media(max-width:760px){.nib-inbox{grid-template-columns:112px minmax(0,1fr);height:calc(100dvh - 390px);min-height:300px}.nib-inbox-threads{padding:6px}.nib-inbox-thread{flex-direction:column;align-items:center;text-align:center;padding:8px 3px}.nib-inbox-thread>span:nth-child(2){width:100%}.nib-inbox-thread small{max-width:90px}.nib-inbox-panel{padding:8px}.nib-inbox-panel .nib-chat-compose{flex-direction:column}.nib-inbox-panel .nib-chat-compose .nib-btn{width:100%}}
+
+.nib-installed-list{display:grid;gap:8px}
+.nib-installed-room{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.nib-installed-room>span{display:grid;gap:3px;min-width:0}.nib-installed-room b{font-size:12px}.nib-installed-room small{font-size:10px;overflow-wrap:anywhere}
