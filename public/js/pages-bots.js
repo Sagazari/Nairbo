@@ -137,15 +137,26 @@
       main.append(section('Adicionar bot a uma Room','Informe o identificador da Room e selecione somente os acessos necessários.',el('div',{class:'nib-form'},field('Room ID',room),checks,button('Enviar solicitação',async()=>{if(!room.value.trim())return toast('Informe o ID da Room.',{error:true});try{await api('POST','/api/bots/'+b.id+'/install',{roomId:room.value.trim(),scopes:[...chosen]});toast('Bot adicionado à Room. Permissões sensíveis seguem para análise.');}catch(err){toast(err.message||'Falha ao solicitar acesso.',{error:true});}},'nib-btn nib-btn-primary'))));
     };
     const drawDms=(main,b)=>{
-      const chat=el('div',{class:'nib-chat'});
-      const messages=el('div',{class:'nib-chat-messages'});
-      const form=el('form',{class:'nib-chat-compose'}),compose=input('Escreva uma mensagem para o bot…');
-      form.append(compose,button('Enviar',null,'nib-btn nib-btn-primary'));
-      form.querySelector('button').type='submit';
-      const paint=()=>messages.replaceChildren(...dmMessages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?(m.userName||'Usuário'):b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
-      form.addEventListener('submit',async e=>{e.preventDefault();if(!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms',{text:compose.value});dmMessages.push(r.message);compose.value='';paint();messages.scrollTop=messages.scrollHeight;}catch(err){toast(err.message||'O bot não pode receber DMs sem a permissão correspondente.',{error:true});}});
-      chat.append(messages,form);main.append(section('Mensagens diretas','Conversa privada de teste com o bot. Para atender usuários, habilite dm.receive e dm.send.',chat),button('Explorar bots por nome',()=>{location.hash='#/bot-directory';},'nib-btn'));
-      api('GET','/api/bots/'+b.id+'/dms').then(r=>{dmMessages=r.messages||[];paint();}).catch(()=>{});
+      const inbox=el('div',{class:'nib-inbox'}),threads=el('aside',{class:'nib-inbox-threads'}),panel=el('div',{class:'nib-inbox-panel'});
+      let all=[],selectedUserId='';
+      const paint=()=>{
+        const grouped=new Map();
+        for(const message of all){if(!grouped.has(message.userId))grouped.set(message.userId,[]);grouped.get(message.userId).push(message);}
+        const entries=[...grouped.entries()].sort((a,b)=>(b[1][b[1].length-1]?.createdAt||0)-(a[1][a[1].length-1]?.createdAt||0));
+        if(!grouped.has(selectedUserId))selectedUserId=entries[0]?.[0]||'';
+        threads.replaceChildren(...entries.map(([uid,messages])=>el('button',{type:'button',class:'nib-inbox-thread'+(uid===selectedUserId?' active':''),onclick:()=>{selectedUserId=uid;paint();}},el('span',{class:'nib-inbox-face'},icon('user')),el('span',{},el('b',{},messages.find(m=>m.author==='user')?.userName||'Usuário'),el('small',{},messages[messages.length-1]?.text||'')))));
+        if(!selectedUserId){panel.replaceChildren(empty('Sua caixa de entrada está vazia','Quando alguém iniciar uma conversa com seu bot, ela aparecerá aqui.'));return;}
+        const messages=grouped.get(selectedUserId)||[],lastUser=[...messages].reverse().find(m=>m.author==='user');
+        const history=el('div',{class:'nib-chat-messages'},...messages.map(m=>el('div',{class:'nib-chat-line '+(m.author==='user'?'from-user':'from-bot')},el('div',{class:'nib-chat-bubble'},el('small',{},m.author==='user'?(m.userName||'Usuário'):b.name),el('p',{},m.text),el('time',{},new Date(m.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))))));
+        const compose=input('Responder a '+(messages.find(m=>m.author==='user')?.userName||'usuário')+'…');
+        const form=el('form',{class:'nib-chat-compose'},compose,button('Responder',null,'nib-btn nib-btn-primary'));form.querySelector('button').type='submit';
+        form.addEventListener('submit',async e=>{e.preventDefault();if(!lastUser||!compose.value.trim())return;try{const r=await api('POST','/api/bots/'+b.id+'/dms/'+lastUser.id+'/reply',{text:compose.value});all.push(r.message);paint();}catch(err){toast(err.message||'Não consegui enviar a resposta.',{error:true});}});
+        panel.replaceChildren(el('div',{class:'nib-inbox-chat-head'},el('span',{class:'nib-inbox-face'},icon('user')),el('div',{},el('b',{},messages.find(m=>m.author==='user')?.userName||'Usuário'),el('small',{},'Conversa privada')),status(b)),history,form);
+        history.scrollTop=history.scrollHeight;
+      };
+      inbox.append(threads,panel);
+      main.append(section('Caixa de entrada','Conversas privadas recebidas pelo seu bot, organizadas por usuário.',inbox),button('Explorar bots por nome',()=>{location.hash='#/bot-directory';},'nib-btn'));
+      api('GET','/api/bots/'+b.id+'/dms').then(r=>{all=r.messages||[];paint();}).catch(err=>toast(err.message||'Não consegui carregar as mensagens.',{error:true}));
     };
     const drawSettings=(main,b)=>{
       const current=b.settings||{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true};
