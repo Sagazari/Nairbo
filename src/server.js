@@ -2,6 +2,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices } = require('./voice');
 const { createPiper } = require('./piper');
@@ -16,6 +17,7 @@ const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 const { createApiKeys } = require('./api-keys');
+const { createBotsStore } = require('./bots');
 const { createFinanceApi } = require('./finance-api');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
@@ -130,6 +132,7 @@ function createServer(cfg) {
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
   const financeApi = createFinanceApi({ store });
   const apiKeys = createApiKeys({ users, store });
+  const bots = createBotsStore(cfg.dataDir, { isSuperAdmin: (u) => admin.isSuper(u) });
   const log = (o) => { if (cfg.env.NODE_ENV !== 'test') console.log(JSON.stringify({ ts: new Date().toISOString(), ...o })); };
   // Síntese de voz Murf Falcon 2.1 em português brasileiro; Piper desativado para evitar downloads no Render.
   const piper = null;
