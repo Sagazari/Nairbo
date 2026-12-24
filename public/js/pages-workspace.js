@@ -165,31 +165,161 @@
 
   // ---------- Início: caixa da IA, atalhos e salas acima do painel ----------
   const home = P.home;
-  const IDEAS = [['chart', 'Resuma minhas finanças do mês'], ['users', 'Crie uma sala para o meu time'], ['tasks', 'Planeje minha semana em tarefas'], ['note', 'Escreva um comunicado']];
-  const SHORTCUTS = [['ia', 'Nairbo IA', 'spark', 'orange'], ['salas', 'Salas', 'users', 'blue'], ['lancamentos', 'Lançamentos', 'wallet', 'green'], ['tarefas', 'Tarefas', 'tasks', 'purple'], ['notas', 'Notas', 'note', 'gold'], ['relatorios', 'Relatórios', 'chart', 'teal'], ['ferramentas', 'Ferramentas', 'tools', 'ink'], ['suporte', 'Suporte', 'help', 'red']];
+  const IDEAS = [
+    ['chart', 'Analise minhas despesas'],
+    ['calendar-check', 'Organize minha semana'],
+    ['users', 'Crie uma sala para minha equipe'],
+    ['lightbulb', 'Transforme uma ideia em plano']
+  ];
+  const SHORTCUTS = [
+    ['ia', 'Scup', 'spark', 'orange'],
+    ['lancamentos', 'Finanças', 'wallet', 'green'],
+    ['salas', 'Salas', 'users', 'blue'],
+    ['mensagens', 'Mensagens', 'messages', 'purple'],
+    ['integracoes', 'Conectores', 'plug', 'gold'],
+    ['growth', 'Marketing', 'megaphone', 'teal']
+  ];
+
   P.home = async (ctx) => {
     const base = await home(ctx);
+    base.classList.add('nairbo-home');
     const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
-    const box = AI.composer({ placeholder: 'Pergunte ou peça qualquer coisa', onSend: send });
-    const hour = new Date().getHours(); const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    const hero = h('section', { class: 'studio-hero fold-hero' }, h('div', { class: 'fold-lift' }, h('div', { class: 'fold-paper' }, AI.spark('gem-spark'), h('h1', { text: `${hello}, ${S.user.name.split(/\s+/)[0]}` }), h('p', { text: 'O que vamos criar hoje?' }), box.el,
-      h('div', { class: 'idea-row' }, IDEAS.map(([ic, t]) => h('button', { type: 'button', class: 'idea rip-host', onclick: () => box.fill(t) }, icon(ic), t))))));
+    const box = AI.composer({ placeholder: 'Pergunte ao Scup ou descreva o que precisa fazer…', onSend: send });
+    const firstName = String(S.user?.name || 'por aqui').trim().split(/\s+/)[0];
+    const hour = new Date().getHours();
+    const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
     const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-    const masthead = h('header', { class: 'masthead' }, h('small', { text: dateLine }), h('b', { text: 'Nairbo Diário' }), h('small', { text: 'Finanças · Rotina · IA' }));
-    const shortcuts = h('nav', { class: 'shortcuts', 'aria-label': 'Atalhos' }, SHORTCUTS.map(([r, t, ic, color]) => { const b = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic)); b.style.setProperty('--tone', S.COLORS[color]); return h('a', { class: 'shortcut rip-host', href: '#/' + r }, b, h('span', { text: t })); }));
+
+    const masthead = h('header', { class: 'masthead nb-home-masthead' },
+      h('div', { class: 'nb-home-brandline' },
+        h('span', { class: 'nb-home-eyebrow', text: 'NAIRBO / WORKSPACE' }),
+        h('b', { text: 'Seu espaço de trabalho' })
+      ),
+      h('small', { class: 'nb-home-date', text: dateLine })
+    );
+
+    const hero = h('section', { class: 'studio-hero fold-hero nb-home-hero' },
+      h('div', { class: 'fold-lift' },
+        h('div', { class: 'fold-paper' },
+          h('span', { class: 'home-kicker', text: 'UM ESPAÇO PARA FAZER ACONTECER' }),
+          AI.spark('gem-spark'),
+          h('h1', { text: hello + ', ' + firstName + '.' }),
+          h('p', { text: 'O que você precisa resolver hoje?' }),
+          box.el,
+          h('div', { class: 'idea-row' },
+            IDEAS.map(([ic, label]) => h('button', {
+              type: 'button', class: 'idea rip-host',
+              onclick: () => box.fill(label)
+            }, icon(ic), label))
+          )
+        )
+      )
+    );
+
+    const safe = (fn, fallback = '—') => {
+      try { return fn(); } catch { return fallback; }
+    };
+    const hiddenValues = Boolean(S.data.prefs?.hide);
+    const month = safe(() => S.monthTotals(F.today().slice(0, 7)), {});
+    const balance = hiddenValues ? '••••••' : safe(() => S.money(S.totalBalance()));
+    const income = hiddenValues ? '••••••' : safe(() => S.money(month.inc || 0));
+    const pendingTasks = safe(() => String(S.data.tasks.filter((task) => !task.done).length), '0');
+
+    const metrics = h('section', { class: 'nb-home-metrics', 'aria-label': 'Resumo rápido' },
+      h('article', { class: 'nb-home-metric' },
+        h('span', { class: 'nb-home-metric-icon' }, icon('wallet')),
+        h('span', { class: 'nb-home-metric-copy' },
+          h('small', { text: 'Saldo total' }), h('strong', { text: balance }), h('em', { text: 'Todas as carteiras' }))
+      ),
+      h('article', { class: 'nb-home-metric' },
+        h('span', { class: 'nb-home-metric-icon' }, icon('trending-up')),
+        h('span', { class: 'nb-home-metric-copy' },
+          h('small', { text: 'Entradas neste mês' }), h('strong', { text: income }), h('em', { text: 'Mês atual' }))
+      ),
+      h('article', { class: 'nb-home-metric' },
+        h('span', { class: 'nb-home-metric-icon' }, icon('list-checks')),
+        h('span', { class: 'nb-home-metric-copy' },
+          h('small', { text: 'Tarefas em aberto' }), h('strong', { text: pendingTasks }), h('em', { text: 'Na sua rotina' }))
+      )
+    );
+
+    const shortcuts = h('nav', { class: 'shortcuts nb-home-shortcuts', 'aria-label': 'Acesso rápido' },
+      SHORTCUTS.map(([route, label, ic, color]) => {
+        const mark = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic));
+        mark.style.setProperty('--tone', S.COLORS[color] || S.COLORS.orange);
+        return h('a', { class: 'shortcut rip-host', href: '#/' + route }, mark, h('span', { text: label }));
+      })
+    );
+
     const R = window.Rooms;
-    const recent = h('section', { class: 'studio-sec' }, h('div', { class: 'sec-head' }, h('h2', { text: 'Suas salas' }), h('a', { class: 'link', href: '#/salas', text: 'Ver todas' })),
-      h('div', { class: 'room-strip' }, R.list.slice(0, 6).map((r) => { const cover = h('span', { class: 'room-cover' }); cover.style.setProperty('--room', S.COLORS[r.color] || S.COLORS.orange); return h('a', { class: 'room-card rip-host', href: '#/sala/' + r.id }, cover, window.People.roomIcon(r, 'lg'), h('b', { text: r.name }), h('span', { class: 'muted', text: `${r.members} ${r.members === 1 ? 'membro' : 'membros'} · ${r.channels.length} canais` })); }),
-        h('button', { type: 'button', class: 'room-card new rip-host', onclick: () => R.create(ctx.go) }, icon('plus'), h('b', { text: 'Criar sala' }))));
-    const invites = R.invites.length ? h('a', { class: 'setup-banner', href: '#/config/convites' }, icon('mail'), h('span', {}, h('b', { text: R.invites.length === 1 ? 'Você tem 1 convite' : `Você tem ${R.invites.length} convites` }), h('br'), 'Toque para ver e entrar na sala.'), icon('chevron')) : null;
-    const setup = !S.data.setup.done ? h('a', { class: 'setup-banner', href: '#/setup' }, icon('settings'), h('span', {}, h('b', { text: 'Termine o setup' }), h('br'), 'Deixe a IA e os módulos com a cara da sua organização.'), icon('chevron')) : null;
-    const flag = (k) => { try { return localStorage.getItem('nb.start.' + k) === '1'; } catch { return false; } };
-    const mark = (k) => { try { localStorage.setItem('nb.start.' + k, '1'); } catch { /* sem armazenamento */ } };
-    const steps = [['ia', 'Converse com o Scup', 'Peça um resumo, uma ideia ou uma conta.', flag('ia')], ['importar', 'Importe um extrato', 'Traga o CSV ou OFX do seu banco.', flag('importar')], ['salas', 'Crie uma sala', 'Convide pessoas para conversar e ligar.', R.list.length > 0 || flag('salas')]];
-    const left = steps.filter((x) => !x[3]).length;
-    const start = left && !flag('hide') ? h('section', { class: 'start-card', 'aria-label': 'Comece por aqui' }, h('div', { class: 'start-head' }, h('div', {}, h('h2', { text: 'Comece por aqui' }), h('p', { class: 'muted', text: `${steps.length - left} de ${steps.length} passos concluídos` })), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: (e) => { mark('hide'); e.currentTarget.closest('.start-card').remove(); } }, 'Dispensar')),
-      h('ol', { class: 'start-steps' }, steps.map(([r, t, d, done]) => h('li', { class: done ? 'done' : '' }, h('a', { href: '#/' + r, onclick: () => mark(r) }, h('span', { class: 'start-dot' }, done ? icon('check') : null), h('span', { class: 'start-txt' }, h('b', { text: t }), h('span', { text: d })), icon('chevron')))))) : null;
-    base.prepend(...[masthead, hero, start, shortcuts, invites, setup, recent, h('div', { class: 'sec-head' }, h('h2', { text: 'Resumo financeiro' }))].filter(Boolean));
+    const recent = h('section', { class: 'studio-sec home-rooms' },
+      h('div', { class: 'sec-head' },
+        h('div', {}, h('span', { class: 'home-section-kicker', text: 'COLABORAÇÃO' }), h('h2', { text: 'Suas salas' })),
+        h('a', { class: 'link', href: '#/salas', text: 'Ver todas' })
+      ),
+      h('div', { class: 'room-strip' },
+        R.list.slice(0, 5).map((room) => {
+          const cover = h('span', { class: 'room-cover' });
+          cover.style.setProperty('--room', S.COLORS[room.color] || S.COLORS.orange);
+          return h('a', { class: 'room-card rip-host', href: '#/sala/' + room.id },
+            cover, window.People.roomIcon(room, 'lg'), h('b', { text: room.name }),
+            h('span', { class: 'muted', text: String(room.members) + (room.members === 1 ? ' membro' : ' membros') + ' · ' + room.channels.length + ' canais' })
+          );
+        }),
+        h('button', { type: 'button', class: 'room-card new rip-host', onclick: () => R.create(ctx.go) },
+          icon('plus'), h('b', { text: 'Criar sala' }), h('span', { class: 'muted', text: 'Reunir pessoas e conversas' })
+        )
+      )
+    );
+
+    const invites = R.invites.length
+      ? h('a', { class: 'setup-banner nb-home-banner', href: '#/config/convites' },
+          icon('mail'),
+          h('span', {}, h('b', { text: R.invites.length === 1 ? 'Você tem 1 convite' : 'Você tem ' + R.invites.length + ' convites' }), h('br'), 'Abra para revisar e entrar na sala.'),
+          icon('chevron'))
+      : null;
+    const setup = !S.data.setup.done
+      ? h('a', { class: 'setup-banner nb-home-banner', href: '#/setup' },
+          icon('settings'),
+          h('span', {}, h('b', { text: 'Personalize seu espaço' }), h('br'), 'Configure a Nairbo para a sua rotina.'),
+          icon('chevron'))
+      : null;
+
+    const flag = (key) => {
+      try { return localStorage.getItem('nb.start.' + key) === '1'; } catch { return false; }
+    };
+    const mark = (key) => {
+      try { localStorage.setItem('nb.start.' + key, '1'); } catch { /* armazenamento opcional */ }
+    };
+    const steps = [
+      ['ia', 'Converse com o Scup', 'Peça uma análise ou tire uma dúvida.', flag('ia')],
+      ['importar', 'Traga seus dados', 'Importe um extrato para começar.', flag('importar')],
+      ['salas', 'Monte seu espaço de equipe', 'Crie uma sala e convide pessoas.', R.list.length > 0 || flag('salas')]
+    ];
+    const remaining = steps.filter((step) => !step[3]).length;
+    const startCard = remaining && !flag('hide')
+      ? h('section', { class: 'start-card nb-home-start', 'aria-label': 'Primeiros passos' },
+          h('div', { class: 'start-head' },
+            h('div', {}, h('span', { class: 'home-section-kicker', text: 'PRIMEIROS PASSOS' }), h('h2', { text: 'Comece por aqui' }), h('p', { class: 'muted', text: String(steps.length - remaining) + ' de ' + steps.length + ' concluídos' })),
+            h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: (event) => { mark('hide'); event.currentTarget.closest('.start-card').remove(); } }, 'Dispensar')
+          ),
+          h('ol', { class: 'start-steps' },
+            steps.map(([route, title, description, done]) => h('li', { class: done ? 'done' : '' },
+              h('a', { href: '#/' + route, onclick: () => mark(route) },
+                h('span', { class: 'start-dot' }, done ? icon('check') : null),
+                h('span', { class: 'start-txt' }, h('b', { text: title }), h('span', { text: description })),
+                icon('chevron')
+              )
+            ))
+          )
+        )
+      : null;
+
+    const financeHeading = h('div', { class: 'sec-head nb-home-finance-heading' },
+      h('div', {}, h('span', { class: 'home-section-kicker', text: 'SEU DINHEIRO' }), h('h2', { text: 'Resumo financeiro' }))
+    );
+
+    base.prepend(...[masthead, hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

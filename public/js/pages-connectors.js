@@ -29,7 +29,8 @@
   function brand(p,large=false){
     const img=h('img',{src:'https://cdn.simpleicons.org/'+p.logo+'/'+p.color.replace('#',''),alt:'',loading:'lazy'});
     const fallback=h('span',{class:'cn-brand-fallback',text:p.name.split(/\\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase(),'aria-hidden':'true'});
-    img.addEventListener('error',()=>{img.remove();});
+    img.addEventListener('error',()=>{img.hidden=true;});
+    img.addEventListener('load',()=>{fallback.hidden=true;});
     return h('span',{class:'cn-brand'+(large?' is-large':''),'aria-label':p.name,style:'--cn-brand:'+p.color},img,fallback);
   }
   function shellHeader(title,back){
