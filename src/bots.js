@@ -44,7 +44,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const bot = {
       id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeUrl(body.avatar),
       verified:false, business:Boolean(body.business && isSuperAdmin(user)), settings:{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
-      commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], roomScopes:{}, runtimeUrl:safeUrl(body.runtimeUrl),
+      commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], roomScopes:{}, roomOwners:{}, runtimeUrl:safeUrl(body.runtimeUrl),
       tokenHash:hash(token), signingSecret:secret, lastSeenAt:0, createdAt:now, updatedAt:now
     };
     state.bots[id]=bot; save();
@@ -79,7 +79,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão.'};
     const sensitive=new Set(['members.invite','messages.manage','rooms.manage','finance.read','business.read']);
     const immediate=requested.filter(s=>!sensitive.has(s));const review=requested.filter(s=>sensitive.has(s));
-    b.rooms=[...new Set([...(b.rooms||[]),rid])];b.roomScopes=b.roomScopes||{};b.roomScopes[rid]=[...new Set([...(b.roomScopes[rid]||[]),...immediate])];
+    b.rooms=[...new Set([...(b.rooms||[]),rid])];b.roomScopes=b.roomScopes||{};b.roomOwners=b.roomOwners||{};b.roomOwners[rid]=user.id;b.roomScopes[rid]=[...new Set([...(b.roomScopes[rid]||[]),...immediate])];
     b.grantedScopes=[...new Set([...b.grantedScopes,...immediate])];
     let request=null;if(review.length){request={id:newId(16),botId:id,ownerId:user.id,roomId:rid,scopes:review,status:'pending',createdAt:Date.now(),reviewedAt:null};state.reviews.unshift(request);b.requestedScopes=[...new Set([...b.requestedScopes,...review])];}
     b.updatedAt=Date.now();save();return{status:201,installed:true,roomId:rid,granted:immediate,pending:review,request};
@@ -92,7 +92,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
   }
   function reviews(user){if(!isSuperAdmin(user))return null;return state.reviews.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
-  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];if(r.roomId){b.rooms=[...new Set([...(b.rooms||[]),r.roomId])];b.roomScopes=b.roomScopes||{};b.roomScopes[r.roomId]=[...new Set([...(b.roomScopes[r.roomId]||[]),...r.scopes])];}}save();return{status:200,request:r};}
+  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];if(r.roomId){b.rooms=[...new Set([...(b.rooms||[]),r.roomId])];b.roomOwners=b.roomOwners||{};b.roomOwners[r.roomId]=r.ownerId;b.roomScopes=b.roomScopes||{};b.roomScopes[r.roomId]=[...new Set([...(b.roomScopes[r.roomId]||[]),...r.scopes])];}}save();return{status:200,request:r};}
   function requestVerification(user,id,reason){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
     if(b.verified)return{status:409,error:'Este bot já está verificado.'};
@@ -102,7 +102,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   function verificationReviews(user){if(!isSuperAdmin(user))return null;return state.verificationRequests.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
   function reviewVerification(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode verificar bots.'};const r=state.verificationRequests.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.verified=true;b.updatedAt=Date.now();}save();return{status:200,request:r};}
   function installedInRoom(roomId){return Object.values(state.bots).filter(b=>(b.rooms||[]).includes(roomId)).map(b=>({id:b.id,name:b.name,username:b.username,verified:Boolean(b.verified),business:Boolean(b.business),commands:b.commands.filter(c=>c.enabled).map(c=>({name:c.name,description:c.description,responseType:c.responseType})),scopes:(b.roomScopes||{})[roomId]||[]}));}
-  function runtimeConfigForRoom(id,roomId){const b=state.bots[id];if(!b||(b.rooms||[]).indexOf(roomId)<0)return null;const scopes=(b.roomScopes||{})[roomId]||[];return scopes.includes('commands.use')?{runtimeUrl:b.runtimeUrl,signingSecret:b.signingSecret,commands:b.commands,scopes,ownerId:b.ownerId,name:b.name,verified:b.verified,business:b.business}:null;}
+  function runtimeConfigForRoom(id,roomId){const b=state.bots[id];if(!b||(b.rooms||[]).indexOf(roomId)<0)return null;const scopes=(b.roomScopes||{})[roomId]||[];return scopes.includes('commands.use')?{runtimeUrl:b.runtimeUrl,signingSecret:b.signingSecret,commands:b.commands,scopes,ownerId:b.ownerId,posterId:(b.roomOwners||{})[roomId]||b.ownerId,name:b.name,verified:b.verified,business:b.business}:null;}
   function authenticate(req,id){const b=state.bots[id];const match=/^Bearer\s+(.+)$/i.exec(String(req.headers.authorization||''));if(!b||!match||hash(match[1])!==b.tokenHash)return null;return b;}
   function ping(bot){bot.lastSeenAt=Date.now();save();return{ok:true,online:true,serverTime:Date.now()};}
   function addDm(user,id,text){
