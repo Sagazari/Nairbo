@@ -111,3 +111,24 @@
  .nib-topbar{height:60px;min-height:60px;padding:0 14px}
 }
 @media(prefers-reduced-motion:reduce){.nib-shimmer-dot,.nib-shimmer-text{animation:none}}
+
+/* Diretório de bots: conversas privadas em layout de duas colunas. */
+.app-body[data-page="bot-directory"] .sidebar,.app-body[data-page="bot-directory"] .scrim,.app-body[data-page="bot-directory"] .topbar,.app-body[data-page="bot-directory"] .tabbar{display:none!important}
+.app-body[data-page="bot-directory"] .shell{display:block;height:100dvh;min-height:100dvh}
+.app-body[data-page="bot-directory"] .content{height:100dvh;overflow:hidden}
+.app-body[data-page="bot-directory"] #main{height:100dvh;max-height:100dvh;overflow:hidden;padding:0!important;margin:0!important}
+.nib-directory-layout{display:grid;grid-template-columns:340px minmax(0,1fr);flex:1;min-height:0;overflow:hidden}
+.nib-directory-list{display:flex;flex-direction:column;gap:8px;padding:18px;border-right:1px solid var(--line);background:var(--surface);overflow:auto}
+.nib-directory-list>.nib-input{margin-bottom:8px}
+.nib-directory-bot{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid transparent;border-radius:13px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.nib-directory-bot.active,.nib-directory-bot:hover{background:var(--surface-2);border-color:var(--line)}
+.nib-directory-bot>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}.nib-directory-bot b{font-size:13px}.nib-directory-bot small{font-size:11px;color:var(--text-3)}
+.nib-directory-chat{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px}
+.nib-directory-chat-head{display:flex;align-items:center;gap:11px;padding:4px 2px 15px;border-bottom:1px solid var(--line)}
+.nib-directory-chat-head>div{display:grid;gap:3px;flex:1}.nib-directory-chat-head small{font-size:11px;color:var(--text-3)}
+.nib-directory-chat>.nib-chat-messages{flex:1;margin-top:14px;border-radius:15px}
+.nib-directory-chat>.nib-chat-compose{margin-top:10px;border:1px solid var(--line);border-radius:14px}
+.nib-card-response h3{font-size:16px;margin:0 0 8px}.nib-card-response>p{margin:0 0 12px;color:var(--text-2);line-height:1.5}
+.nib-card-field{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}.nib-card-field span{color:var(--text-2);text-align:right}
+.nib-coming-content .nib-pill{padding:8px 11px}
+@media(max-width:760px){.nib-directory-layout{grid-template-columns:1fr;grid-template-rows:minmax(170px,32%) minmax(0,1fr)}.nib-directory-list{border-right:0;border-bottom:1px solid var(--line);padding:10px 12px}.nib-directory-chat{padding:12px}.nib-directory-chat>.nib-chat-messages{min-height:120px}}
