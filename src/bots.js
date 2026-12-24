@@ -22,7 +22,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   const file = path.join(dir, 'registry.json');
   const state = readJsonFile(file, null) || { bots: {}, reviews: [], dms: [] };
   if (!state.bots) state.bots = {};
-  if (!Array.isArray(state.reviews)) state.reviews = [];\n  if (!Array.isArray(state.verificationRequests)) state.verificationRequests = [];
+  if (!Array.isArray(state.reviews)) state.reviews = [];
+  if (!Array.isArray(state.verificationRequests)) state.verificationRequests = [];
   if (!Array.isArray(state.dms)) state.dms = [];
   const save = () => writeJsonAtomic(file, state);
   const owns = (user, bot) => Boolean(user && bot && (bot.ownerId === user.id || isSuperAdmin(user)));
@@ -35,7 +36,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     lastSeenAt:b.lastSeenAt || null, createdAt:b.createdAt, updatedAt:b.updatedAt
   });
   function create(user, body) {
-    if(body.business && !isSuperAdmin(user)) return { status:403, error:'Somente o Super Admin pode criar bots Business Empresariais.' };\n    const name = clean(body.name, 48), username = clean(body.username || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), 32).toLowerCase();
+    if(body.business && !isSuperAdmin(user)) return { status:403, error:'Somente o Super Admin pode criar bots Business Empresariais.' };
+    const name = clean(body.name, 48), username = clean(body.username || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), 32).toLowerCase();
     if (name.length < 2 || !/^[a-z0-9][a-z0-9-]{1,30}$/.test(username)) return { status:400, error:'Informe um nome e um identificador válido (letras, números e hífen).' };
     if (Object.values(state.bots).some(b => b.username === username)) return { status:409, error:'Esse identificador já está em uso.' };
     const token = 'nib_' + crypto.randomBytes(32).toString('base64url');
@@ -50,7 +52,9 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.bots[id]=bot; save();
     return { status:201, bot:publicBot(bot), token, signingSecret:secret };
   }
-  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }\n  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}\n  function catalog(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.settings?.allowRoomAdd!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,100).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000)}));}
+  function list(user) { return Object.values(state.bots).filter(b => owns(user,b)).sort((a,b)=>b.updatedAt-a.updatedAt).map(publicBot); }
+  function directory(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.grantedScopes.includes('dm.receive')&&b.settings?.allowDm!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,50).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000),lastSeenAt:b.lastSeenAt||null}));}
+  function catalog(query=''){const q=clean(query,80).toLowerCase();return Object.values(state.bots).filter(b=>b.settings?.allowRoomAdd!==false&&(!q||(b.name+' '+b.username).toLowerCase().includes(q))).slice(0,100).map(b=>({id:b.id,name:b.name,username:b.username,bio:b.bio,avatar:b.avatar,verified:Boolean(b.verified),business:Boolean(b.business),online:Boolean(b.lastSeenAt&&Date.now()-b.lastSeenAt<90000)}));}
   function findByUsername(username){const q=clean(username,40).replace(/^@/,'').toLowerCase();const b=Object.values(state.bots).find(x=>x.username===q||x.name.toLowerCase()===q);return b?publicBot(b):null;}
   function get(user,id) { const b=state.bots[id]; return owns(user,b)?publicBot(b):null; }
   function update(user,id,body) {
@@ -58,7 +62,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     if(body.name!==undefined){const v=clean(body.name,48);if(v.length<2)return{status:400,error:'O nome precisa ter pelo menos 2 caracteres.'};b.name=v;}
     if(body.bio!==undefined)b.bio=clean(body.bio,280);
     if(body.avatar!==undefined){const v=safeUrl(body.avatar);if(body.avatar && !v)return{status:400,error:'A foto precisa ser uma URL HTTP ou HTTPS válida.'};b.avatar=v;}
-    if(body.runtimeUrl!==undefined){const v=safeUrl(body.runtimeUrl);if(body.runtimeUrl && !v)return{status:400,error:'O endpoint precisa usar HTTP ou HTTPS.'};b.runtimeUrl=v;}\n    if(body.settings&&typeof body.settings==='object'){b.settings={...(b.settings||{}),allowInvites:Boolean(body.settings.allowInvites),allowDm:body.settings.allowDm!==false,showStatus:body.settings.showStatus!==false,allowRoomAdd:body.settings.allowRoomAdd!==false};}
+    if(body.runtimeUrl!==undefined){const v=safeUrl(body.runtimeUrl);if(body.runtimeUrl && !v)return{status:400,error:'O endpoint precisa usar HTTP ou HTTPS.'};b.runtimeUrl=v;}
+    if(body.settings&&typeof body.settings==='object'){b.settings={...(b.settings||{}),allowInvites:Boolean(body.settings.allowInvites),allowDm:body.settings.allowDm!==false,showStatus:body.settings.showStatus!==false,allowRoomAdd:body.settings.allowRoomAdd!==false};}
     if(body.username!==undefined){const v=clean(body.username,32).toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,30}$/.test(v))return{status:400,error:'Identificador inválido.'};if(Object.values(state.bots).some(x=>x.id!==id&&x.username===v))return{status:409,error:'Identificador já utilizado.'};b.username=v;}
     b.updatedAt=Date.now();save();return{status:200,bot:publicBot(b)};
   }
@@ -86,7 +91,8 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
   }
   function requestScopes(user,id,scopes,roomId=''){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
-    if(roomId && b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};\n    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
+    if(roomId && b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};
+    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
     if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão válida.'};
     const review={id:newId(16),botId:id,ownerId:user.id,roomId:clean(roomId,40),scopes:requested,status:'pending',createdAt:Date.now(),reviewedAt:null};
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
@@ -111,7 +117,10 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const item={id:newId(16),botId:id,userId:user.id,author:'user',userName:users?.get(user.id)?.name||user.name||'Usuário',text:body,createdAt:Date.now()};
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
-  function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}\n  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
+  function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}
+  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}
+  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}
+  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
   return { create,list,directory,catalog,findByUsername,get,update,remove,addCommand,removeCommand,install,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,runtimeConfigForRoom,installedInRoom,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
