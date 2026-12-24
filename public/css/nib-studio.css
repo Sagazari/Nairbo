@@ -165,3 +165,16 @@
 .nib-room-card>small{display:block;margin-top:12px;color:var(--text-3);font-size:10px}
 
 .nib-code{display:block;max-width:100%;overflow:auto;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text-2);font:11px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
+
+.nib-inbox{display:grid;grid-template-columns:260px minmax(0,1fr);height:min(65vh,650px);min-height:360px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.nib-inbox-threads{display:flex;flex-direction:column;gap:5px;padding:10px;border-right:1px solid var(--line);background:var(--surface-2);overflow:auto}
+.nib-inbox-thread{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.nib-inbox-thread.active,.nib-inbox-thread:hover{background:var(--surface);border-color:var(--line)}
+.nib-inbox-thread>span:nth-child(2){display:grid;gap:4px;min-width:0;flex:1}.nib-inbox-thread b{font-size:12px}.nib-inbox-thread small{font-size:10px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.nib-inbox-face{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:50%;background:var(--surface);color:var(--orange)}.nib-inbox-face .icon{width:16px;height:16px}
+.nib-inbox-panel{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px;background:var(--surface)}
+.nib-inbox-chat-head{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;border-bottom:1px solid var(--line)}
+.nib-inbox-chat-head>div{display:grid;gap:3px;flex:1}.nib-inbox-chat-head small{font-size:10px;color:var(--text-3)}
+.nib-inbox-panel .nib-chat-messages{flex:1;min-height:0;margin:10px 0;border-radius:12px}
+.nib-inbox-panel .nib-chat-compose{border:1px solid var(--line);border-radius:12px;padding:8px}
+@media(max-width:760px){.nib-inbox{grid-template-columns:112px minmax(0,1fr);height:calc(100dvh - 390px);min-height:300px}.nib-inbox-threads{padding:6px}.nib-inbox-thread{flex-direction:column;align-items:center;text-align:center;padding:8px 3px}.nib-inbox-thread>span:nth-child(2){width:100%}.nib-inbox-thread small{max-width:90px}.nib-inbox-panel{padding:8px}.nib-inbox-panel .nib-chat-compose{flex-direction:column}.nib-inbox-panel .nib-chat-compose .nib-btn{width:100%}}
