@@ -78,8 +78,38 @@
     calculator:PATHS.calc
   });
 
-  Object.assign(PATHS, { 'disc-3':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 12h.01M12 6a6 6 0 016 6M12 17a5 5 0 01-5-5' });
-  function icon(name, cls) { const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }); for (const d of (PATHS[name] || PATHS.dots).split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d })); return s; }
+  Object.assign(PATHS, {
+    'disc-3':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 12h.01M12 6a6 6 0 016 6M12 17a5 5 0 01-5-5',
+    'arrow-up':'M12 19V5M5 12l7-7 7 7',
+    'arrow-up-right':'M7 17L17 7M7 7h10v10',
+    'chevron-right':'M9 18l6-6-6-6',
+    bot:'M12 8V4M8 4h8M5 10h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2zM8 14h.01M16 14h.01M9 18h6',
+    'messages-square':'M21 11a7 7 0 01-7 7H8l-5 3V10a7 7 0 017-7h4a7 7 0 017 7zM8 8h8M8 12h5',
+    'user-round':'M20 21a8 8 0 00-16 0M12 11a4 4 0 100-8 4 4 0 000 8z',
+    'key-round':'M7 14a5 5 0 117-7 5 5 0 01-7 7zM11 10l10 10M17 16l2-2M19 18l2-2',
+    screen:'M3 4h18v13H3zM8 21h8M12 17v4',
+    speaker:'M4 9v6h4l5 4V5L8 9H4zM17 9a5 5 0 010 6M19 6a9 9 0 010 12',
+    hangup:'M3 15a14 14 0 0118 0l-3 4-4-3H10l-4 3z',
+    flip:'M4 7h16M4 7l3-3M4 7l3 3M20 17H4M20 17l-3-3M20 17l-3 3',
+    'code-2':'M8 5L3 12l5 7M16 5l5 7-5 7M14 3l-4 18',
+    'video-off':'M3 6h13v12H3zM16 10l5-3v10l-5-3M3 3l18 18'
+  });
+  const ICON_ALIASES = { micOff: 'mic-off', videoOff: 'video-off', eyeoff: 'eyeoff', 'arrow-up-right': 'arrow-up-right' };
+  function icon(name, cls) {
+    const key = ICON_ALIASES[name] || String(name || '');
+    const paths = PATHS[key];
+    const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+    if (paths) {
+      for (const d of paths.split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d }));
+    } else {
+      // Fallback legível: nunca deixa o ícone virar "• • •" nem quebra a tela.
+      s.setAttribute('data-icon-fallback', key);
+      s.setAttribute('aria-label', 'Ícone indisponível: ' + key);
+      s.removeAttribute('aria-hidden');
+      s.append(svg('circle', { cx: 12, cy: 12, r: 9 }), svg('path', { d: 'M12 11v5M12 7h.01' }));
+    }
+    return s;
+  }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
   function loader(size, cls) { const s = svg('svg', { class: 'nb-loader ' + (size || '') + ' ' + (cls || ''), viewBox: '0 0 50 50', role: 'progressbar', 'aria-label': 'Carregando' }); s.append(svg('circle', { cx: 25, cy: 25, r: 20 })); return s; }
