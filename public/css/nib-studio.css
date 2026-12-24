@@ -190,3 +190,12 @@
 .nib-image-picker:has(input[type=file]) .nib-image-preview{max-width:100%}
 .nib-image-picker:nth-of-type(2) .nib-image-preview{height:90px}
 @media(max-width:760px){.nib-form{grid-template-columns:1fr}.nib-image-preview{max-width:100%}}
+
+.bot-profile-presence{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--text-2);font-size:12px;font-weight:650}
+.bot-profile-card .pf-banner{overflow:hidden}
+.bot-profile-card .pf-banner img{width:100%;height:100%;display:block;object-fit:cover}
+.bot-profile-card .pf-body{position:relative}
+.bot-profile-card .pf-ava img{width:100%;height:100%;object-fit:cover}
+.d-person-bot{cursor:pointer}
+.d-person-bot .bot-member-tag{margin-left:5px;vertical-align:middle}
+.bot-ava img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
