@@ -515,6 +515,27 @@ function createServer(cfg) {
       if (m === 'GET') { const messages = bots.conversation(user, directoryParts[3]); return messages ? sendJson(res, 200, { messages }) : sendJson(res, 404, { error:'Bot não encontrado.' }); }
       if (m === 'POST') { const body = await readJson(req, res, 8192); if (!body) return; const result = bots.addDm(user, directoryParts[3], body.text); return sendJson(res, result.status, result); }
     }
+    const roomBotsRoute = pathname.split('/');
+    if (roomBotsRoute[1] === 'api' && roomBotsRoute[2] === 'rooms' && /^[a-f0-9]{16}$/.test(roomBotsRoute[3] || '') && roomBotsRoute[4] === 'bots') {
+      const roomId = roomBotsRoute[3];
+      const memberRoom = social.ai.botRooms(user.id).find(item => item.id === roomId);
+      if (!memberRoom) return sendJson(res, 403, { error:'Você não participa desta Room.' });
+      if (roomBotsRoute.length === 5 && m === 'GET') return sendJson(res, 200, { bots:bots.installedInRoom(roomId) });
+      if (roomBotsRoute[5] && roomBotsRoute[6] === 'commands' && roomBotsRoute[7] && m === 'POST') {
+        const botId = roomBotsRoute[5], commandName = String(roomBotsRoute[7]).replace(/^\\/+/, '').toLowerCase();
+        const config = bots.runtimeConfigForRoom(botId, roomId);
+        if (!config) return sendJson(res, 403, { error:'Este bot não recebeu autorização para comandos nesta Room.' });
+        const command = config.commands.find(item => item.name === commandName && item.enabled);
+        if (!command) return sendJson(res, 404, { error:'Comando não encontrado ou desativado.' });
+        const body = await readJson(req, res, 8192); if (!body) return;
+        let endpoint; try { endpoint = new URL('/nib/events/command', config.runtimeUrl); } catch { return sendJson(res, 503, { error:'O backend deste bot ainda não foi configurado.' }); }
+        if (!config.runtimeUrl || endpoint.protocol !== 'https:') return sendJson(res, 503, { error:'O backend do bot precisa de uma URL HTTPS pública.' });
+        const event = { id:crypto.randomUUID(), type:'command.execute', botId, roomId, channelId:String(body.channelId || '').slice(0,12), command:command.name, args:body.args && typeof body.args === 'object' ? body.args : {}, user:{id:user.id,name:user.name}, createdAt:Date.now() };
+        const raw=JSON.stringify(event), signature=crypto.createHmac('sha256',config.signingSecret).update(raw).digest('hex');
+        try { const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-nib-event-id':event.id,'x-nib-signature':signature},body:raw,signal:AbortSignal.timeout(12000)});const result=await response.json().catch(()=>({}));if(!response.ok)return sendJson(res,502,{error:'O backend do bot respondeu com erro HTTP '+response.status+'.'});return sendJson(res,200,{ok:true,bot:{id:botId,name:config.name,verified:config.verified,business:config.business},result}); }
+        catch(error){return sendJson(res,504,{error:'O bot não respondeu a tempo. Verifique o serviço externo.',detail:String(error.message||'').slice(0,160)});}
+      }
+    }
     // NIB Studio: bots, comandos, análise de permissões e mensagens diretas.
     if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
     if (pathname === '/api/bots' && m === 'POST') {
