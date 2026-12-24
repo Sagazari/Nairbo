@@ -108,7 +108,8 @@
         "const expected = require('node:crypto').createHmac('sha256', process.env.NIB_SIGNING_SECRET).update(rawBody).digest('hex');"
       ].join('\\n');
       const guidePanel=section('Conectar backend no Render','O heartbeat mantém o bot online. Os comandos chegam em POST /nib/events/command com assinatura HMAC-SHA256.',el('pre',{class:'nib-code'},guide),button('Copiar exemplo Node.js',()=>navigator.clipboard.writeText(guide).then(()=>toast('Exemplo copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn'));
-      main.append(metrics,runtime,section('Acesso rápido','',actions),guidePanel);
+      const identity=section('Identificação do bot','Este é o ID interno do aplicativo. Use-o na variável NIB_BOT_ID do backend no Render.',el('div',{class:'nib-runtime'},el('code',{},String(b.id||'')),button('Copiar ID',()=>navigator.clipboard.writeText(String(b.id||'')).then(()=>toast('ID copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn nib-btn-primary')));
+      main.append(metrics,identity,runtime,section('Acesso rápido','',actions),guidePanel);
     };
     const drawProfile=(main,b)=>{
       const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
