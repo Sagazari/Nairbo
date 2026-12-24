@@ -44,7 +44,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     const bot = {
       id, ownerId:user.id, name, username, bio:clean(body.bio,280), avatar:safeUrl(body.avatar),
       verified:false, business:Boolean(body.business && isSuperAdmin(user)), settings:{allowInvites:false,allowDm:true,showStatus:true,allowRoomAdd:true},
-      commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], runtimeUrl:safeUrl(body.runtimeUrl),
+      commands:[], requestedScopes:[], grantedScopes:['commands.use'], rooms:[], roomScopes:{}, runtimeUrl:safeUrl(body.runtimeUrl),
       tokenHash:hash(token), signingSecret:secret, lastSeenAt:0, createdAt:now, updatedAt:now
     };
     state.bots[id]=bot; save();
@@ -71,6 +71,18 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     b.commands.push(item);b.updatedAt=Date.now();save();return{status:201,command:item};
   }
   function removeCommand(user,id,commandId){const b=state.bots[id];if(!owns(user,b))return false;const before=b.commands.length;b.commands=b.commands.filter(c=>c.id!==commandId);if(before===b.commands.length)return false;b.updatedAt=Date.now();save();return true;}
+  function install(user,id,roomId,scopes){
+    const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
+    const rid=clean(roomId,40);if(!rid)return{status:400,error:'Selecione uma Room.'};
+    if(b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};
+    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];if(!requested.length)return{status:400,error:'Selecione ao menos uma permissão.'};
+    const sensitive=new Set(['members.invite','messages.manage','rooms.manage','finance.read','business.read']);
+    const immediate=requested.filter(s=>!sensitive.has(s));const review=requested.filter(s=>sensitive.has(s));
+    b.rooms=[...new Set([...(b.rooms||[]),rid])];b.roomScopes=b.roomScopes||{};b.roomScopes[rid]=[...new Set([...(b.roomScopes[rid]||[]),...immediate])];
+    b.grantedScopes=[...new Set([...b.grantedScopes,...immediate])];
+    let request=null;if(review.length){request={id:newId(16),botId:id,ownerId:user.id,roomId:rid,scopes:review,status:'pending',createdAt:Date.now(),reviewedAt:null};state.reviews.unshift(request);b.requestedScopes=[...new Set([...b.requestedScopes,...review])];}
+    b.updatedAt=Date.now();save();return{status:201,installed:true,roomId:rid,granted:immediate,pending:review,request};
+  }
   function requestScopes(user,id,scopes,roomId=''){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
     if(roomId && b.settings?.allowRoomAdd===false)return{status:403,error:'Este bot não permite solicitações para entrar em Rooms.'};\n    const requested=[...new Set((Array.isArray(scopes)?scopes:[]).filter(s=>SCOPES.includes(s)))];
@@ -79,7 +91,7 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.reviews.unshift(review);b.requestedScopes=[...new Set([...b.requestedScopes,...requested])];b.updatedAt=Date.now();save();return{status:201,request:review};
   }
   function reviews(user){if(!isSuperAdmin(user))return null;return state.reviews.map(r=>({...r,bot:state.bots[r.botId]?{id:r.botId,name:state.bots[r.botId].name,username:state.bots[r.botId].username}:null}));}
-  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];if(r.roomId)b.rooms=[...new Set([...(b.rooms||[]),r.roomId])];}save();return{status:200,request:r};}
+  function review(user,id,approved){if(!isSuperAdmin(user))return{status:403,error:'Somente o Super Admin pode analisar permissões globais.'};const r=state.reviews.find(x=>x.id===id);if(!r)return{status:404,error:'Solicitação não encontrada.'};if(r.status!=='pending')return{status:409,error:'Esta solicitação já foi analisada.'};r.status=approved?'approved':'rejected';r.reviewedAt=Date.now();const b=state.bots[r.botId];if(b&&approved){b.grantedScopes=[...new Set([...b.grantedScopes,...r.scopes])];if(r.roomId){b.rooms=[...new Set([...(b.rooms||[]),r.roomId])];b.roomScopes=b.roomScopes||{};b.roomScopes[r.roomId]=[...new Set([...(b.roomScopes[r.roomId]||[]),...r.scopes])];}}save();return{status:200,request:r};}
   function requestVerification(user,id,reason){
     const b=state.bots[id];if(!owns(user,b))return{status:404,error:'Bot não encontrado.'};
     if(b.verified)return{status:409,error:'Este bot já está verificado.'};
@@ -97,6 +109,6 @@ function createBotsStore(dataDir, { isSuperAdmin = () => false, users = null } =
     state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};
   }
   function dms(user,id){const b=state.bots[id];if(!owns(user,b))return null;return state.dms.filter(x=>x.botId===id).slice(-500);}\n  function conversation(user,id){const b=state.bots[id];if(!b)return null;return state.dms.filter(x=>x.botId===id&&x.userId===user.id).slice(-200);}\n  function runtimeDms(bot){return state.dms.filter(x=>x.botId===bot.id&&x.author==='user').slice(-200);}\n  function replyDm(bot,messageId,text){const original=state.dms.find(x=>x.id===messageId&&x.botId===bot.id&&x.author==='user');if(!original)return{status:404,error:'Mensagem não encontrada.'};const body=clean(text,4000);if(!body)return{status:400,error:'Resposta vazia.'};const item={id:newId(16),botId:bot.id,userId:original.userId,author:'bot',userName:bot.name,text:body,createdAt:Date.now()};state.dms.push(item);state.dms=state.dms.slice(-5000);save();return{status:201,message:item};}
-  return { create,list,directory,findByUsername,get,update,remove,addCommand,removeCommand,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
+  return { create,list,directory,findByUsername,get,update,remove,addCommand,removeCommand,install,requestScopes,reviews,review,requestVerification,verificationReviews,reviewVerification,authenticate,runtimeConfig,ping,addDm,dms,conversation,runtimeDms,replyDm,scopes:SCOPES,publicBot };
 }
 module.exports={createBotsStore,SCOPES};
