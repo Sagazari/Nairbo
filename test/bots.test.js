@@ -70,12 +70,6 @@ test('NIB Studio: DMs respeitam a configuração de privacidade e os escopos',as
   } finally { await s.close(); }
 });
 
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { createBotsStore } = require('../src/bots');
 
 test('NIB Studio: instalação em Room, revisão sensível, DMs e revogação',()=>{
