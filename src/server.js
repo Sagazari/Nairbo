@@ -573,7 +573,7 @@ function createServer(cfg) {
     if (pathname === '/api/bots/catalog' && m === 'GET') return sendJson(res, 200, { bots:bots.catalog(url.searchParams.get('q') || '') });
     if (pathname === '/api/bots' && m === 'GET') return sendJson(res, 200, { bots: bots.list(user), scopes: bots.scopes });
     if (pathname === '/api/bots' && m === 'POST') {
-      const body = await readJson(req, res, 8192); if (!body) return;
+      const body = await readJson(req, res, 3 * 1024 * 1024); if (!body) return;
       const result = bots.create(user, body); return sendJson(res, result.status, result);
     }
     if (pathname === '/api/bots/reviews' && m === 'GET') {
