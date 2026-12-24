@@ -95,6 +95,7 @@
     'video-off':'M3 6h13v12H3zM16 10l5-3v10l-5-3M3 3l18 18'
   });
   const ICON_ALIASES = { micOff: 'mic-off', videoOff: 'video-off', eyeoff: 'eyeoff', 'arrow-up-right': 'arrow-up-right' };
+  Object.assign(PATHS, { bot:'M8 8V6a4 4 0 018 0v2M5 9h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2zM9 14h.01M15 14h.01M9 17h6', activity:'M3 12h4l3-8 4 16 3-8h4', terminal:'M4 5l6 7-6 7M12 19h8', command:'M8 5L3 12l5 7M16 5l5 7-5 7M14 3l-4 18', server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01M12 7h5M12 17h5', 'circle-dot':'M12 12h.01M12 22a10 10 0 100-20 10 10 0 000 20z' });
   function icon(name, cls) {
     const key = ICON_ALIASES[name] || String(name || '');
     const paths = PATHS[key];
