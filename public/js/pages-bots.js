@@ -94,7 +94,21 @@
       ].map(([label,value,ico])=>el('div',{class:'nib-metric'},iconBox(ico),el('small',{},label),el('b',{},value))));
       const runtime=section('Infraestrutura','O bot pode executar em um serviço separado, como Render.',el('div',{class:'nib-runtime'},el('div',{},el('b',{},b.runtimeUrl||'Backend ainda não configurado'),el('p',{class:'nib-muted'},'O NIB envia eventos assinados para /nib/events/command.')),pill(b.runtimeUrl?'Configurado':'Pendente',b.runtimeUrl?'is-online':'is-offline')));
       const actions=el('div',{class:'nib-action-grid'},button('Gerenciar comandos',()=>{tab='commands';draw();}),button('Configurar permissões',()=>{tab='permissions';draw();}),button('Adicionar a uma Room',()=>{tab='install';draw();}));
-      main.append(metrics,runtime,section('Acesso rápido','',actions));
+      const guide=[
+        "// Render: NIB_BOT_ID, NIB_BOT_TOKEN e NAIRBO_API_URL",
+        "const api = process.env.NAIRBO_API_URL || 'https://nairboo.onrender.com';",
+        "async function heartbeat() {",
+        "  await fetch(api + '/api/bot-runtime/' + process.env.NIB_BOT_ID + '/ping', {",
+        "    method: 'POST', headers: { Authorization: 'Bearer ' + process.env.NIB_BOT_TOKEN }",
+        "  });",
+        "}",
+        "heartbeat(); setInterval(heartbeat, 45_000);",
+        "",
+        "// No endpoint /nib/events/command, valide o corpo bruto:",
+        "const expected = require('node:crypto').createHmac('sha256', process.env.NIB_SIGNING_SECRET).update(rawBody).digest('hex');"
+      ].join('\\n');
+      const guidePanel=section('Conectar backend no Render','O heartbeat mantém o bot online. Os comandos chegam em POST /nib/events/command com assinatura HMAC-SHA256.',el('pre',{class:'nib-code'},guide),button('Copiar exemplo Node.js',()=>navigator.clipboard.writeText(guide).then(()=>toast('Exemplo copiado.')).catch(()=>toast('Não consegui copiar automaticamente.',{error:true})),'nib-btn'));
+      main.append(metrics,runtime,section('Acesso rápido','',actions),guidePanel);
     };
     const drawProfile=(main,b)=>{
       const name=input(b.name),username=input(b.username),bio=textArea(b.bio),avatarUrl=input(b.avatar,'url'),runtime=input(b.runtimeUrl,'url');
