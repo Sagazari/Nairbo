@@ -119,11 +119,40 @@
           room.perms.manageChannels ? h('button', { type: 'button', class: 'd-ch', onclick: () => channelForm(null) }, icon('plus'), h('span', { text: 'Criar canal' })) : null),
         h('div', { class: 'd-me' }, avatar(S.user, 'sm'), h('div', { class: 'grow' }, h('b', {}, S.user.name, S.user.verified ? badge() : null), h('span', { class: 'muted', text: ROLES[room.role] })), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar sala', onclick: () => settings('geral') }, icon('settings'))));
     }
+    async function botInstallSheet() {
+      try {
+        const [result, installedResult] = await Promise.all([api('GET', '/api/bots/catalog'),api('GET','/api/rooms/'+room.id+'/bots')]);
+        const bots = result.bots || [], installedBots = installedResult.bots || [];
+        if (!bots.length && !installedBots.length) { toast('Ainda não há bots disponíveis. Crie um no NIB Studio.'); return; }
+        const overlay = h('div', { class:'nib-permission-backdrop' });
+        const close = () => overlay.remove();
+        const sheet = h('section', { class:'nib-permission-sheet', role:'dialog', 'aria-modal':'true', 'aria-label':'Autorizar bot na Room' });
+        const select = h('select', { class:'input', 'aria-label':'Selecionar bot', disabled:!bots.length }, bots.map((bot) => h('option', { value:bot.id, text:bot.name+' · @'+bot.username })));
+        const requested = [['rooms.read','Visualizar esta Room'],['messages.read','Ler mensagens'],['messages.send','Enviar mensagens'],['commands.use','Executar comandos'],['dm.receive','Receber mensagens diretas'],['dm.send','Responder mensagens diretas'],['members.read','Consultar membros'],['members.invite','Convidar membros'],['messages.manage','Gerenciar mensagens'],['rooms.manage','Gerenciar a Room']];
+        const chosen = new Set(['rooms.read','messages.read','messages.send','commands.use']);
+        const checks = h('div', { class:'nib-permission-checks' });
+        for (const [scope,label] of requested) {
+          const input = h('input', { type:'checkbox', value:scope }); input.checked = chosen.has(scope);
+          input.addEventListener('change', () => input.checked ? chosen.add(scope) : chosen.delete(scope));
+          checks.append(h('label', { class:'nib-permission-check' }, input, h('span', { text:label })));
+        }
+        const apply = h('button', { type:'button', class:'btn btn-primary', text:'Autorizar e adicionar bot', disabled:!bots.length, onclick:async()=>{
+          apply.disabled=true;apply.textContent='Autorizando…';
+          try { const response=await api('POST','/api/bots/'+select.value+'/install',{roomId:room.id,scopes:[...chosen]});toast(response.pending&&response.pending.length?'Bot adicionado. Permissões sensíveis enviadas para análise.':'Bot adicionado à Room.');close(); }
+          catch(error){toast(error.message||'Não foi possível adicionar o bot.',{error:true});apply.disabled=false;apply.textContent='Autorizar e adicionar bot';}
+        }});
+        const installedList=h('div',{class:'nib-installed-list'});
+        if(installedBots.length){for(const bot of installedBots){const row=h('div',{class:'nib-installed-room'},h('span',{},h('b',{text:bot.name}),h('small',{class:'muted',text:'@'+bot.username})),h('button',{type:'button',class:'btn btn-small',text:'Remover',onclick:async()=>{if(!confirm('Remover '+bot.name+' desta Room?'))return;try{await api('DELETE','/api/rooms/'+room.id+'/bots/'+bot.id);row.remove();toast('Acesso do bot revogado.');}catch(error){toast(error.message||'Não consegui remover o bot.',{error:true});}}}));installedList.append(row);}}else installedList.append(h('p',{class:'muted',text:'Nenhum bot instalado nesta Room.'}));
+        sheet.append(h('div',{class:'nib-sheet-grabber'}),h('div',{class:'nib-sheet-head'},h('div',{},h('span',{class:'nib-eyebrow',text:'NIB · AUTORIZAÇÃO'}),h('h2',{text:'Adicionar bot à Room'}),h('p',{class:'muted',text:'Escolha o aplicativo e revise os acessos antes de autorizar.'})),h('button',{type:'button',class:'icon-btn','aria-label':'Fechar',onclick:close},icon('x'))),h('div',{class:'nib-sheet-bot'},icon('bot'),select),h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Bots já instalados'}),h('span',{class:'muted',text:room.name})),installedList,h('div',{class:'nib-sheet-scope-head'},h('b',{text:'Permissões solicitadas'})),checks,h('p',{class:'nib-sheet-note'},icon('shield-check'),' Acesso a DMs, dados de membros, moderação, gestão, convites e dados empresariais exige análise adicional. Você pode revogar o acesso aqui ou nas configurações da Room.'),apply);
+        overlay.append(sheet);overlay.addEventListener('click',(event)=>{if(event.target===overlay)close();});document.body.append(overlay);
+      } catch (error) { oops(error); }
+    }
     function paintHead() {
       const c = channel();
       head.replaceChildren(
         h('button', { class: 'icon-btn d-toggle', type: 'button', 'aria-label': 'Mostrar canais', onclick: () => root.classList.toggle('show-channels') }, icon('menu')),
         h('div', { class: 'grow d-head-name' }, c ? icon(KINDS[c.kind][1]) : null, h('b', { text: c ? c.name : 'Sem canais' }), c && c.topic ? h('span', { class: 'muted', text: c.topic }) : null),
+        ['owner','admin'].includes(room.role) ? h('button', { class:'btn btn-small', type:'button', 'aria-label':'Adicionar bot', title:'Adicionar bot', onclick:botInstallSheet }, icon('bot'), ' Aplicar bot') : null,
         h('button', { class: 'icon-btn d-call-start', type: 'button', 'aria-label': 'Iniciar chamada de voz', title: 'Iniciar chamada', onclick: () => window.NairboCalls ? window.NairboCalls.open(c && c.kind === 'voz' ? room.id + '-' + c.id : room.id, room.name + (c && c.kind === 'voz' ? ' · ' + c.name : '')) : toast('O sistema de chamadas ainda não carregou.', { error: true }) }, icon('phone')),
         c && room.perms.manageChannels ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Configurar canal', onclick: () => channelForm(c) }, icon('edit')) : null,
         room.perms.invite ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Convidar pessoas', title: 'Convidar pessoas', onclick: () => settings('convidar') }, icon('user-plus')) : null,
@@ -143,7 +172,7 @@
     const tools = (p) => h('div', { class: 'd-tools' }, room.perms.moderate ? tool('flag', p.pinned ? 'Desafixar' : 'Fixar', () => run(() => api('POST', `${base}/posts/${p.id}`, { pinned: !p.pinned })), p.pinned) : null, p.text ? tool('copy', 'Copiar', () => L.copy(p.text)) : null, p.by === S.user.id || room.perms.moderate ? tool('trash', 'Excluir', () => del(p)) : null);
     let composer = null;
     const mention = (name) => { if (!composer) return; const v = composer.value; composer.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + name + ' '; composer.focus(); composer.dispatchEvent(new Event('input')); };
-    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, AI.spark()) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: 'IA' }) : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
+    const message = (p) => h('article', { class: 'd-msg' + (p.pinned ? ' pinned' : ''), tabindex: '0' }, p.bot ? h('span', { class: 'ava ava-md bot-ava' }, p.botName === 'Scup' && window.AI ? AI.spark() : icon('bot')) : h('button', { type: 'button', class: 'ava-btn', 'aria-label': 'Ver perfil de ' + p.author, onclick: () => window.Profile && window.Profile.card(p.by) }, avatar({ name: p.author, avatar: p.avatar })), h('div', { class: 'grow' }, h('header', {}, h('b', { class: p.bot ? '' : 'mention-name', title: p.bot ? '' : 'Marcar ' + p.author, onclick: p.bot ? null : () => mention(p.author) }, p.author, p.verified ? badge() : null, p.premium && window.Profile ? window.Profile.premiumIcon() : null), p.pronouns ? h('span', { class: 'muted pron', text: p.pronouns }) : null, p.bot ? h('span', { class: 'tag', text: p.botName === 'Scup' ? 'IA' : 'BOT' }) : null, p.botVerified ? badge() : null, p.botBusiness ? h('span', { class: 'tag' }, icon('wrench'), ' EMPRESARIAL') : null, h('time', { class: 'muted', text: when(p.ts) }), p.pinned ? h('span', { class: 'tag warn', text: 'Fixada' }) : null), p.text ? AI.markdown(p.text) : null,
       isImg(p) ? h('button', { type: 'button', class: 'd-img', onclick: () => view(p) }, h('img', { src: p.file, alt: p.fileName, loading: 'lazy' })) : p.file ? h('a', { class: 'd-file', href: p.file + '?baixar', download: p.fileName }, icon('download'), p.fileName) : null), tools(p));
 
     function paintStream() {
@@ -177,7 +206,37 @@
       if (onlyFiles) return foot.replaceChildren(h('button', { type: 'button', class: 'dropzone', onclick: () => picker.click() }, icon('upload'), h('b', { text: c.kind === 'imagens' ? 'Enviar imagens' : 'Enviar arquivos' }), h('span', { class: 'muted', text: 'Até 6 MB cada' })), picker);
       const input = h('textarea', { class: 'd-input', rows: 1, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: c.kind === 'tarefas' ? 'Nova tarefa' : c.kind === 'anuncios' ? 'Escrever um anúncio' : `Conversar em #${c.name}` });
       composer = input;
-      const submit = async () => { const text = input.value.trim(); if (!text) return input.focus(); input.value = ''; input.style.height = 'auto'; try { await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight; } catch (e) { input.value = text; oops(e); } };
+      const submit = async () => {
+        const text = input.value.trim(); if (!text) return input.focus();
+        input.value = ''; input.style.height = 'auto';
+        try {
+          if (text.startsWith('/')) {
+            const commandName = text.slice(1).split(/[ \\t]/)[0].toLowerCase();
+            const installed = await api('GET', '/api/rooms/' + room.id + '/bots');
+            const matches = (installed.bots || []).filter(bot => bot.commands.some(command => command.name === commandName));
+            if (matches.length > 1) { input.value = text; toast('Mais de um bot oferece /' + commandName + '. Use o identificador do bot para escolher.', {error:true}); return; }
+            if (matches.length === 1) {
+              const bot = matches[0];
+              const pending = h('div',{class:'nib-command-pending'},h('span',{class:'bot-ava'},icon('bot')),h('span',{class:'nib-shimmer-text',text:bot.name+' está processando...'}));
+              stream.append(pending); stream.scrollTop = stream.scrollHeight;
+              try {
+                const output = await api('POST','/api/rooms/'+room.id+'/bots/'+bot.id+'/commands/'+commandName,{channelId:c.id,args:{text:text.slice(commandName.length+1).trim()}});
+                pending.remove(); await refresh(true);
+                const data = output.result || {}; const cardData = data.card || {};
+                const card = h('article',{class:'nib-room-card'},h('header',{},h('span',{class:'bot-ava'},icon('bot')),h('b',{text:bot.name}),h('span',{class:'tag',text:'BOT'}),bot.verified?badge():null,bot.business?h('span',{class:'tag',text:'EMPRESARIAL'}):null),
+                  h('h3',{text:String(cardData.title || bot.name)}),
+                  cardData.description ? h('p',{text:String(cardData.description)}) : null,
+                  Array.isArray(cardData.fields) ? h('div',{class:'nib-room-card-fields'},cardData.fields.slice(0,12).map(field=>h('div',{},h('b',{text:String(field.name||'')}),h('span',{text:String(field.value||'')})))) : null,
+                  data.message ? h('p',{text:String(data.message)}) : null,
+                  cardData.footer ? h('small',{text:String(cardData.footer)}) : null);
+                stream.append(card); stream.scrollTop=stream.scrollHeight; return;
+              } catch(error) { pending.remove(); throw error; }
+            }
+            if (!matches.length) { input.value = text; toast('Nenhum bot instalado oferece o comando /'+commandName+'.',{error:true}); return; }
+          }
+          await api('POST', url(), { text }); await refresh(true); stream.scrollTop = stream.scrollHeight;
+        } catch (e) { input.value = text; oops(e); }
+      };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
       input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
       foot.replaceChildren(h('div', { class: 'd-composer' }, c.kind === 'tarefas' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Anexar arquivo', onclick: () => picker.click() }, icon('plus')), input, h('button', { type: 'button', class: 'icon-btn d-send', 'aria-label': 'Enviar', onclick: submit }, icon('send')), picker));
