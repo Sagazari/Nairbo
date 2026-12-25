@@ -116,7 +116,7 @@
       const list=h('div');
       const draw=()=>{const q=search.value.trim().toLowerCase(),kind=filter.value;const rows=all.filter(a=>(!q||a.text.toLowerCase().includes(q))&&(!kind||a.text.includes(kind)));list.replaceChildren(rows.length?h('ul',{class:'rows'},rows.slice(0,300).map(a=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:a.text}),h('time',{class:'muted',text:new Date(a.ts).toLocaleString('pt-BR',{dateStyle:'medium',timeStyle:'short'})})))):h('p',{class:'muted',text:all.length?'Nenhum evento corresponde aos filtros.':'Nenhuma atividade registrada ainda.'}));};
       search.addEventListener('input',draw);filter.addEventListener('change',draw);draw();
-      const exportAudit=()=>L.download('nairbo-auditoria.csv','\\ufeff'+all.map(a=>[new Date(a.ts).toISOString(),a.text].map(F.csvCell).join(';')).join('\\r\\n'),'text/csv');
+      const exportAudit=()=>L.download('nairbo-auditoria.csv','\ufeff'+all.map(a=>[new Date(a.ts).toISOString(),a.text].map(F.csvCell).join(';')).join('\r\n'),'text/csv');
       return page('Auditoria','Registro pesquisável de criações, alterações, exclusões e decisões. Os últimos 500 eventos são mantidos.',[L.btn('Exportar CSV',{ico:'download',onclick:exportAudit})],L.card('Atividades',h('div',{class:'filters'},search,filter),list));
     },
     analises: () => {
