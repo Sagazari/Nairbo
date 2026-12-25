@@ -32,7 +32,7 @@
       S.ready = true; return S;
     },
 
-    LABELS: { wallets: 'carteira', transactions: 'lançamento', budgets: 'orçamento', goals: 'meta', bills: 'conta a pagar', tasks: 'tarefa', notes: 'nota', habits: 'hábito', shopping: 'item de compra', rooms: 'sala', channels: 'canal', posts: 'mensagem', records: 'registro', catalog: 'item do catálogo', deals: 'negócio', quotes: 'proposta' },
+    LABELS: { wallets: 'carteira', transactions: 'lançamento', budgets: 'orçamento', goals: 'meta', bills: 'conta a pagar', tasks: 'tarefa', notes: 'nota', habits: 'hábito', shopping: 'item de compra', rooms: 'sala', channels: 'canal', posts: 'mensagem', records: 'registro', audit: 'atividade de auditoria', catalog: 'item do catálogo', deals: 'negócio', quotes: 'proposta' },
     log(text) { const t = Date.now(); const actor = S.user && S.user.name ? `${S.user.name}: ` : ''; S.data.audit.push({ id: F.uid(), text: (actor + text).replace(/\s+/g, ' ').slice(0, 160), ts: t, u: t }); if (S.data.audit.length > 500) S.data.audit = S.data.audit.slice(-500); },
     // Recarrega o que o servidor mudou (por exemplo, o que a IA criou).
     async refresh() { await S.flush(); const srv = await api('GET', '/api/data'); S.data = S.dirty ? NB.merge(S.data, srv.data) : { ...empty(), ...srv.data }; S.rev = srv.rev; S.writeCache(); },
