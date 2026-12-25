@@ -53,8 +53,8 @@
     S.upsert('records', clean({ ...base, type: m.type, ...v })); return true;
   }
   P.m = (ctx) => {
-    const businessModules = new Set(['membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
-    const enterpriseModules = new Set(['filiais','permissoes','politicas','auditoria','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
+    const businessModules = new Set(['intelligence','auditoria','membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
+    const enterpriseModules = new Set(['filiais','permissoes','politicas','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
     const currentPlan = ['personal','business','enterprise'].includes(S.user?.plan) ? S.user.plan : 'personal';
     if (businessModules.has(ctx.param) && currentPlan === 'personal') return page('Recurso do Business','Este módulo faz parte do plano Business.',[],L.card('Desbloqueie a gestão empresarial',h('p',{class:'muted',text:'Tenha equipe, projetos, CRM, contratos, agenda, compras, atendimento e operação em um só lugar.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
     if (enterpriseModules.has(ctx.param) && currentPlan !== 'enterprise') return page('Recurso do Enterprise','Este módulo é exclusivo do plano Enterprise.',[],L.card('Gestão avançada e governança',h('p',{class:'muted',text:'Desbloqueie controles corporativos, riscos, conformidade, auditoria e visão estratégica.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
@@ -80,6 +80,27 @@
   };
 
   const SPECIAL = {
+    intelligence: (ctx) => {
+      const d = S.data, month = F.today().slice(0, 7), t = S.monthTotals(month), months = S.lastMonths(6);
+      const pending = d.records.filter((r) => r.type === 'aprovacao' && r.status === 'Pendente');
+      const overdue = d.bills.filter((b) => !b.paid && b.due < F.today());
+      const budgets = d.budgets.map((b) => ({ ...b, spent: S.spentByCat(month)[b.cat] || 0 })).filter((b) => b.limit > 0).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+      const openTasks = d.tasks.filter((x) => !x.done).length;
+      const metric = (label, value, hint, tone) => h('div', { class: 'metric-card' }, h('small', { text: label }), h('strong', { class: tone || '', text: value }), hint ? h('span', { class: 'muted', text: hint }) : null);
+      const alerts = [];
+      if (overdue.length) alerts.push({ tone: 'neg', title: `${overdue.length} conta(s) atrasada(s)`, desc: `Total em atraso: ${S.money(overdue.reduce((n,b)=>n+b.cents,0))}.`, route: 'contas' });
+      if (pending.length) alerts.push({ tone: 'warn', title: `${pending.length} aprovação(ões) aguardando`, desc: 'Há decisões pendentes da equipe.', route: 'm/aprovacoes' });
+      const hot = budgets.filter((b) => b.spent >= b.limit * .8);
+      if (hot.length) alerts.push({ tone: 'warn', title: `${hot.length} orçamento(s) perto ou acima do limite`, desc: hot.slice(0,3).map((b)=>`${b.cat}: ${Math.round(b.spent/b.limit*100)}%`).join(' · '), route: 'orcamentos' });
+      if (!alerts.length) alerts.push({ tone: 'pos', title: 'Nenhum alerta crítico identificado', desc: 'Continue registrando movimentações para manter a análise atualizada.' });
+      const root = page('Nairbo Intelligence', 'Visão executiva da operação, com indicadores calculados a partir dos seus dados.', [L.btn('Relatório completo', { ico: 'chart', onclick: () => ctx.go('relatorios') })],
+        h('div', { class: 'metric-grid' }, metric('Receitas do mês', S.money(t.inc), 'Entradas registradas', 'pos'), metric('Despesas do mês', S.money(t.out), 'Saídas registradas', 'neg'), metric('Resultado do mês', S.money(t.net), 'Receitas menos despesas', t.net >= 0 ? 'pos' : 'neg'), metric('Aprovações pendentes', String(pending.length), 'Aguardando decisão')),
+        L.card('Sinais para acompanhar', h('ul', { class: 'rows' }, alerts.map((a) => h('li', { class: 'row-line' }, h('span', { class: 'tag ' + a.tone, text: a.tone === 'neg' ? 'Atenção' : a.tone === 'warn' ? 'Pendente' : 'Saudável' }), h('div', { class: 'row-main' }, h('b', { text: a.title }), h('span', { class: 'muted', text: a.desc })), a.route ? L.btn('Ver', { small: true, onclick: () => ctx.go(a.route) }) : null)))),
+        L.card('Receitas e despesas · últimos 6 meses', h('div', {}, L.barChart(months.map((k) => { const x = S.monthTotals(k); return { label: F.monthShort(k), values: [x.inc, x.out] }; }), { fmt: S.money }), h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'dot in' }), 'Receitas'), h('span', {}, h('i', { class: 'dot out' }), 'Despesas')))),
+        L.card('Controles da operação', h('div', { class: 'metric-grid' }, metric('Tarefas em aberto', String(openTasks), 'Itens não concluídos'), metric('Contas vencidas', String(overdue.length), 'Precisam de acompanhamento', overdue.length ? 'neg' : ''), metric('Projetos ativos', String(d.records.filter((r)=>r.type==='projeto' && r.status==='Em andamento').length), 'Em andamento'), metric('Orçamentos monitorados', String(budgets.length), 'Categorias com limite'))),
+        L.card('Orçamentos em atenção', budgets.length ? h('ul', { class: 'rows' }, budgets.slice(0,5).map((b) => { const pct = Math.round(b.spent / b.limit * 100); return h('li', { class: 'row-col' }, h('div', { class: 'row-line' }, h('b', { text: b.cat }), h('span', { class: 'money muted', text: `${S.money(b.spent)} de ${S.money(b.limit)}` })), L.progress(pct, pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''), h('span', { class: 'hint', text: `${pct}% utilizado` })); })) : h('p', { class: 'muted', text: 'Cadastre limites em Orçamentos para acompanhar os gastos.' })));
+      return root;
+    },
     calendario: (ctx) => {
       const key = P._month || F.today().slice(0, 7); const [y, mo] = key.split('-').map(Number);
       const items = [...S.data.records.filter((r) => r.type === 'evento').map((r) => ({ d: r.date, t: r.title, k: 'Evento', rec: r })), ...S.data.tasks.filter((t) => t.due && !t.done).map((t) => ({ d: t.due, t: t.text, k: 'Tarefa' })), ...S.data.bills.filter((b) => !b.paid).map((b) => ({ d: b.due, t: b.name, k: 'Conta' }))].filter((i) => i.d && i.d.startsWith(key)).sort((a, b) => a.d.localeCompare(b.d));
