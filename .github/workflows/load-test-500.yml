@@ -2,6 +2,11 @@ name: Teste de carga Nairbo (k6)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/load-test-500.yml'
+      - 'tests/load/nairbo-500.js'
 
 permissions:
   contents: read
