@@ -12,46 +12,15 @@
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/base.css?v=2.2.5">
   <link rel="stylesheet" href="/css/site.css?v=2.2.1">
-  <link rel="stylesheet" href="/css/pro.css?v=1.2.0">
-  <link rel="stylesheet" href="/css/elevenlabs.css?v=1.0.0">
-  <link rel="stylesheet" href="/css/experience-system.css?v=1.0.0">
-  <link rel="stylesheet" href="/css/nairbo-conversion.css?v=1.0.0">
-  <link rel="stylesheet" href="/css/nairbo-experience-v2.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/entrar.css?v=1.0.0">
 </head>
 <body class="auth-page">
   <div class="splash" aria-hidden="true"><span id="splash-loader"></span></div>
-  <div class="auth">
-    <aside class="auth-brand">
-      <a class="brand-link" href="/" aria-label="Nairbo, página inicial"><span class="logo"></span></a>
-      <div class="auth-copy">
-        <p class="eyebrow">NAIRBO / WORKSPACE</p>
-        <h1>Mais clareza para cuidar <span class="shine">do que importa.</span></h1>
-        <p class="lead">Reúna sua rotina financeira, inteligência artificial e colaboração em um espaço simples de usar.</p>
-        <ul class="ticks">
-          <li><span data-icon="wallet"></span>Finanças e indicadores em um só lugar</li>
-          <li><span data-icon="message-circle"></span>Converse com o Scup para organizar ideias</li>
-          <li><span data-icon="users"></span>Salas para reunir pessoas e conversas</li>
-          <li><span data-icon="layers"></span>Ferramentas para sua rotina e seu negócio</li>
-        </ul>
-      </div>
-      <div class="preview auth-workspace-preview" aria-hidden="true">
-        <div class="preview-head"><span>Um espaço. Várias frentes.</span><em>NAIRBO</em></div>
-        <div class="auth-preview-list">
-          <div><span class="auth-preview-icon">✳</span><span><b>Scup</b><small>Inteligência para o dia a dia</small></span><i>↗</i></div>
-          <div><span class="auth-preview-icon">◫</span><span><b>Finanças</b><small>Visão clara dos seus números</small></span><i>↗</i></div>
-          <div><span class="auth-preview-icon">⌘</span><span><b>Salas</b><small>Pessoas e projetos conectados</small></span><i>↗</i></div>
-        </div>
-        <div class="preview-foot"><span>Menos abas abertas.</span><b>Mais espaço para avançar.</b></div>
-      </div>
-    </aside>
-
-    <main class="auth-main">
-      <div class="auth-top"><a class="brand-link mobile-only" href="/" aria-label="Nairbo, página inicial"><span class="logo"></span></a><span id="theme-slot"></span></div>
-      <div class="auth-card">
-        <div class="tabs" role="tablist" aria-label="Entrar ou criar conta">
-          <button role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" type="button">Entrar</button>
-          <button role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" type="button" tabindex="-1">Criar conta</button>
-        </div>
+  <div class="en">
+    <main class="en-main">
+      <div class="en-top"><a class="brand-link" href="/" aria-label="Nairbo, página inicial"><span class="logo"></span></a><span id="theme-slot"></span></div>
+      <div class="en-card">
+        <h1 class="en-title"></h1>
         <p class="notice" id="notice" role="alert" hidden></p>
 
         <a class="btn btn-google btn-block" id="google-btn" href="/auth/google">
@@ -90,12 +59,16 @@
           <button class="link center" id="forgot-back" type="button">Voltar para entrar</button>
         </form>
 
+        <div class="en-switch" role="tablist" aria-label="Entrar ou criar conta">
+          <button role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" type="button">Entrar</button>
+          <button role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" type="button" tabindex="-1">Criar conta</button>
+        </div>
         <p class="legal-note">Ao continuar você concorda com os <a href="/termos">Termos</a> e a <a href="/privacidade">Privacidade</a>. A Nairbo não é banco nem instituição financeira.</p>
       </div>
     </main>
+    <aside class="en-art" aria-hidden="true"><div class="en-orb"></div><p>Sua rotina, suas finanças e sua equipe na mesma conversa.</p></aside>
   </div>
-  <script src="/js/ui.js?v=2.2.6"></script>
+  <script src="/js/ui.js?v=4.0.0"></script>
   <script src="/js/entrar.js?v=2.4.0"></script>
-  <script defer src="/js/experience-system.js?v=1.0.0"></script>
 </body>
 </html>

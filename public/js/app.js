@@ -71,10 +71,10 @@
       h('button', { type: 'button', class: 'create-btn rip-host', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
       h('div', { class: 'nav-block' }, MAIN().map(main)),
       h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Suas salas' }), rooms, h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))),
-      h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Organizar' }), groups().map((g) => {
+      h('div', { class: 'nav-block' }, folder('tudo', groups().some((g) => g.items.some(([r]) => r === cur)), h('summary', { class: 'nav-link' }, icon('grid'), h('span', { class: 'grow', text: 'Mais' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, groups().map((g) => {
         const has = g.items.some(([r]) => r === cur);
         return folder(g.id, has, h('summary', { class: 'nav-link' }, icon(g.ico), h('span', { class: 'grow', text: g.title }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, g.items.map((i) => link(i))));
-      })),
+      })))),
       h('div', { class: 'nav-block nav-end' }, folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))), END().map(main)),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
     const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['lancamentos', 'Finanças', 'wallet']];

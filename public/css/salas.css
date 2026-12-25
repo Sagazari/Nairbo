@@ -1,0 +1,95 @@
+/* Salas da Nairbo (tela cheia) e limpeza da tela do Scup. Carregado por último. */
+
+/* ---- sala ocupa a tela inteira ---- */
+body[data-page="sala"] :is(.sidebar, .topbar, .tabbar, .scrim, .skip) { display: none !important; }
+body[data-page="sala"] .shell { display: block; }
+body[data-page="sala"] .content { margin: 0; padding: 0; max-width: none; }
+body[data-page="sala"] #main { margin: 0; padding: 0; max-width: none; }
+
+.sl { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); background: var(--bg); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); animation: none !important; transform: none !important; }
+.sl-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-width: 0; }
+.sl-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.sl-actions .btn { white-space: nowrap; }
+
+.sl-switch { position: relative; min-width: 0; }
+.sl-switch summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; padding: 4px 8px; border-radius: 12px; min-width: 0; }
+.sl-switch summary::-webkit-details-marker { display: none; }
+.sl-switch summary:hover, .sl-switch[open] summary { background: var(--surface-2); }
+.sl-switch summary > .icon { width: 14px; height: 14px; transform: rotate(90deg); color: var(--text-3); flex: none; }
+.sl-switch-txt { display: grid; min-width: 0; line-height: 1.25; }
+.sl-switch-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-switch-txt small { font-size: 12px; }
+.sl-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 260px; max-height: 60vh; overflow: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.14); }
+.sl-menu :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sl-menu :is(a, button):hover, .sl-menu a.on { background: var(--surface-2); }
+.sl-menu .icon { width: 16px; height: 16px; }
+
+/* canais como abas */
+.sl-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 14px 10px; border-bottom: 1px solid var(--line); }
+.sl-tab { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.sl-tab .icon { width: 15px; height: 15px; }
+.sl-tab.active { background: var(--text); border-color: var(--text); color: var(--bg); }
+.sl-tab-add { width: 36px; padding: 0; justify-content: center; border-style: dashed; }
+.sl-incall { display: inline-flex; } .sl-incall .ava { width: 20px; height: 20px; font-size: 8px; margin-left: -4px; }
+
+/* conversa centralizada */
+.sl-chat { display: flex; flex-direction: column; min-height: 0; }
+.sl-stream { flex: 1; min-height: 0; overflow-y: auto; padding: 24px max(14px, calc((100% - 760px) / 2)); }
+.sl-foot { padding: 0 max(14px, calc((100% - 760px) / 2)) 14px; }
+.sl-welcome { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 16px 0 28px; }
+.sl-welcome h2 { font-size: 22px; margin: 0; }
+.sl-welcome-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--orange-soft); }
+.sl-welcome-ico .icon { width: 22px; height: 22px; color: var(--orange); }
+.sl-msgs { display: flex; flex-direction: column; gap: 18px; }
+.sl-msg { position: relative; display: flex; gap: 10px; max-width: 88%; }
+.sl-msg > .grow { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; background: var(--surface); }
+.sl-msg header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.sl-msg header b { font-weight: 600; } .sl-msg header time { font-size: 11px; }
+.sl-msg .md { overflow-wrap: anywhere; }
+.sl-msg.mine { align-self: flex-end; flex-direction: row-reverse; }
+.sl-msg.mine > .ava-btn { display: none; }
+.sl-msg.mine > .grow { border-radius: 18px 4px 18px 18px; background: var(--surface-2); border-color: transparent; }
+.sl-msg.pinned > .grow { border-color: var(--orange); }
+.sl-tools { display: flex; gap: 2px; }
+.sl-msg > .sl-tools { align-self: flex-end; opacity: 0; transition: opacity .15s; }
+.sl-msg:hover > .sl-tools, .sl-msg:focus-within > .sl-tools, .sl-msg:focus > .sl-tools { opacity: 1; }
+@media (hover: none) { .sl-msg > .sl-tools { display: none; } .sl-msg:focus > .sl-tools, .sl-msg:focus-within > .sl-tools { display: flex; flex-direction: column; } }
+.sl-img { display: block; margin-top: 6px; padding: 0; border: 0; background: none; max-width: 320px; } .sl-img img { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; }
+.sl-file { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; } .sl-file .icon { width: 16px; height: 16px; }
+.sl-composer { display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 26px; background: var(--surface); box-shadow: 0 6px 24px rgba(0,0,0,.06); }
+.sl-composer:focus-within { border-color: var(--text); }
+.sl-input { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: none; padding: 10px; line-height: 1.4; max-height: 140px; font: inherit; color: inherit; }
+.sl .sl-composer .sl-send { background: var(--text) !important; color: var(--bg) !important; border: 0; border-radius: 50%; }
+.sl-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: 16px; color: var(--text-3); font-size: 14px; }
+
+/* pessoas: painel que desliza por cima */
+.sl-people { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: min(300px, 86vw); overflow-y: auto; padding: calc(16px + env(safe-area-inset-top)) 12px 16px; background: var(--surface); border-left: 1px solid var(--line); transform: translateX(105%); visibility: hidden; transition: transform .2s, visibility .2s; }
+.sl-shade { display: none; position: absolute; inset: 0; z-index: 3; border: 0; background: rgba(0,0,0,.3); }
+.sl.show-members .sl-people { transform: none; visibility: visible; }
+.sl.show-members .sl-shade { display: block; }
+.sl-cat-head { padding: 10px 8px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.sl-person { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.sl-person:hover { background: var(--surface-2); }
+.sl-person > span:not(.ava) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-person .icon { width: 14px; height: 14px; flex: none; }
+.sl-person .verify-badge { margin-left: 2px; }
+
+@media (max-width: 600px) {
+  .sl .sl-actions .btn:not(.icon-btn) { border: 0; background: none; width: 32px; min-width: 0; height: 36px; padding: 0; gap: 0; font-size: 0 !important; justify-content: center; }
+  .sl .sl-actions { gap: 2px; }
+  .sl .sl-actions .icon-btn, .sl .sl-top > .icon-btn { width: 32px; min-width: 0; height: 36px; border: 0; background: none; }
+  .sl-top { gap: 4px; padding-inline: 8px; }
+  .sl-switch summary { gap: 6px; padding-inline: 4px; }
+  .sl-switch summary > .room-ico { display: none; }
+  .sl-msg { max-width: 96%; }
+}
+
+/* ---- Scup sem poluição ---- */
+body[data-page="ia"] :is(#search-pill, #save-state:not([data-state="error"], [data-state="offline"]), #page-title, .top-actions > .user-menu:first-child) { display: none; }
+body[data-page="ia"] .top-actions { margin-left: auto; }
+body[data-page="ia"] .topbar { border: 0; background: transparent; }
+body[data-page="ia"] .ai-page .ai-top { border: 0; justify-content: flex-end; }
+body[data-page="ia"] .ai-page .ai-top .btn { border: 0 !important; background: none !important; box-shadow: none !important; }
+body[data-page="ia"] .ai-page.ai-empty .suggests { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+body[data-page="ia"] .ai-page .suggest { flex: none; width: auto; min-height: 0; padding: 8px 14px !important; gap: 8px; border: 1px solid var(--line) !important; border-radius: 999px !important; font-size: 13px; }
+body[data-page="ia"] .ai-page .suggests { border: 0 !important; }
