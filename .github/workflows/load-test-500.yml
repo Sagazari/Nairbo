@@ -1,0 +1,42 @@
+name: Teste de carga Nairbo (k6)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/load-test-500.yml'
+      - 'tests/load/nairbo-500.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nairbo-live-load-test
+  cancel-in-progress: false
+
+jobs:
+  load-test:
+    name: Carga gradual até 500 usuários virtuais
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Executar teste controlado no site público
+        run: k6 run --summary-export=summary.json tests/load/nairbo-500.js
+        env:
+          BASE_URL: https://nairboo.onrender.com
+
+      - name: Publicar relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nairbo-k6-load-test
+          path: summary.json
+          if-no-files-found: ignore
+          retention-days: 14
