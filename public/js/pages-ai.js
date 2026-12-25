@@ -715,6 +715,7 @@
       feed,
       h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
       h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, label, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: label })))));
+    try { const r = sessionStorage.getItem('nb.rascunho'); if (r) { sessionStorage.removeItem('nb.rascunho'); setTimeout(() => box.fill(r), 0); } } catch { /* sem armazenamento */ }
     if (window.__aiDraft) { const d = window.__aiDraft; window.__aiDraft = null; setTimeout(() => (info.ready ? send(d.text, d.files) : box.fill(d.text)), 0); }
     if (conv && info.running === conv.id) { const b = botBlock(); feed.append(b.el); follow(b, null); }
     else if (conv) { try { localStorage.removeItem(pendingKey); } catch { /* ok */ } }

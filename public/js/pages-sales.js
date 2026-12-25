@@ -27,7 +27,7 @@
     const draw = () => {
       const q=search.value.trim().toLocaleLowerCase('pt-BR'), cat=category.value;
       const matches=all.filter(k=>(!cat||(k.category||'Outros')===cat)&&(!q||[k.name,k.tagline,k.category,...(k.cats||[]),...(k.kinds||[])].join(' ').toLocaleLowerCase('pt-BR').includes(q)));
-      grid.replaceChildren(matches.length?matches.map(k=>h('button',{type:'button',class:'sx-kit',onclick:async()=>{
+      grid.replaceChildren(...[matches.length?matches.map(k=>h('button',{type:'button',class:'sx-kit',onclick:async()=>{
         const v=await L.formModal({title:k.name,submit:'Começar',fields:[
           {name:'org',label:'Nome do negócio, projeto ou nome artístico',required:true,max:80,value:S.data.setup.org||''},
           {name:'wa',label:'WhatsApp para receber contatos',max:30,placeholder:'(83) 99999-9999',value:S.data.setup.wa||'',half:true},
@@ -36,7 +36,7 @@
         if(!v)return;
         setup({kit:k.id,segment:k.name,org:v.org,wa:v.wa||'',city:v.city||'',slug:S.data.setup.slug||slugify(v.org)});
         toast('Seu espaço foi configurado para '+k.name+'.');ctx.go('vendas');
-      }},h('span',{class:'sx-kit-ico'},icon(k.icon)),h('b',{text:k.name}),h('small',{text:k.tagline}),h('span',{class:'sx-kit-go'},'Escolher ',icon('chevron')))):L.emptyState('search','Nenhuma atividade encontrada','Tente outro nome ou selecione uma categoria.'));
+      }},h('span',{class:'sx-kit-ico'},icon(k.icon)),h('b',{text:k.name}),h('small',{text:k.tagline}),h('span',{class:'sx-kit-go'},'Escolher ',icon('chevron')))):L.emptyState('search','Nenhuma atividade encontrada','Tente outro nome ou selecione uma categoria.')].flat());
     };
     search.addEventListener('input',draw);category.addEventListener('change',draw);draw();
     return page('Vendas e divulgação','Escolha sua atividade. A Nairbo adapta catálogo, funil, propostas e divulgação ao seu trabalho.',[],

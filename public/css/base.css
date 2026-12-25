@@ -156,3 +156,9 @@ img { max-width: 100%; display: block; }
   mask: var(--logo-mark) center / contain no-repeat;
   filter: none !important;
 }
+
+/* Logo se desenhando nas telas de abertura */
+.nb-logo-loader { width: 76px; height: 76px; fill: none; stroke: #eb4e00; stroke-width: 105; stroke-linecap: round; }
+.nb-logo-loader path { stroke-dasharray: 1 2; animation: nb-risco 1.8s cubic-bezier(.65, 0, .35, 1) infinite both; }
+@keyframes nb-risco { 0% { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } 45%, 65% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nb-logo-loader path { animation: none; } }

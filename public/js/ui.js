@@ -113,7 +113,10 @@
   }
 
   // Carregando (círculo giratório laranja, no estilo do Google)
-  function loader(size, cls) { const s = svg('svg', { class: 'nb-loader ' + (size || '') + ' ' + (cls || ''), viewBox: '0 0 50 50', role: 'progressbar', 'aria-label': 'Carregando' }); s.append(svg('circle', { cx: 25, cy: 25, r: 20 })); return s; }
+  // Telas de abertura: os riscos da logo se desenham um a um.
+  const LOGO = ['M444 977L989 438', 'M390 1315L1305 409', 'M355 1654L1641 356', 'M698 1610L1606 683', 'M1016 1562L1564 1000'];
+  function logoLoader() { const s = svg('svg', { class: 'nb-logo-loader', viewBox: '289 289 1418 1418', role: 'progressbar', 'aria-label': 'Carregando' }); LOGO.forEach((d, i) => { const p = svg('path', { d, pathLength: 1 }); p.style.animationDelay = i * 0.12 + 's'; s.append(p); }); return s; }
+  function loader(size, cls) { if (size === 'lg') return logoLoader(); const s = svg('svg', { class: 'nb-loader ' + (size || '') + ' ' + (cls || ''), viewBox: '0 0 50 50', role: 'progressbar', 'aria-label': 'Carregando' }); s.append(svg('circle', { cx: 25, cy: 25, r: 20 })); return s; }
   function skeleton(n = 3, height = 64) { return h('div', { class: 'skel-list', 'aria-busy': 'true', 'aria-label': 'Carregando' }, Array.from({ length: n }, () => { const d = h('div', { class: 'shimmer' }); d.style.height = height + 'px'; d.style.marginBottom = '10px'; return d; })); }
   // Botão ocupado: mostra o círculo e bloqueia cliques até a promessa terminar.
   async function busy(btn, fn) {
