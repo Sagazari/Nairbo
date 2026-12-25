@@ -270,25 +270,33 @@
   };
   function billRowClickable(b, ctx) { const li = billRow(b, ctx); const main = li.querySelector('.row-main'); main.classList.add('clickable'); main.setAttribute('role', 'button'); main.tabIndex = 0; const open = async () => { await Actions.newBill(b); ctx.rerender(); }; main.addEventListener('click', open); main.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); }); return li; }
 
-  // ---------- Relatórios ----------
+  // ---------- Relatórios gerenciais ----------
   let repMonth = F.today().slice(0, 7);
   Pages.relatorios = (ctx) => {
     const root = h('div', { class: 'page' });
-    const sendMail = async () => {
-      if (!S.user.email || !S.user.emailVerified) return toast('Para receber o resumo por e-mail, adicione e confirme seu e-mail.', { action: { label: 'Configurar', href: '#/config' } });
-      try { await UI.api('POST', '/api/email/summary', { month: repMonth }); toast('Resumo enviado para ' + S.user.email + '.'); } catch (e) { toast(e.message, { error: true }); }
+    const transactions = S.txIn(repMonth).slice().sort((a,b) => a.date.localeCompare(b.date));
+    const t = S.monthTotals(repMonth), prevKey = F.addMonthsKey(repMonth, -1), prev = S.monthTotals(prevKey);
+    const spent = Object.entries(S.spentByCat(repMonth)).sort((a,b) => b[1]-a[1]);
+    const income = Object.entries(transactions.filter(x=>x.type==='in').reduce((o,x)=>{o[x.cat]=(o[x.cat]||0)+x.cents;return o;},{})).sort((a,b)=>b[1]-a[1]);
+    const pctChange = (now,before) => before ? ((now>=before?'+':'')+Math.round((now-before)/Math.abs(before)*100)+'%') : (now?'Novo':'—');
+    const exportReport = () => {
+      const rows=[['Relatório gerencial Nairbo',repMonth],[],['Indicador','Valor'],['Receitas',(t.inc/100).toFixed(2)],['Despesas',(t.out/100).toFixed(2)],['Resultado',(t.net/100).toFixed(2)],['Taxa de poupança',t.inc?Math.round(t.net/t.inc*100)+'%':'—'],[],['Despesas por categoria','Valor'],...spent.map(([cat,value])=>[cat,(value/100).toFixed(2)]),[],['Receitas por categoria','Valor'],...income.map(([cat,value])=>[cat,(value/100).toFixed(2)]),[],['Data','Tipo','Descrição','Categoria','Carteira','Valor','Observação'],...transactions.map(x=>[x.date,x.type==='in'?'Receita':x.type==='out'?'Despesa':'Transferência',x.desc,x.cat,S.walletName(x.wallet),(x.cents/100).toFixed(2),x.note||''])];
+      L.download('nairbo-relatorio-'+repMonth+'.csv','\ufeff'+rows.map(row=>row.map(F.csvCell).join(';')).join('\r\n'),'text/csv'); toast('Relatório CSV exportado.');
     };
-    root.append(L.pageHeader('Relatórios', 'Para onde o dinheiro foi.', [L.monthPicker(repMonth, (m) => { repMonth = m; ctx.rerender(); }), L.btn('Enviar por e-mail', { ico: 'mail', onclick: (e) => UI.busy(e.currentTarget, sendMail) })]));
-    const t = S.monthTotals(repMonth); const spent = Object.entries(S.spentByCat(repMonth)).sort((a, b) => b[1] - a[1]);
-    root.append(h('div', { class: 'stat-grid three' }, h('div', { class: 'panel stat' }, h('span', { class: 'muted', text: 'Receitas' }), h('strong', { class: 'money pos', text: money(t.inc) })), h('div', { class: 'panel stat' }, h('span', { class: 'muted', text: 'Despesas' }), h('strong', { class: 'money neg', text: money(t.out) })), h('div', { class: 'panel stat' }, h('span', { class: 'muted', text: 'Taxa de poupança' }), h('strong', { class: 'money', text: t.inc > 0 ? Math.round((t.net / t.inc) * 100) + '%' : 'sem receitas' }))));
-    const cols = h('div', { class: 'two-col' });
-    cols.append(L.card('Despesas por categoria', spent.length ? h('div', { class: 'donut-wrap' }, L.donut(spent.map(([label, value]) => ({ label, value })), { center: money(t.out) }), h('ul', { class: 'legend-list' }, spent.map(([c, v], i) => h('li', {}, h('i', { class: 'dot', style: null }, (() => { return ''; })()), h('span', { text: c }), h('b', { class: 'money', text: money(v) }), h('span', { class: 'muted', text: Math.round((v / t.out) * 100) + '%' }))))) : L.emptyState('pie', 'Sem despesas no mês', 'Registre despesas para ver a divisão por categoria.')));
-    root.append(cols);
-    root.querySelectorAll('.legend-list .dot').forEach((d, i) => { d.style.background = L.legendColor(i); });
-    const months = S.lastMonths(12, repMonth);
-    root.append(L.card('Evolução em 12 meses', h('div', {}, L.barChart(months.map((m) => { const x = S.monthTotals(m); return { label: F.monthShort(m), values: [x.inc / 100, x.out / 100], colors: ['in', 'out'] }; }), { fmt: (v) => F.fmtMoney(v * 100) }), h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'dot in' }), 'Receitas'), h('span', {}, h('i', { class: 'dot out' }), 'Despesas')))));
-    const top = S.txIn(repMonth).filter((x) => x.type === 'out').sort((a, b) => b.cents - a.cents).slice(0, 5);
-    if (top.length) root.append(L.card('Maiores despesas', h('ul', { class: 'rows' }, top.map((x) => h('li', { class: 'row-line' }, h('div', { class: 'row-main' }, h('b', { text: x.desc }), h('span', { class: 'muted', text: `${F.fmtDate(x.date)} · ${x.cat}` })), h('b', { class: 'money neg', text: money(x.cents) }))))));
+    const sendMail=async()=>{if(!S.user.email||!S.user.emailVerified)return toast('Para receber o resumo por e-mail, adicione e confirme seu e-mail.',{action:{label:'Configurar',href:'#/config'}});try{await UI.api('POST','/api/email/summary',{month:repMonth});toast('Resumo enviado para '+S.user.email+'.');}catch(e){toast(e.message,{error:true});}};
+    root.append(L.pageHeader('Relatórios','Visão gerencial, desempenho mensal e movimentações detalhadas.',[L.monthPicker(repMonth,m=>{repMonth=m;ctx.rerender();}),L.btn('Exportar CSV',{ico:'download',onclick:exportReport}),L.btn('Enviar por e-mail',{ico:'mail',onclick:e=>UI.busy(e.currentTarget,sendMail)})]));
+    const metric=(label,value,hint,tone)=>h('div',{class:'panel stat'},h('span',{class:'muted',text:label}),h('strong',{class:'money '+(tone||''),text:value}),hint?h('small',{class:'muted',text:hint}):null);
+    root.append(h('div',{class:'stat-grid three'},metric('Receitas',money(t.inc),'Mês anterior: '+money(prev.inc)+' · '+pctChange(t.inc,prev.inc),'pos'),metric('Despesas',money(t.out),'Mês anterior: '+money(prev.out)+' · '+pctChange(t.out,prev.out),'neg'),metric('Resultado',money(t.net),'Mês anterior: '+money(prev.net)+' · '+pctChange(t.net,prev.net),t.net>=0?'pos':'neg')));
+    root.append(L.card('Demonstrativo gerencial do mês',h('ul',{class:'rows'},h('li',{class:'row-line'},h('span',{text:'Receita total'}),h('b',{class:'money pos',text:money(t.inc)})),h('li',{class:'row-line'},h('span',{text:'(-) Despesas operacionais'}),h('b',{class:'money neg',text:money(t.out)})),h('li',{class:'row-line'},h('b',{text:'Resultado do período'}),h('b',{class:'money '+(t.net>=0?'pos':'neg'),text:money(t.net)})),h('li',{class:'row-line'},h('span',{text:'Taxa de poupança'}),h('b',{text:t.inc?Math.round(t.net/t.inc*100)+'%':'Sem receitas'})))));
+    const cols=h('div',{class:'two-col'});
+    cols.append(L.card('Despesas por categoria',spent.length?h('div',{class:'donut-wrap'},L.donut(spent.map(([label,value])=>({label,value})),{center:money(t.out)}),h('ul',{class:'legend-list'},spent.map(([cat,value])=>h('li',{},h('i',{class:'dot'}),h('span',{text:cat}),h('b',{class:'money',text:money(value)}),h('span',{class:'muted',text:Math.round(value/t.out*100)+'%'}))))):L.emptyState('pie','Sem despesas no mês','Registre despesas para ver a divisão por categoria.')));
+    cols.append(L.card('Receitas por categoria',income.length?h('ul',{class:'rows'},income.map(([cat,value])=>h('li',{class:'row-line'},h('span',{text:cat}),h('b',{class:'money pos',text:money(value)})))):L.emptyState('chart','Sem receitas no mês','As entradas serão agrupadas por categoria aqui.')));
+    root.append(cols); root.querySelectorAll('.legend-list .dot').forEach((d,i)=>{d.style.background=L.legendColor(i);});
+    const months=S.lastMonths(12,repMonth);
+    root.append(L.card('Evolução em 12 meses',h('div',{},L.barChart(months.map(m=>{const x=S.monthTotals(m);return{label:F.monthShort(m),values:[x.inc/100,x.out/100],colors:['in','out']};}),{fmt:v=>F.fmtMoney(v*100)}),h('div',{class:'legend'},h('span',{},h('i',{class:'dot in'}),'Receitas'),h('span',{},h('i',{class:'dot out'}),'Despesas')))));
+    const top=transactions.filter(x=>x.type==='out').sort((a,b)=>b.cents-a.cents).slice(0,5);
+    root.append(L.card('Maiores despesas',top.length?h('ul',{class:'rows'},top.map(x=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:x.desc}),h('span',{class:'muted',text:F.fmtDate(x.date)+' · '+x.cat})),h('b',{class:'money neg',text:money(x.cents)})))):L.emptyState('receipt','Nenhuma despesa registrada','As maiores movimentações aparecerão aqui.')));
+    root.append(L.card('Movimentações do período',transactions.length?h('div',{},h('div',{class:'row-line muted'},h('span',{text:transactions.length+' movimentação(ões)'}),h('b',{text:money(t.inc-t.out)})),h('ul',{class:'rows'},transactions.slice().reverse().slice(0,30).map(x=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:x.desc}),h('span',{class:'muted',text:F.fmtDate(x.date)+' · '+x.cat+' · '+S.walletName(x.wallet)})),h('b',{class:'money '+(x.type==='in'?'pos':x.type==='out'?'neg':''),text:(x.type==='in'?'+':x.type==='out'?'-':'')+money(x.cents)}))))):L.emptyState('list','Sem movimentações','Não há lançamentos neste período.')));
     return root;
   };
 })();
