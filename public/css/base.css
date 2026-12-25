@@ -16,7 +16,7 @@
   --text: #0e0e0c; --text-2: #4a4943; --text-3: #6f6d64; --line: rgba(14, 14, 12, .1); --line-strong: rgba(14, 14, 12, .22);
   --pos: #137a3a; --neg: #c0272d; --warn: #a15c00;
   --shadow: 0 1px 2px rgba(14, 14, 12, .05), 0 10px 28px rgba(14, 14, 12, .06);
-  --logo-wordmark: url("/assets/wordmark-ink.png?v=novoN1"); --logo-mark: url("/assets/mark-ink.png?v=novoN1");
+  --logo-wordmark: url("/assets/wordmark-ink.svg?v=brand20261225"); --logo-mark: url("/assets/mark.svg?v=brand20261225");
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -24,7 +24,7 @@
   --text: #f6f4ef; --text-2: #c4c1b7; --text-3: #8f8c82; --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .24);
   --pos: #4cc47a; --neg: #ff6b6b; --warn: #ffb454;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px rgba(0, 0, 0, .35);
-  --logo-wordmark: url("/assets/wordmark-paper.png?v=novoN1"); --logo-mark: url("/assets/mark-paper.png?v=novoN1");
+  --logo-wordmark: url("/assets/wordmark-paper.svg?v=brand20261225"); --logo-mark: url("/assets/mark.svg?v=brand20261225");
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -44,7 +44,7 @@ img { max-width: 100%; display: block; }
 
 /* ---------- Logo ---------- */
 .logo { display: block; height: 32px; width: 147px; background: var(--logo-wordmark) left center / contain no-repeat; }
-.logo-mark { display: block; width: 34px; aspect-ratio: 398 / 274; background: var(--logo-mark) center / contain no-repeat; }
+.logo-mark { display: block; width: 34px; aspect-ratio: 1 / 1; background: var(--logo-mark) center / contain no-repeat; }
 
 /* ---------- Botões ---------- */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font-weight: 600; font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; isolation: isolate; transition: transform .15s var(--ease), background .2s, border-color .2s, box-shadow .2s; }
