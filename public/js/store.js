@@ -33,7 +33,7 @@
     },
 
     LABELS: { wallets: 'carteira', transactions: 'lançamento', budgets: 'orçamento', goals: 'meta', bills: 'conta a pagar', tasks: 'tarefa', notes: 'nota', habits: 'hábito', shopping: 'item de compra', rooms: 'sala', channels: 'canal', posts: 'mensagem', records: 'registro', catalog: 'item do catálogo', deals: 'negócio', quotes: 'proposta' },
-    log(text) { const t = Date.now(); S.data.audit.push({ id: F.uid(), text: text.replace(/\s+/g, ' ').slice(0, 160), ts: t, u: t }); if (S.data.audit.length > 500) S.data.audit = S.data.audit.slice(-500); },
+    log(text) { const t = Date.now(); const actor = S.user && S.user.name ? `${S.user.name}: ` : ''; S.data.audit.push({ id: F.uid(), text: (actor + text).replace(/\s+/g, ' ').slice(0, 160), ts: t, u: t }); if (S.data.audit.length > 500) S.data.audit = S.data.audit.slice(-500); },
     // Recarrega o que o servidor mudou (por exemplo, o que a IA criou).
     async refresh() { await S.flush(); const srv = await api('GET', '/api/data'); S.data = S.dirty ? NB.merge(S.data, srv.data) : { ...empty(), ...srv.data }; S.rev = srv.rev; S.writeCache(); },
 
@@ -43,7 +43,7 @@
       const key = coll === 'budgets' ? 'cat' : 'id';
       const it = { ...item, u: Date.now() }; if (key === 'id' && !it.id) it.id = F.uid();
       const list = S.data[coll]; const i = list.findIndex((x) => x[key] === it[key]);
-      if (coll !== 'audit' && i < 0) S.log(`Criou ${S.LABELS[coll] || coll}: ${it.name || it.title || it.desc || it.text || it.cat || ''}`);
+      if (coll !== 'audit') S.log(`${i < 0 ? 'Criou' : 'Atualizou'} ${S.LABELS[coll] || coll}: ${it.name || it.title || it.desc || it.text || it.cat || ''}`);
       if (i >= 0) list[i] = it; else list.push(it);
       if (S.data.deleted[it[key]]) delete S.data.deleted[it[key]];
       S.touch(); return it;
