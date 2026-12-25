@@ -36,6 +36,9 @@ jobs:
           node --check public/js/interactive.js
           node --check public/js/pages-sales.js
           node --check public/js/kits.js
+          node --check public/js/pages-finance.js
+          node --check public/js/pages-workspace.js
+          node --check public/js/store.js
 
       - name: Executar toda a suíte de testes
         run: npm test
