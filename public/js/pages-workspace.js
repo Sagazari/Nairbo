@@ -189,7 +189,22 @@
       draft = null; stepNo = 0; changed(); toast('Setup salvo.'); ctx.go('home');
     };
     const bar = h('ol', { class: 'wizard' }, STEPS.map(([t], i) => h('li', { class: i === stepNo ? 'on' : i < stepNo ? 'done' : '' }, h('button', { type: 'button', onclick: () => { stepNo = i; ctx.rerender(); } }, h('i', { text: String(i + 1) }), h('span', { text: t })))));
-    const n = page('Setup', '', [], h('div', { class: 'setup-experience' }, bar), L.card(STEPS[stepNo][0], h('div', { class: 'setup-body' }, STEPS[stepNo][1](), h('div', { class: 'row-line' }, stepNo ? L.btn('Voltar', { onclick: () => { stepNo--; ctx.rerender(); } }) : h('span'), L.btn(last ? 'Concluir' : 'Continuar', { kind: 'primary', onclick: () => { if (last) finish(); else { stepNo++; ctx.rerender(); } } }))));
+    const n = page(
+      'Setup',
+      '',
+      [],
+      h('div', { class: 'setup-experience' }, bar),
+      L.card(
+        STEPS[stepNo][0],
+        h('div', { class: 'setup-body' },
+          STEPS[stepNo][1](),
+          h('div', { class: 'row-line' },
+            stepNo ? L.btn('Voltar', { onclick: () => { stepNo--; ctx.rerender(); } }) : h('span'),
+            L.btn(last ? 'Concluir' : 'Continuar', { kind: 'primary', onclick: () => { if (last) finish(); else { stepNo++; ctx.rerender(); } } })
+          )
+        )
+      )
+    );
     n.classList.add('narrow-page'); return n;
   };
 
