@@ -29,7 +29,7 @@
   function brand(p,large=false){
     const initials=p.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
     if(!p.logo) return h('span',{class:'cn-brand is-fallback'+(large?' is-large':''),'aria-label':p.name},h('span',{class:'cn-brand-fallback',text:initials}));
-    const img=h('img',{src:'/assets/brands/'+p.logo+'.svg',alt:'',loading:'eager',decoding:'async',draggable:'false'});
+    const img=h('img',{src:'/assets/brands/'+(p.logo.includes('.')?p.logo:p.logo+'.svg'),alt:'',loading:'eager',decoding:'async',draggable:'false'});
     const fallback=h('span',{class:'cn-brand-fallback',text:p.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase(),'aria-hidden':'true'});
     img.addEventListener('error',()=>{img.remove();fallback.parentElement?.classList.add('is-fallback');});
     return h('span',{class:'cn-brand'+(large?' is-large':''),'aria-label':p.name,},img,fallback);
