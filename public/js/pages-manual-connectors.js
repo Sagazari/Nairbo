@@ -18,14 +18,7 @@
     const render=()=>{
       tabs.replaceChildren(...[['catalog','Conectores prontos'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'mc-tab'+(tab===id?' active':''),text:label,onclick:()=>{tab=id;render();}})));
       content.replaceChildren();
-      if(tab==='catalog'){
-        content.append(h('div',{class:'mc-intro'},h('span',{class:'mc-eyebrow',text:'NAIRBO CONNECT'}),h('h1',{text:'Conecte suas ferramentas.'}),h('p',{text:'Explore integrações disponíveis e gerencie conexões personalizadas em um único lugar.'}),h('button',{class:'mc-primary',type:'button',text:'Adicionar conector manual',onclick:()=>{tab='manual';render();}})));
-        const list=h('div',{class:'mc-catalog-list'});
-        const providers=window.__NairboConnectorProviders||[];
-        if(providers.length) list.append(...providers.map(p=>h('a',{class:'mc-provider',href:'#/conectar/'+p.id},h('span',{class:'mc-provider-mark',text:p.name.slice(0,1)}),h('span',{class:'mc-provider-copy'},h('b',{text:p.name}),h('small',{text:p.desc||p.group||'Integração disponível'})),icon('chevron-right'))));
-        else list.append(h('p',{class:'mc-muted',text:'O catálogo de integrações está disponível na tela Explorar conectores.'}),h('a',{href:'#/integracoes',class:'mc-link',text:'Abrir catálogo'}));
-        content.append(list);
-      } else {
+      if(tab==='catalog'){\n        content.append(explorePage());\n else {
         const items=read();
         const rust=items.find(x=>x.kind==='rustudio');
         content.append(h('div',{class:'mc-intro'},h('span',{class:'mc-eyebrow',text:'CUSTOM CONNECTIONS'}),h('h1',{text:'Seus conectores.'}),h('p',{text:'Adicione serviços próprios, servidores MCP e ferramentas locais. As credenciais não são exibidas novamente depois de salvar.'})));
