@@ -10,7 +10,7 @@
     const u = S.user; const root = h('div', { class: 'page narrow-page' });
     const R = window.Rooms;
     const jump = (id, label, ico, badge) => h('button', { type: 'button', class: 'set-tab', onclick: () => root.querySelector('#set-' + id).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, icon(ico), label, badge ? h('span', { class: 'badge', text: String(badge) }) : null);
-    root.append(L.pageHeader('Configurações', 'Perfil, convites, aparência, segurança e dados.'), h('nav', { class: 'set-tabs sticky', 'aria-label': 'Seções' }, jump('perfil', 'Perfil', 'user'), jump('convites', 'Convites', 'mail', R.invites.length), jump('aparencia', 'Aparência', 'sun'), jump('seguranca', 'Segurança', 'lock'), jump('dados', 'Dados', 'cloud')));
+    root.append(L.pageHeader('Configurações', 'Perfil, convites, aparência, segurança e dados.'), h('nav', { class: 'set-tabs sticky', 'aria-label': 'Seções' }, jump('perfil', 'Perfil', 'user'), jump('convites', 'Convites', 'mail', R.invites.length), jump('aparencia', 'Aparência', 'sun'), jump('conectores', 'Conectores', 'plug'), jump('seguranca', 'Segurança', 'lock'), jump('dados', 'Dados', 'cloud')));
     const anchor = (el, id) => { el.id = 'set-' + id; return el; };
 
     // Foto de perfil: recorta o centro em um quadrado e reduz antes de enviar.
@@ -122,6 +122,7 @@
     root.append(anchor(section('Sessões', 'Entrou em um aparelho que não é seu? Saia de todos.', h('div', { class: 'row-line gap' }, L.btn('Sair de todos os aparelhos', { ico: 'logout', onclick: async () => { if (await confirmBox('Sair de todos os aparelhos', 'Você continua nesta tela e os outros aparelhos precisam entrar de novo.', 'Sair dos outros')) { await api('POST', '/api/sessions/revoke', {}); toast('Pronto. Os outros aparelhos saíram.'); } } }))), 'seguranca'));
 
     root.append(section('Organização e IA', 'Dados da empresa, preferências regionais, instruções da IA e o que ela pode ver ficam no setup.', h('div', { class: 'row-line gap wrap' }, h('a', { class: 'btn btn-primary', href: '#/setup', text: 'Abrir setup' }))));
+    root.append(anchor(section('Conectores', 'Gerencie integrações prontas e conectores manuais usados pelo Scup, incluindo servidores MCP locais.', h('p', { class: 'muted', text: 'Adicione serviços externos, configure endpoints e verifique a disponibilidade das bridges locais.' }), h('div', { class: 'row-line gap wrap' }, h('a', { class: 'btn btn-primary', href: '#/integracoes', text: 'Abrir central de conectores' }))), 'conectores'));
 
     // Dados
     const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'Arquivo de backup' });
