@@ -9,21 +9,15 @@
 
   // Tema: escuro por padrão; respeita a escolha já feita.
   document.documentElement.dataset.theme = store('nb.theme') === 'light' ? 'light' : 'dark';
-  const drawer = $('#drawer'), menu = $('#menu'), shade = $('#shade');
-  const setMenu = (open) => { document.body.classList.toggle('open', open); drawer.inert = !open; shade.hidden = !open; menu.setAttribute('aria-expanded', String(open)); };
-  menu.onclick = () => setMenu(true);
-  shade.onclick = () => setMenu(false);
-  drawer.onclick = (e) => { if (e.target.closest('a')) setMenu(false); };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
-  $('#tg').onclick = () => { const r = document.documentElement, n = r.dataset.theme === 'dark' ? 'light' : 'dark'; r.dataset.theme = n; store('nb.theme', n); };
+  $('#tg').onclick = () => { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; store('nb.theme', n); const apply = () => { document.documentElement.dataset.theme = n; }; window.nbInfect ? window.nbInfect(apply) : apply(); };
 
-  // O que a pessoa escrever aqui fica esperando no Scup depois de entrar.
-  const msg = $('#msg');
-  const send = () => { const t = msg.value.trim(); if (!t) return msg.focus(); try { sessionStorage.setItem('nb.rascunho', t); } catch { /* sem armazenamento */ } location.href = '/entrar#criar'; };
-  $('#ask').onsubmit = (e) => { e.preventDefault(); send(); };
-  msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
-  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
-  $('#note-x').onclick = () => { $('#note').hidden = true; };
+  // Menu do celular: abre por cima, sem empurrar a página.
+  const menu = $('#menu'), sheet = $('#sheet'), nav = $('#nav');
+  const setMenu = (open) => { sheet.hidden = !open; sheet.classList.toggle('high', !nav.classList.contains('stuck')); menu.setAttribute('aria-expanded', String(open)); };
+  menu.onclick = () => setMenu(sheet.hidden);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  document.addEventListener('click', (e) => { if (!sheet.hidden && !e.target.closest('#menu') && (!e.target.closest('#sheet') || e.target.closest('a'))) setMenu(false); });
+  addEventListener('scroll', () => nav.classList.toggle('stuck', scrollY > 30), { passive: true });
 
   // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
   const now = new Date();
@@ -32,7 +26,7 @@
     const box = $('#natal');
     const hang = () => box.replaceChildren(...Array.from({ length: Math.ceil(innerWidth / 48) }, (_, i) => { const b = document.createElement('span'); b.style.setProperty('--c', colors[i % colors.length]); b.style.setProperty('--d', -(i % 3) * 0.53 + 's'); return b; }));
     hang(); addEventListener('resize', hang);
-    box.hidden = false; $('#feliz').hidden = false; document.body.classList.add('has-natal');
+    box.hidden = false; $('#selo').textContent = '🎄 Feliz Natal!'; document.body.classList.add('has-natal');
   }
 
   // Linhas líquidas: várias ondas que respiram e desviam do ponteiro.
@@ -49,7 +43,7 @@
       g.beginPath();
       for (let x = -10; x <= w + 10; x += 10) {
         const k = x / w;
-        let y = hgt * 0.68 + Math.sin(k * 5 + t / 1900 + i * 0.14) * 70 * Math.sin(k * Math.PI + 0.3) + Math.sin(k * 11 - t / 1300 + i * 0.22) * 22 + (i - 13) * 6 * Math.cos(k * 4 + t / 2600);
+        let y = hgt * 0.62 + Math.sin(k * 5 + t / 1900 + i * 0.14) * 70 * Math.sin(k * Math.PI + 0.3) + Math.sin(k * 11 - t / 1300 + i * 0.22) * 22 + (i - 13) * 6 * Math.cos(k * 4 + t / 2600);
         const dist = Math.hypot(x - mx, y - my);
         if (dist < 160) y += (y - my) / (dist || 1) * (160 - dist) * 0.35;
         x === -10 ? g.moveTo(x, y) : g.lineTo(x, y);
@@ -67,7 +61,6 @@
   // Cartões aparecem ao rolar e acendem sob o ponteiro.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
   $$('.rv').forEach((el) => seen.observe(el));
-  $$('.card').forEach((c) => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px'); }));
 
   // Início e contato
   function route() {

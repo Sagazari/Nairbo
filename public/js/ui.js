@@ -99,7 +99,7 @@
   function icon(name, cls) {
     const key = ICON_ALIASES[name] || String(name || '');
     const paths = PATHS[key];
-    const s = svg('svg', { class: 'icon' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+    const s = svg('svg', { class: 'icon ico-' + key + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
     if (paths) {
       for (const d of paths.split('M').filter(Boolean)) s.append(svg('path', { d: 'M' + d }));
     } else {
@@ -225,12 +225,16 @@
     try { native.postMessage(JSON.stringify(msg)); }
     catch (err) { clearTimeout(timer); delete waiting[msg.type]; reject(err); }
   });
-  function setTheme(t) { try { localStorage.setItem('nb.theme', t); } catch { /* sem armazenamento */ } document.documentElement.setAttribute('data-theme', t); }
+  function setTheme(t) {
+    try { localStorage.setItem('nb.theme', t); } catch { /* sem armazenamento */ }
+    const apply = () => document.documentElement.setAttribute('data-theme', t);
+    if (window.nbInfect && currentTheme() !== t) window.nbInfect(apply); else apply();
+  }
   const currentTheme = () => document.documentElement.getAttribute('data-theme');
   function themeButton() {
     const b = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Alternar tema claro e escuro', title: 'Alternar tema' });
-    const paint = () => b.replaceChildren(icon(currentTheme() === 'dark' ? 'sun' : 'moon'));
-    b.addEventListener('click', () => { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); paint(); b.dispatchEvent(new CustomEvent('nb:theme', { bubbles: true })); }); paint(); return b;
+    const paint = (t = currentTheme()) => b.replaceChildren(icon(t === 'dark' ? 'sun' : 'moon'));
+    b.addEventListener('click', () => { const next = currentTheme() === 'dark' ? 'light' : 'dark'; setTheme(next); paint(next); b.dispatchEvent(new CustomEvent('nb:theme', { bubbles: true })); }); paint(); return b;
   }
   function hideSplash() { const s = document.querySelector('.splash'); if (s) { s.classList.add('done'); setTimeout(() => s.remove(), 400); } }
 

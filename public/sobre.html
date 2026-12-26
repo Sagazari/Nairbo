@@ -31,28 +31,19 @@
  ]
 }
 </script>
-<style>
-
-:root{color-scheme:dark;--bg:#08090b;--panel:#111317;--line:#252932;--muted:#a3a8b3;--white:#f5f6f8;--blue:#2563eb}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--white);font:16px/1.65 'DM Sans',system-ui,sans-serif}a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
-header{height:82px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:12px;font-family:Sora,system-ui;font-size:21px}.brand img{width:38px;height:38px;object-fit:contain}.nav{display:flex;align-items:center;gap:26px;color:#c3c7cf;font-size:14px}.nav a:hover{color:white}
-.hero{padding:105px 0 88px;position:relative;overflow:hidden}.eyebrow{color:#8caeff;text-transform:uppercase;letter-spacing:.18em;font-size:11px;font-weight:700}.hero h1{font:500 clamp(48px,8vw,92px)/.99 Sora,'DM Sans',sans-serif;letter-spacing:-.055em;max-width:900px;margin:24px 0}.hero h1 span{color:#7fa6ff}.lead{max-width:690px;color:#b7bdc8;font-size:clamp(17px,2vw,20px)}.hero:after{content:"";position:absolute;width:460px;height:460px;border:1px solid #1d2d4e;border-radius:50%;right:-120px;top:40px;box-shadow:0 0 0 55px #0d1421,0 0 0 110px #0a101a;opacity:.55;z-index:-1}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0 100px}.card{background:linear-gradient(145deg,#141820,#0e1014);border:1px solid var(--line);border-radius:24px;padding:34px;min-height:300px}.card .logo{height:58px;max-width:230px;object-fit:contain;object-position:left center;margin-bottom:28px}.card h2{font:500 34px/1.1 Ganmaire,'DM Sans',sans-serif;margin:0 0 14px}.card p{color:var(--muted);max-width:470px;margin:0}.label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8caeff;margin-bottom:14px;display:block}
-.story{padding:75px 0;border-top:1px solid var(--line)}.story h2{font:500 clamp(34px,5vw,58px)/1.05 Ganmaire,'DM Sans',sans-serif;letter-spacing:-.04em;max-width:720px;margin:0 0 22px}.story p{color:var(--muted);max-width:720px;font-size:17px}
-.cta{margin:65px 0 90px;border:1px solid #2b3d61;background:linear-gradient(120deg,#101a2b,#101216 70%);border-radius:26px;padding:38px;display:flex;align-items:center;justify-content:space-between;gap:24px}.cta h2{font:500 32px Ganmaire,system-ui;margin:0 0 8px}.cta p{color:var(--muted);margin:0}.btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border-radius:12px;background:#f5f6f8;color:#090b10;font-weight:700;white-space:nowrap}
-footer{border-top:1px solid var(--line);padding:28px 0;color:#858c99;font-size:13px;display:flex;justify-content:space-between;gap:20px}
-@media(max-width:700px){header{height:70px}.nav{gap:14px;font-size:12px}.nav a:nth-child(2){display:none}.hero{padding:76px 0 65px}.pair{grid-template-columns:1fr;margin-bottom:65px}.card{min-height:260px;padding:26px}.cta{display:block;padding:28px}.cta .btn{margin-top:22px}footer{display:block}footer span{display:block;margin-top:8px}}
-</style>
+<link rel="stylesheet" href="/css/sobre.css?v=1.0.0">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/elevenlabs.css?v=1.0.0">
   <link rel="stylesheet" href="/css/experience-system.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/fx.css?v=1.0.0">
+  <script defer src="/js/fx.js?v=1.0.0"></script>
 </head>
 <body>
-<header><div class="wrap" style="display:flex;align-items:center;justify-content:space-between"><a class="brand" href="/"><img src="/assets/nairbo-ai-dark.svg" alt="">Nairbo</a><nav class="nav"><a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/entrar">Acessar Nairbo</a></nav></div></header>
+<header><div class="wrap bar"><a class="brand" href="/"><img src="/assets/mark.svg?v=brand20261225" alt="">Nairbo</a><nav class="nav"><a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/entrar">Acessar Nairbo</a></nav></div></header>
 <main class="wrap">
 <section class="hero"><div class="eyebrow">Uma criação da Empathic</div><h1>Ideias que ganham forma. <span>Tecnologia com propósito.</span></h1><p class="lead">A Nairbo foi criada pela Empathic para aproximar inteligência, organização e ferramentas úteis em uma experiência simples e integrada.</p></section>
 <section class="pair" aria-label="Marcas">
-<article class="card"><span class="label">O produto</span><img class="logo" src="/assets/nairbo-ai-dark.svg" alt="Nairbo"><h2>Nairbo</h2><p>Uma plataforma digital que reúne assistente de inteligência artificial, finanças pessoais, organização da rotina e ferramentas para o dia a dia — em um só lugar.</p></article>
+<article class="card"><span class="label">O produto</span><img class="logo" src="/assets/mark.svg?v=brand20261225" alt="Nairbo"><h2>Nairbo</h2><p>Uma plataforma digital que reúne assistente de inteligência artificial, finanças pessoais, organização da rotina e ferramentas para o dia a dia — em um só lugar.</p></article>
 <article class="card"><span class="label">Quem criou</span><img class="logo" src="/assets/empathic.jpg" alt="Empathic"><h2>Empathic</h2><p>A Empathic é a criadora da Nairbo. É a partir dela que o produto é idealizado, desenvolvido e aprimorado.</p></article>
 </section>
 <section class="story"><span class="eyebrow">Nossa relação</span><h2>Uma identidade. Um produto. Uma visão em construção.</h2><p>A Empathic e a Nairbo têm papéis diferentes e complementares: a Empathic é a criadora; a Nairbo é o produto que materializa essa criação. A proposta é evoluir continuamente, com atenção à utilidade, clareza e experiência de quem usa.</p></section>
@@ -60,6 +51,5 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:#858c99;font-size:1
 <section class="cta"><div><h2>Conheça a Nairbo.</h2><p>Explore a plataforma e acompanhe sua evolução.</p></div><a class="btn" href="/">Visitar Nairbo ↗</a></section>
 </main>
 <footer class="wrap"><span>© <span id="year"></span> Nairbo</span><span>Criada pela Empathic · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></span></footer>
-<script>document.getElementById('year').textContent=new Date().getFullYear()</script>
   <script defer src="/js/experience-system.js?v=1.0.0"></script>
 </body></html>

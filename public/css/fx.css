@@ -1,0 +1,41 @@
+/* Camada de acabamento da Nairbo: vidro líquido, botões e ícones animados. Carregada por último. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root { --glass: rgba(255,255,255,.58); --glass-line: rgba(10,10,12,.09); --glass-shine: rgba(255,255,255,.9); }
+:root[data-theme="dark"] { --glass: rgba(34,34,38,.52); --glass-line: rgba(255,255,255,.11); --glass-shine: rgba(255,255,255,.16); }
+.glass { background: linear-gradient(135deg, color-mix(in srgb, var(--glass-shine) 45%, transparent), transparent 45%), var(--glass) !important; border: 1px solid var(--glass-line) !important; box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -10px 24px -18px var(--glass-shine), 0 18px 50px -24px rgba(0,0,0,.55) !important; -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+
+/* botões: afundam no toque, enchem como líquido e ganham luz na borda */
+.btn, .icon-btn, .idea, .suggest { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), translate .2s, box-shadow .25s, background-color .2s, color .2s; }
+.btn:active, .icon-btn:active, .idea:active, .suggest:active { transform: scale(.95) translateY(1px) !important; }
+.fx-clip { overflow: hidden; }
+.fx-ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .22; pointer-events: none; animation: fx-ripple .6s ease-out forwards; }
+@keyframes fx-ripple { from { transform: scale(0); } to { transform: scale(1); opacity: 0; } }
+:where(.btn) { position: relative; }
+.btn-primary, .btn.dk { overflow: hidden; isolation: isolate; }
+.btn-primary::before, .btn.dk::before { content: ""; position: absolute; z-index: -1; left: -25%; width: 150%; aspect-ratio: 1; top: 105%; opacity: 0; border-radius: 42%; background: #eb4e00; transition: top .55s cubic-bezier(.3, .7, .2, 1), opacity .3s; animation: fx-turn 3.5s linear infinite; }
+.btn-primary:hover::before, .btn.dk:hover::before, .btn-primary:focus-visible::before, .btn.dk:focus-visible::before { top: -45%; opacity: 1; }
+.btn-primary:hover, .btn.dk:hover { color: #fff !important; }
+@keyframes fx-turn { to { transform: rotate(1turn); } }
+@property --fx-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.btn.gh::after, .btn:not(.btn-primary):not(.dk):not(.btn-ghost):not(.btn-danger):not(.btn-google)::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--fx-a), transparent 0 70%, #eb4e00 85%, #ffb27d 92%, transparent); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity .25s; }
+.btn.gh:hover::after, .btn:not(.btn-primary):not(.dk):not(.btn-ghost):not(.btn-danger):not(.btn-google):hover::after, .btn.gh:active::after { opacity: 1; animation: fx-chase 1.4s linear infinite; }
+@keyframes fx-chase { to { --fx-a: 360deg; } }
+
+/* ícones */
+.fx-tap .icon { animation: fx-pop .45s cubic-bezier(.3, 1.8, .5, 1); }
+.fx-tap .ico-bell { animation: fx-swing .7s ease; transform-origin: 50% 10%; }
+.fx-tap .ico-send, .fx-tap .ico-arrow-right { animation: fx-fly .6s ease; }
+.fx-tap .ico-trash { animation: fx-shake .5s ease; }
+.fx-tap .ico-plus, .fx-tap .ico-settings, .fx-tap .ico-x { animation: fx-turn .5s cubic-bezier(.3, 1.4, .5, 1); }
+.fx-tap .ico-refresh, .fx-tap .ico-repeat { animation: fx-turn .7s ease; }
+.fx-tap .ico-download { animation: fx-drop .6s ease; }
+@keyframes fx-pop { 40% { transform: scale(.7); } }
+@keyframes fx-swing { 20% { transform: rotate(18deg); } 40% { transform: rotate(-14deg); } 60% { transform: rotate(9deg); } 80% { transform: rotate(-5deg); } }
+@keyframes fx-fly { 45% { transform: translate(14px, -12px); opacity: 0; } 46% { transform: translate(-12px, 10px); opacity: 0; } }
+@keyframes fx-shake { 25% { transform: rotate(-12deg); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg); } }
+@keyframes fx-drop { 45% { transform: translateY(8px); opacity: 0; } 46% { transform: translateY(-8px); opacity: 0; } }
+
+/* aplicativo: só o que não briga com o sistema visual do app */
+main:focus, main:focus-visible, .content:focus, .content:focus-visible, .page:focus, .page:focus-visible { outline: none !important; }
+
+@media (prefers-reduced-motion: reduce) { .btn-primary::before, .btn.dk::before, .fx-tap .icon { animation: none !important; transition: none; } }
