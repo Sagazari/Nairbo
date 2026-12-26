@@ -23,7 +23,7 @@ child.stdout.on('data', chunk => {
     const p = pending.get(msg.id); if (p) { pending.delete(msg.id); clearTimeout(p.timer); p.resolve(msg); }
   }
 });
-child.stderr.on('data', chunk => process.stderr.write('[rustudio] '+chunk));
+child.stderr.on('data', chunk => process.stderr.write('[rustudio] '+chunk));\nchild.on('error', error => { console.error('Não foi possível iniciar rustudio mcp:', error.message); for (const p of pending.values()) { clearTimeout(p.timer); p.reject(error); } pending.clear(); });
 child.on('exit', code => { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error('Rustudio MCP encerrou ('+code+').')); } pending.clear(); });
 function rpc(payload) {
   const id = payload.id ?? ++seq;
