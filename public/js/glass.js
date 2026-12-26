@@ -1,4 +1,4 @@
-/* Vidro líquido de verdade: uma lente que refrata o fundo (WebGL), arrastável com o dedo. */
+/* Vidro líquido de verdade: uma lente que refrata o cartão de destaque (WebGL), arrastável com o dedo. */
 (function () {
   const stage = document.getElementById('stage'), handle = document.getElementById('lens');
   if (!stage || !handle) return;
@@ -6,28 +6,47 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gl = cv.getContext('webgl', { antialias: true, premultipliedAlpha: false });
   const PATHS = [[444, 977, 989, 438], [390, 1315, 1305, 409], [355, 1654, 1641, 356], [698, 1610, 1606, 683], [1016, 1562, 1564, 1000]];
-  let W = 0, H = 0, D = 1, lx = 0.5, ly = 0.56, tx = 0.5, ty = 0.56, held = false, visible = true, prog, loc = {};
+  let W = 0, H = 0, D = 1, lx = 0.62, ly = 0.56, tx = 0.62, ty = 0.56, held = false, visible = true, paused = false, clock = 0, last = 0, prog, loc = {};
 
-  // O fundo: os cinco riscos da marca e uma página tipográfica, para a refração aparecer.
+  // O fundo: os cinco riscos da marca como fitas de luz, uma trama de linhas e o título.
+  const RIBBON = [['#ff8a3d', '#d9571c'], ['#f4b183', '#a8431a'], ['#d9571c', '#5a1f0c'], ['#ffc49a', '#c25a24'], ['#e8702e', '#7a2c10']];
   function paintArt(t) {
-    const dark = document.documentElement.dataset.theme === 'dark';
     a.setTransform(D, 0, 0, D, 0, 0);
-    a.fillStyle = dark ? '#1f1e1d' : '#e8e4da'; a.fillRect(0, 0, W, H);
-    a.strokeStyle = dark ? 'rgba(250,249,245,.09)' : 'rgba(20,20,19,.1)'; a.lineWidth = 1;
-    for (let y = 26; y < H; y += 26) { a.beginPath(); a.moveTo(0, y + .5); a.lineTo(W, y + .5); a.stroke(); }
-    a.fillStyle = dark ? '#faf9f5' : '#141413';
-    a.font = `600 ${Math.min(64, W * 0.17)}px "Serif Nb", Georgia, serif`;
-    a.fillText('Nairbo', 22, 66);
-    a.font = `italic 400 ${Math.min(26, W * 0.068)}px "Serif Nb", Georgia, serif`;
-    a.fillText('com calma, tudo cabe.', 24, 98);
-    const k = Math.min(W * 0.9, H * 0.78) / 1300;
-    a.lineCap = 'round'; a.lineWidth = 105 * k; a.strokeStyle = '#d9571c';
-    a.save(); a.translate(W * 0.54 - 998 * k, H * 0.64 - 1005 * k);
+    a.fillStyle = '#070706'; a.fillRect(0, 0, W, H);
+    // trama: linhas que ondulam, da metade para baixo
+    a.lineWidth = 1;
+    for (let j = 0; j < 34; j++) {
+      const y0 = H * 0.5 + j * (H * 0.55 / 34);
+      a.strokeStyle = `rgba(250,238,220,${0.04 + (j / 34) * 0.2})`;
+      a.beginPath();
+      for (let x = -10; x <= W + 10; x += 14) {
+        const y = y0 + Math.sin(x / 70 + t / 1400 + j * 0.23) * 14 + Math.sin(x / 29 - t / 2100 + j * 0.5) * 5;
+        x < 0 ? a.moveTo(x, y) : a.lineTo(x, y);
+      }
+      a.stroke();
+    }
+    const k = Math.min(W * 1.25, H * 1.1) / 1300;
+    a.lineCap = 'round'; a.lineWidth = 96 * k;
+    a.save(); a.translate(W * 0.5 - 998 * k, H * 0.66 - 1005 * k);
     PATHS.forEach(([x1, y1, x2, y2], i) => {
-      const s = calm ? 0 : Math.sin(t / 1500 + i * 0.9) * 46;
-      a.beginPath(); a.moveTo((x1 + s) * k, (y1 - s) * k); a.lineTo((x2 + s) * k, (y2 - s) * k); a.stroke();
+      const s = Math.sin(t / 1500 + i * 0.9) * 60;
+      const g = a.createLinearGradient(x1 * k, y1 * k, x2 * k, y2 * k);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, RIBBON[i][1]); g.addColorStop(0.8, RIBBON[i][0]); g.addColorStop(1, 'rgba(0,0,0,0)');
+      a.strokeStyle = g;
+      a.beginPath(); a.moveTo((x1 + s - 90) * k, (y1 - s + 90) * k); a.lineTo((x2 + s + 90) * k, (y2 - s - 90) * k); a.stroke();
     });
     a.restore();
+    // título em duas linhas desencontradas
+    const size = Math.min(58, W * 0.094);
+    a.fillStyle = '#faf9f5'; a.textAlign = 'center';
+    a.font = `500 ${size}px "Serif Nb", Georgia, serif`;
+    a.fillText('Scup, com Atrium,', W / 2 - size * 0.3, H * 0.17);
+    a.fillText('Moud e Fathic', W / 2 + size * 0.55, H * 0.17 + size * 1.08);
+    a.font = `400 ${Math.max(15, Math.min(19, W * 0.044))}px Inter, system-ui, sans-serif`;
+    a.fillStyle = 'rgba(250,249,245,.86)';
+    a.fillText('Uma inteligência que entende o seu dia,', W / 2, H * 0.17 + size * 1.08 + 46);
+    a.fillText('os seus números e os seus projetos.', W / 2, H * 0.17 + size * 1.08 + 72);
+    a.textAlign = 'left';
   }
 
   const FS = `precision highp float;
@@ -82,16 +101,16 @@
   }
   function frame(t) {
     if (!W) return;
-    if (!held && !calm) { tx = 0.5 + Math.sin(t / 2300) * 0.11; ty = 0.57 + Math.sin(t / 1700) * 0.09; }
+    if (!held && !calm && !paused) { tx = 0.5 + Math.sin(t / 2300) * 0.24; ty = 0.5 + Math.sin(t / 1700) * 0.2; }
     lx += (tx - lx) * 0.1; ly += (ty - ly) * 0.1;
     const hw = handle.offsetWidth / 2, hh = handle.offsetHeight / 2;
     const x = Math.max(hw, Math.min(W - hw, lx * W)), y = Math.max(hh, Math.min(H - hh, ly * H));
     handle.style.transform = `translate(${x - hw}px, ${y - hh}px)`;
-    paintArt(t);
+    paintArt(calm ? 0 : clock);
     if (!real) return;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, art);
     gl.uniform2f(loc.res, cv.width, cv.height); gl.uniform2f(loc.c, x * D, y * D);
-    gl.uniform2f(loc.half_, hw * D, hh * D); gl.uniform1f(loc.r, 38 * D); gl.uniform1f(loc.d, D);
+    gl.uniform2f(loc.half_, hw * D, hh * D); gl.uniform1f(loc.r, Math.min(hw, hh) * D); gl.uniform1f(loc.d, D);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   let ox = 0, oy = 0;
@@ -103,5 +122,13 @@
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(stage);
   new MutationObserver(() => frame(performance.now())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   document.fonts && document.fonts.ready.then(() => frame(performance.now()));
-  if (!calm) (function loop(t) { if (visible) frame(t || 0); requestAnimationFrame(loop); })();
+  const pause = document.getElementById('pause');
+  pause.addEventListener('click', () => { paused = !paused; pause.setAttribute('aria-pressed', String(paused)); pause.setAttribute('aria-label', paused ? 'Retomar animação' : 'Pausar animação'); pause.querySelector('path').setAttribute('d', paused ? 'M9 6l9 6-9 6z' : 'M9 6v12M15 6v12'); });
+  if (calm) pause.hidden = true;
+  else (function loop(t = 0) {
+    if (!paused) clock += last ? Math.min(50, t - last) : 0;
+    last = t;
+    if (visible && (!paused || held)) frame(t);
+    requestAnimationFrame(loop);
+  })();
 })();

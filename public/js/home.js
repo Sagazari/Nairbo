@@ -12,23 +12,44 @@
   root.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   $('#tg').onclick = () => { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; store('nb.theme', n); const apply = () => { root.dataset.theme = n; }; window.nbInfect ? window.nbInfect(apply) : apply(); };
 
-  // Menu: a página desliza para o lado e o menu aparece por baixo.
-  const drawer = $('#drawer'), menu = $('#menu'), shade = $('#shade'), page = $('#page');
+  // Menu em tela cheia.
+  const drawer = $('#drawer'), menu = $('#menu'), page = $('#page'), tryBox = $('#try');
   const setMenu = (open) => {
-    // o ponto de giro fica na altura visível, para a página não "pular"
-    if (open) page.style.transformOrigin = `0 ${scrollY + innerHeight / 2}px`;
-    document.body.classList.toggle('open', open); drawer.inert = !open; shade.hidden = !open; menu.setAttribute('aria-expanded', String(open));
+    drawer.hidden = !open; page.inert = open; document.documentElement.classList.toggle('menu-open', open);
+    menu.setAttribute('aria-expanded', String(open)); (open ? $('#close') : menu).focus({ preventScroll: true });
   };
   menu.onclick = () => setMenu(true);
-  shade.onclick = () => setMenu(false);
+  $('#close').onclick = () => setMenu(false);
   drawer.addEventListener('click', (e) => {
     const a = e.target.closest('a'); if (!a) return;
     const href = a.getAttribute('href');
     setMenu(false);
-    // fecha primeiro e só depois rola, para a rolagem não sair torta
-    if (href.startsWith('#')) { e.preventDefault(); setTimeout(() => { if (location.hash === href) route(); else location.hash = href; }, 380); }
+    if (href.startsWith('#')) { e.preventDefault(); if (location.hash === href) route(); else location.hash = href; }
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { tryBox.open = false; if (!drawer.hidden) setMenu(false); } });
+  document.addEventListener('click', (e) => { if (!tryBox.contains(e.target) || e.target.closest('#try a')) tryBox.open = false; });
+
+  // A frase de abertura aparece palavra por palavra.
+  if (!calm) {
+    let i = 0;
+    const split = (node) => [...node.childNodes].forEach((child) => {
+      if (child.nodeType !== 3) return split(child);
+      child.replaceWith(...child.textContent.split(/(\s+)/).map((part) => {
+        if (!part.trim()) return document.createTextNode(part);
+        const w = document.createElement('span'); w.className = 'w'; w.textContent = part; w.style.animationDelay = (i++ * 45) + 'ms'; return w;
+      }));
+    });
+    split($('#lead'));
+  }
+
+  // Carrossel "Saiba mais".
+  const track = $('#track'), slides = [...track.children];
+  const step = () => slides[1].offsetLeft - slides[0].offsetLeft;
+  const index = () => Math.min(slides.length - 1, Math.round(track.scrollLeft / step()));
+  const count = () => { const end = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4; const n = end ? slides.length - 1 : index(); $('#count').textContent = `0${n + 1} / 0${slides.length}`; $('#prev').disabled = track.scrollLeft < 4; $('#next').disabled = end; };
+  $('#prev').onclick = () => track.scrollBy({ left: -step(), behavior: 'smooth' });
+  $('#next').onclick = () => track.scrollBy({ left: step(), behavior: 'smooth' });
+  track.addEventListener('scroll', count, { passive: true }); count();
 
   // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
   const now = new Date();
@@ -42,7 +63,7 @@
 
   // Cartões aparecem ao rolar e acendem sob o ponteiro.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
-  $$('.rv').forEach((el) => seen.observe(el));
+  $$('.rv, .slide').forEach((el) => seen.observe(el));
 
   // Início e contato
   function route() {

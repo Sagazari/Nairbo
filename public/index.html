@@ -28,53 +28,82 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://nairboo.onrender.com/#website","url":"https://nairboo.onrender.com/","name":"Nairbo","alternateName":"Nairboo","inLanguage":"pt-BR","publisher":{"@id":"https://nairboo.onrender.com/#nairbo"}},{"@type":"Organization","@id":"https://nairboo.onrender.com/#nairbo","name":"Nairbo","url":"https://nairboo.onrender.com/","description":"Plataforma que reúne inteligência artificial, finanças pessoais, rotina e ferramentas do dia a dia.","email":"nairboinc@gmail.com","sameAs":["https://instagram.com/nairbo.inc"],"parentOrganization":{"@id":"https://nairboo.onrender.com/#empathic"}},{"@type":"Organization","@id":"https://nairboo.onrender.com/#empathic","name":"Empathic","description":"Criadora da Nairbo."}]}</script>
-<link rel="stylesheet" href="/css/home.css?v=5.0.0">
+<link rel="stylesheet" href="/css/home.css?v=6.0.0">
 <link rel="stylesheet" href="/css/fx.css?v=1.0.0">
 <script defer src="/js/fx.js?v=1.0.0"></script>
 </head>
 <body>
 <div class="natal" id="natal" aria-hidden="true" hidden></div>
-<aside class="drawer" id="drawer" aria-label="Menu" inert>
-  <a class="brand" href="#inicio" aria-label="Nairbo, início"><svg class="mk" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a>
-  <nav><a href="#recursos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 5h16v14H4zM4 10h16M8 15h4"/></svg><span>Recursos</span></a><a href="#modelos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Modelos</span></a><a href="#planos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6"/></svg><span>Planos</span></a><a href="#duvidas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 115 0c0 1.8-2.5 1.8-2.5 3.5M12 16.5v.1"/></svg><span>Perguntas</span></a>
-    <details><summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12h.1M12 12h.1M19 12h.1"/></svg><span>Mais</span></summary><a href="/sobre"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></svg><span>Empathic</span></a><a href="#fale-conosco"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg><span>Contato</span></a><button id="tg" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16"/></svg><span>Trocar tema</span></button></details>
+<div class="menu" id="drawer" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <div class="menu-top"><a class="brand" href="#inicio" aria-label="Nairbo, início"><svg class="mk" viewBox="289 289 1418 1418" aria-hidden="true"><path d="M444 977L989 438"/><path d="M390 1315L1305 409"/><path d="M355 1654L1641 356"/><path d="M698 1610L1606 683"/><path d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a><button class="sq" id="close" type="button" aria-label="Fechar menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <nav>
+    <a class="big-item" href="#inicio">Início</a>
+    <a class="big-item" href="#novidades">Novidades</a>
+    <details><summary>Produto<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="#recursos">Visão geral</a><a href="#scup">Scup</a><a href="#planos">Planos</a><a href="#duvidas">Perguntas</a></div></details>
+    <details><summary>Modelos<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="#modelos">Atrium 1</a><a href="#modelos">Moud 1</a><a href="#modelos">Fathic 0.1</a></div></details>
+    <details><summary>Empresa<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="/sobre">Empathic</a><a href="#fale-conosco">Fale conosco</a><a href="/docs">Documentação da API</a></div></details>
+    <details><summary>Termos<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a><a href="/cookies">Cookies</a></div></details>
+    <button class="row-btn" id="tg" type="button">Trocar tema</button>
+    <a class="row-btn" href="/entrar">Entrar</a>
   </nav>
-  <p class="hist">Entre para ver suas conversas</p>
-  <a class="btn dk big" href="/entrar">Entrar</a>
-</aside>
-<div class="page" id="page">
-<button class="shade" id="shade" type="button" aria-label="Fechar menu" hidden></button>
+</div>
+<div id="page">
 <header class="top">
-  <button class="round" id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><i></i><i></i></button>
-  <a class="brand" href="#inicio"><svg class="mk" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a>
-  <a class="btn dk" href="/entrar">Entrar</a>
+  <a class="brand" href="#inicio" aria-label="Nairbo, início"><svg class="mk" viewBox="289 289 1418 1418" aria-hidden="true"><path d="M444 977L989 438"/><path d="M390 1315L1305 409"/><path d="M355 1654L1641 356"/><path d="M698 1610L1606 683"/><path d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a>
+  <div class="top-r">
+    <details class="try" id="try"><summary>Abrir a Nairbo<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="/entrar">Entrar</a><a href="/entrar#criar">Criar conta grátis</a><a href="#planos">Ver planos</a></div></details>
+    <button class="sq" id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>
+  </div>
 </header>
 
 <main data-view="home">
-<section class="hero wrap" id="inicio">
+<section class="intro wrap" id="inicio">
   <p class="kicker" id="selo">Uma criação da Empathic</p>
-  <h1>Um lugar <u>calmo</u> para o <u>dinheiro</u>, a rotina e a <u>equipe</u>.</h1>
-  <p class="sub">A Nairbo junta o que você usa todo dia em uma experiência só, no celular e no computador.</p>
-  <div class="acts"><a class="btn dk big magnet" href="/entrar#criar">Criar conta grátis</a><a class="btn gh big" href="#recursos">Conhecer</a></div>
-  <div class="stage" id="stage">
+  <h1 id="lead"><b>Um lugar calmo para o dinheiro, a rotina e a equipe.</b> A Nairbo junta o que você usa todo dia em uma experiência só, no celular e no computador, com o Scup por perto para ajudar.</h1>
+</section>
+
+<section class="wrap" id="scup">
+  <div class="feature" id="stage">
     <canvas aria-hidden="true"></canvas>
-    <div class="lens" id="lens"><small>Saldo do mês</small><b>R$ 3.240,50</b><span>exemplo · arraste o vidro</span></div>
+    <h2 class="sr">Scup, com os modelos Atrium, Moud e Fathic</h2>
+    <div class="lens" id="lens" aria-hidden="true"></div>
+    <div class="feature-acts"><a class="fbtn white" href="#modelos">Saber mais</a><a class="fbtn glassy" href="/entrar#criar">Experimentar</a></div>
+    <button class="pause" id="pause" type="button" aria-label="Pausar animação" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
   </div>
 </section>
 
-<section class="sec wrap" id="recursos">
-  <h2 class="rv">Tudo o que você precisa, sem barulho.</h2>
-  <div class="rows"><article class="row rv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 7h15v12H4zM4 7l2-3h11v3M15 13h.1"/></svg><div><h3>Finanças</h3><p>Contas, carteiras, metas e o que vence esta semana, sem planilha.</p></div></article><article class="row rv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M12 3l2 6 6 3-6 2-2 7-2-7-6-2 6-3z"/></svg><div><h3>Scup</h3><p>A inteligência artificial que lê os seus números e responde com clareza.</p></div></article><article class="row rv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 5a3 3 0 010 6M18 14a6 6 0 013 6"/></svg><div><h3>Salas e chamadas</h3><p>Conversas por assunto, com voz e vídeo, para casa ou equipe.</p></div></article><article class="row rv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12l4 4 10-10M4 21h16"/></svg><div><h3>Rotina</h3><p>Tarefas, hábitos, notas e compras no mesmo lugar.</p></div></article><article class="row rv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></svg><div><h3>Vendas e divulgação</h3><p>Catálogo, clientes, propostas e vitrine para o seu negócio.</p></div></article></div>
+<section class="wrap" id="novidades">
+  <article class="news rv"><p class="meta"><span class="dots">•••</span>Novidades<time>26 dez 2026</time></p>
+    <h3>O Scup agora se conecta ao Rustudio</h3>
+    <p>Com o conector ligado, o Scup vê o seu jogo, busca modelos e pede a sua permissão antes de apagar algo ou rodar código.</p>
+    <div class="line"><span>Para usar</span><a href="/entrar">Conectores <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></div>
+    <div class="line"><span>Dados</span><a href="/privacidade">Privacidade <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></div>
+    <a class="wide-btn" href="/entrar#criar">Criar conta <svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+  </article>
+  <article class="news rv" id="modelos"><p class="meta"><span class="dots">•••</span>Modelos<time>Scup</time></p>
+    <h3>Atrium 1, Moud 1 e Fathic 0.1</h3>
+    <p>Três modelos, um para cada ritmo. Você escolhe na própria conversa, junto com a potência.</p>
+    <div class="line"><span><img src="/assets/modelos/atrium.jpg" alt="" loading="lazy">Atrium 1</span><em>respostas imediatas</em></div>
+    <div class="line"><span><img src="/assets/modelos/moud.jpg" alt="" loading="lazy">Moud 1</span><em>equilíbrio</em></div>
+    <div class="line"><span><img src="/assets/modelos/fathic.jpg" alt="" loading="lazy">Fathic 0.1</span><em>raciocínio profundo</em></div>
+  </article>
 </section>
-<section class="sec wrap" id="modelos">
-  <h2 class="rv">Três modelos, um para cada ritmo.</h2>
-  <div class="models"><article class="model rv"><img src="/assets/modelos/atrium.jpg" alt="" loading="lazy"><h3>Atrium 1</h3><p>Para respostas imediatas e o dia a dia.</p></article><article class="model rv"><img src="/assets/modelos/moud.jpg" alt="" loading="lazy"><h3>Moud 1</h3><p>Equilíbrio entre velocidade e capacidade.</p></article><article class="model rv"><img src="/assets/modelos/fathic.jpg" alt="" loading="lazy"><h3>Fathic 0.1</h3><p>Raciocínio profundo para tarefas complexas.</p></article></div>
+
+<section class="learn" id="recursos">
+  <div class="wrap"><h2 class="learn-h">Saiba mais</h2></div>
+  <div class="track" id="track" tabindex="0" aria-label="Recursos"><article class="slide"><p class="tag">Finanças</p><div class="paper p-fin"><svg class="draw" viewBox="0 0 300 300" aria-hidden="true"><path d="M40 250V190h26V250"/><path d="M84 250V155h26V250"/><path d="M128 250V170h26V250"/><path d="M172 250V115h26V250"/><path d="M216 250V80h26V250"/><path d="M24 250H276M34 150C90 140 130 120 170 90S240 50 270 40"/></svg></div><h3>Contas, carteiras, metas e o que vence esta semana, sem planilha.</h3></article><article class="slide"><p class="tag">Salas e chamadas</p><div class="paper p-salas"><svg class="draw" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="28"/><circle cx="150" cy="150" r="62"/><circle cx="150" cy="150" r="96"/><circle cx="150" cy="150" r="124"/><path d="M150 14V286M14 150H286M54 54L246 246M246 54L54 246"/></svg></div><h3>Conversas por assunto, com voz e vídeo, para casa ou equipe.</h3></article><article class="slide"><p class="tag">Rotina</p><div class="paper p-rot"><svg class="draw" viewBox="0 0 300 300" aria-hidden="true"><path d="M40 70H260"/><path d="M40 106H260"/><path d="M40 142H260"/><path d="M40 178H260"/><path d="M40 214H260"/><path d="M40 250H260"/><path d="M40 70V250"/><path d="M84 70V250"/><path d="M128 70V250"/><path d="M172 70V250"/><path d="M216 70V250"/><path d="M260 70V250"/><path d="M52 92l8 8 14-16M140 164l8 8 14-16M184 236l8 8 14-16M40 46h220"/></svg></div><h3>Tarefas, hábitos, notas e compras no mesmo lugar.</h3></article><article class="slide"><p class="tag">Vendas e divulgação</p><div class="paper p-vend"><svg class="draw" viewBox="0 0 300 300" aria-hidden="true"><path d="M70 250h160M86 250V90h128v160M74 90l18-44h116l18 44M110 250v-70h40v70M170 140h28v40h-28zM110 130h40"/><circle cx="150" cy="150" r="128"/></svg></div><h3>Catálogo, clientes, propostas e vitrine para o seu negócio.</h3></article><article class="slide"><p class="tag">Conectores</p><div class="paper p-con"><svg class="draw" viewBox="0 0 300 300" aria-hidden="true"><circle cx="80" cy="150" r="44"/><circle cx="220" cy="90" r="30"/><circle cx="220" cy="210" r="30"/><path d="M122 136L192 100M122 164L192 200M80 40V106M80 194V260M30 260h240"/></svg></div><h3>Ligue o Scup a outros programas, como o app Rustudio.</h3></article></div>
+  <div class="wrap pager"><button class="sq" id="prev" type="button" aria-label="Anterior"><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button><span id="count">01 / 05</span><button class="sq" id="next" type="button" aria-label="Próximo"><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></div>
 </section>
-<section class="sec wrap" id="planos">
+
+<section class="wrap block" id="planos">
   <h2 class="rv">Planos simples.</h2>
-  <div class="plans"><article class="plan rv"><h3>Personal</h3><p class="price">R$ 19,90<small> por mês</small></p><p>Para organizar a sua vida.</p><a class="btn gh" href="/precos">Ver detalhes</a></article><article class="plan rv"><h3>Business</h3><p class="price">R$ 59,90<small> por mês</small></p><p>Para quem vende e tem equipe.</p><a class="btn dk" href="/precos">Ver detalhes</a></article><article class="plan rv"><h3>Enterprise</h3><p class="price">R$ 199,90<small> por mês</small></p><p>Para empresas com várias áreas.</p><a class="btn gh" href="/precos">Ver detalhes</a></article></div>
+  <div class="plans">
+    <a class="plan rv" href="/precos"><span><b>Personal</b><small>Para organizar a sua vida.</small></span><strong>R$ 19,90<small> /mês</small></strong><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+    <a class="plan rv" href="/precos"><span><b>Business</b><small>Para quem vende e tem equipe.</small></span><strong>R$ 59,90<small> /mês</small></strong><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+    <a class="plan rv" href="/precos"><span><b>Enterprise</b><small>Para empresas com várias áreas.</small></span><strong>R$ 199,90<small> /mês</small></strong><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+  </div>
 </section>
-<section class="sec wrap faq" id="duvidas">
+<section class="wrap block faq" id="duvidas">
   <h2 class="rv">Perguntas frequentes.</h2>
   <div class="faq-list"><details><summary>Preciso de cartão para criar a conta?</summary><p>Não. Você cria a conta com nome e senha ou com o Google, em menos de um minuto.</p></details><details><summary>A Nairbo acessa minha conta do banco?</summary><p>Não. Você importa o extrato em CSV ou OFX quando quiser. Nada é lido automaticamente.</p></details><details><summary>Meus dados ficam seguros?</summary><p>Seus dados ficam na sua conta, você exporta ou exclui quando quiser. Veja a <a href="/privacidade">política de privacidade</a>.</p></details><details><summary>Funciona no celular?</summary><p>Sim. Há o site responsivo e o aplicativo para Android.</p></details><details><summary>Tem API?</summary><p>Sim. A API REST permite integrar finanças e automações. Veja a <a href="/docs">documentação</a>.</p></details></div>
 </section>
@@ -84,13 +113,17 @@
 
 <footer class="end">
   <div class="wrap">
-    <div class="cta rv"><svg class="cta-mark" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><h2>Comece pela sua próxima semana.</h2><a class="btn light big magnet" href="/entrar#criar">Criar conta</a></div>
-    <div class="foot"><span>© <span id="y"></span> Nairbo · Não somos banco nem instituição financeira.</span><nav><a href="/termos">Termos</a><a href="/privacidade">Privacidade</a><a href="/cookies">Cookies</a><a href="/sobre">Empathic</a></nav></div>
+    <div class="acc"><details><summary>Produto<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="#recursos">Visão geral</a><a href="#scup">Scup</a><a href="#planos">Planos</a><a href="#duvidas">Perguntas</a></div></details><details><summary>Empresa<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="/sobre">Empathic</a><a href="#fale-conosco">Fale conosco</a><a href="/docs">Documentação da API</a></div></details><details><summary>Termos e políticas<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a><a href="/cookies">Cookies</a></div></details></div>
+    <h4>Nossa proposta</h4>
+    <p>Tecnologia calma e clara para organizar dinheiro, rotina e trabalho. A Nairbo é uma criação da Empathic.</p>
+    <h4>Entrar</h4>
+    <p><a href="/entrar">Nairbo no navegador ↗</a><br><a href="https://instagram.com/nairbo.inc" target="_blank" rel="noopener">@nairbo.inc ↗</a></p>
+    <p class="legal">© <span id="y"></span> Nairbo · Não somos banco nem instituição financeira.</p>
   </div>
 </footer>
-<div class="ckb glass" id="ckb" hidden><span>Este site usa só armazenamento essencial do navegador. <a href="/cookies">Saiba mais</a></span><button class="btn dk" id="ckok" type="button">Entendi</button></div>
+<div class="ckb" id="ckb" hidden><span>Este site usa só armazenamento essencial do navegador. <a href="/cookies">Saiba mais</a></span><button class="btn dk" id="ckok" type="button">Entendi</button></div>
 </div>
-<script src="/js/glass.js?v=1.0.0"></script>
-<script src="/js/home.js?v=5.0.0"></script>
+<script src="/js/glass.js?v=2.0.0"></script>
+<script src="/js/home.js?v=6.0.0"></script>
 </body>
 </html>
