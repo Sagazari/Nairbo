@@ -564,3 +564,9 @@ body.app-body .empty-state, body.app-body .cn-empty, body.app-body .nib-empty { 
  body.app-body .tool-grid { grid-template-columns:1fr; }
  body.app-body .page-head h1 { font-size:24px; }
 }
+
+/* Drawer state uses the class on the body element in app.js. */
+@media(max-width:900px) {
+ body.app-body.drawer-open .sidebar { transform:translateX(0); }
+ body.app-body.drawer-open .scrim { display:block; opacity:1; pointer-events:auto; }
+}
