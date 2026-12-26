@@ -36,16 +36,15 @@
       a.beginPath(); a.moveTo((x1 + s - 90) * k, (y1 - s + 90) * k); a.lineTo((x2 + s + 90) * k, (y2 - s - 90) * k); a.stroke();
     });
     a.restore();
-    // título em duas linhas desencontradas
-    const size = Math.min(58, W * 0.094);
-    a.fillStyle = '#faf9f5'; a.textAlign = 'center';
-    a.font = `500 ${size}px "Serif Nb", Georgia, serif`;
-    a.fillText('Scup, com Atrium,', W / 2 - size * 0.3, H * 0.17);
-    a.fillText('Moud e Fathic', W / 2 + size * 0.55, H * 0.17 + size * 1.08);
-    a.font = `400 ${Math.max(15, Math.min(19, W * 0.044))}px Inter, system-ui, sans-serif`;
-    a.fillStyle = 'rgba(250,249,245,.86)';
-    a.fillText('Uma inteligência que entende o seu dia,', W / 2, H * 0.17 + size * 1.08 + 46);
-    a.fillText('os seus números e os seus projetos.', W / 2, H * 0.17 + size * 1.08 + 72);
+    const size = Math.min(52, W * 0.11);
+    a.fillStyle = '#fff'; a.textAlign = 'left';
+    a.font = `800 ${size}px Inter, system-ui, sans-serif`;
+    a.fillText('Pergunte', 26, 34 + size);
+    a.fillText('ao Scup.', 26, 34 + size * 2.05);
+    a.font = `400 ${Math.max(15, Math.min(18, W * 0.042))}px Inter, system-ui, sans-serif`;
+    a.fillStyle = 'rgba(255,255,255,.78)';
+    a.fillText('Três modelos para o seu dia,', 28, 34 + size * 2.05 + 40);
+    a.fillText('os seus números e projetos.', 28, 34 + size * 2.05 + 64);
     a.textAlign = 'left';
   }
 

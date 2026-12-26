@@ -29,27 +29,10 @@
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { tryBox.open = false; if (!drawer.hidden) setMenu(false); } });
   document.addEventListener('click', (e) => { if (!tryBox.contains(e.target) || e.target.closest('#try a')) tryBox.open = false; });
 
-  // A frase de abertura aparece palavra por palavra.
-  if (!calm) {
-    let i = 0;
-    const split = (node) => [...node.childNodes].forEach((child) => {
-      if (child.nodeType !== 3) return split(child);
-      child.replaceWith(...child.textContent.split(/(\s+)/).map((part) => {
-        if (!part.trim()) return document.createTextNode(part);
-        const w = document.createElement('span'); w.className = 'w'; w.textContent = part; w.style.animationDelay = (i++ * 45) + 'ms'; return w;
-      }));
-    });
-    split($('#lead'));
-  }
-
-  // Carrossel "Saiba mais".
-  const track = $('#track'), slides = [...track.children];
-  const step = () => slides[1].offsetLeft - slides[0].offsetLeft;
-  const index = () => Math.min(slides.length - 1, Math.round(track.scrollLeft / step()));
-  const count = () => { const end = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4; const n = end ? slides.length - 1 : index(); $('#count').textContent = `0${n + 1} / 0${slides.length}`; $('#prev').disabled = track.scrollLeft < 4; $('#next').disabled = end; };
-  $('#prev').onclick = () => track.scrollBy({ left: -step(), behavior: 'smooth' });
-  $('#next').onclick = () => track.scrollBy({ left: step(), behavior: 'smooth' });
-  track.addEventListener('scroll', count, { passive: true }); count();
+  // A última parte do título vai trocando.
+  const words = ['o seu dinheiro.', 'a sua rotina.', 'a sua equipe.', 'as suas ideias.'];
+  let word = 0;
+  if (!calm) setInterval(() => { if (document.hidden) return; const em = document.createElement('em'); em.textContent = words[word = (word + 1) % words.length]; $('#swap').replaceChildren(em); }, 2600);
 
   // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
   const now = new Date();
@@ -63,7 +46,7 @@
 
   // Cartões aparecem ao rolar e acendem sob o ponteiro.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
-  $$('.rv, .slide').forEach((el) => seen.observe(el));
+  $$('.rv, .card').forEach((el) => seen.observe(el));
 
   // Início e contato
   function route() {
