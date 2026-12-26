@@ -62,25 +62,44 @@
     let close;
     UI.modal({ title: 'Criar', onOpen: (d, c) => { close = c; }, body: h('div', { class: 'create-grid' }, items.map(([ic, t, run]) => h('button', { type: 'button', class: 'create-item rip-host', onclick: () => { close(null); closeDrawer(); run(); } }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), h('span', { text: t })))) });
   }
+  // Conversas recentes com o Scup, no meio do menu.
+  const history = h('div', { class: 'nav-hist' });
+  let chats = [];
+  const paintHistory = () => history.replaceChildren(...(chats.length
+    ? [h('h4', { text: 'Conversas' }), ...chats.slice(0, 12).map((c) => h('a', { href: '#/ia/' + c.id, onclick: closeDrawer, text: c.title || 'Conversa' }))]
+    : [h('p', { text: 'Suas conversas aparecem aqui' })]));
+  const loadHistory = () => UI.api('GET', '/api/ai/chats').then((r) => { chats = r.chats || []; paintHistory(); }).catch(() => {});
+  function newChat() {
+    try { localStorage.removeItem('nb.ai.pending.' + S.user.id); } catch { /* sem armazenamento */ }
+    closeDrawer();
+    if (location.hash === '#/ia') render(); else go('ia');
+  }
+  document.getElementById('side-bell').addEventListener('click', (e) => { e.stopPropagation(); closeDrawer(); setTimeout(() => document.querySelector('.top-actions [aria-label="Avisos"]')?.click(), 450); });
   function buildNav() {
     const cur = activeRoute();
     const counts = { salas: R.invites.length, suporte: R.support };
     const main = (i) => { const a = link(i, 'main'); const b = badge(counts[i[0]]); if (b) a.append(b); return a; };
     const rooms = R.list.slice(0, 8).map((r) => h('a', { class: 'nav-link nav-room rip-host' + (cur.startsWith('sala/' + r.id) ? ' active' : ''), href: '#/sala/' + r.id, onclick: closeDrawer }, roomIcon(r, 'xs'), h('span', { text: r.name })));
-    nav.replaceChildren(
-      h('button', { type: 'button', class: 'create-btn rip-host', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
-      h('div', { class: 'nav-block' }, MAIN().map(main)),
+    const themeItem = h('button', { type: 'button', class: 'nav-link', onclick: () => UI.setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark') }, icon('moon'), h('span', { text: 'Trocar tema' }));
+    const more = folder('tudo', false, h('summary', { class: 'nav-link' }, icon('grid'), h('span', { class: 'grow', text: 'Mais' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' },
+      h('button', { type: 'button', class: 'nav-link', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
       h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Suas salas' }), rooms, h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))),
-      h('div', { class: 'nav-block' }, folder('tudo', groups().some((g) => g.items.some(([r]) => r === cur)), h('summary', { class: 'nav-link' }, icon('grid'), h('span', { class: 'grow', text: 'Mais' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, groups().map((g) => {
+      groups().map((g) => {
         const has = g.items.some(([r]) => r === cur);
         return folder(g.id, has, h('summary', { class: 'nav-link' }, icon(g.ico), h('span', { class: 'grow', text: g.title }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, g.items.map((i) => link(i))));
-      })))),
-      h('div', { class: 'nav-block nav-end' }, folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))), END().map(main)),
+      }),
+      folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))),
+      END().map(main), themeItem));
+    nav.replaceChildren(
+      h('div', { class: 'nav-block' }, MAIN().filter(([r]) => r !== 'integracoes').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more),
+      history,
+      h('button', { type: 'button', class: 'side-pill', onclick: newChat }, 'Nova conversa'),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
+    paintHistory();
     const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['lancamentos', 'Finanças', 'wallet']];
     tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host', href: '#/' + r, 'aria-current': on ? 'page' : null }, h('span', { class: 'tab-ico' }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), r === 'salas' ? badge(R.invites.length) : null), h('span', { text: t })); }));
   }
-  function openDrawer() { document.body.classList.add('drawer-open'); document.getElementById('menu-btn')?.setAttribute('aria-expanded', 'true'); }
+  function openDrawer() { loadHistory(); document.body.classList.add('drawer-open'); document.getElementById('menu-btn')?.setAttribute('aria-expanded', 'true'); }
   function closeDrawer() { document.body.classList.remove('drawer-open'); document.getElementById('menu-btn')?.setAttribute('aria-expanded', 'false'); }
   scrim.addEventListener('click', closeDrawer); document.getElementById('menu-btn').addEventListener('click', openDrawer);
 

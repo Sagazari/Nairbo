@@ -1,29 +1,18 @@
-# Nairbo ↔ Rustudio (bridge local)
+# Nairbo ↔ Roblox Studio (ponte local)
 
-A bridge converte HTTP local em JSON-RPC sobre stdio para o processo oficial `rustudio mcp`. Ela deve rodar no mesmo computador em que o Rustudio está instalado.
+A ponte converte HTTP local em JSON-RPC (stdio) para o servidor MCP que já vem no Roblox Studio.
+Ela roda no mesmo computador do Studio (Windows ou macOS).
 
-## Requisitos
-- Node.js 22 ou superior
-- Rustudio instalado e disponível no PATH (`rustudio --version`)
-- Rustudio MCP habilitado pela CLI (`rustudio mcp`)
+## Configurar
+1. No Roblox Studio: Assistant › … › Manage MCP Servers › ligue **Enable Studio as MCP server**.
+2. Instale o Node.js 22 ou superior.
+3. Na raiz do projeto: `node tools/rustudio-bridge.cjs`
+4. Na Nairbo (no navegador do mesmo computador): Conectores › Conectores manuais › Roblox Studio. Cole o token e teste.
 
-## Iniciar
-Na raiz do repositório:
+Referência: https://create.roblox.com/docs/studio/mcp
 
-```bash
-node tools/rustudio-bridge.cjs
-```
+Variáveis opcionais: `RUSTUDIO_BRIDGE_PORT` (47831), `RUSTUDIO_BRIDGE_TOKEN`, `RUSTUDIO_BIN` (outro executável MCP), `NAIRBO_ORIGIN` (padrão `https://nairboo.onrender.com`).
 
-A bridge escuta somente em `127.0.0.1:47831`. Ela imprime um `RUSTUDIO_BRIDGE_TOKEN` aleatório no terminal a cada inicialização. Não compartilhe esse token nem exponha a porta na rede.
-
-Variáveis opcionais:
-- `RUSTUDIO_BRIDGE_PORT` (padrão `47831`)
-- `RUSTUDIO_BRIDGE_TOKEN` (se definido, substitui o token aleatório)
-- `RUSTUDIO_BIN` (caminho do executável Rustudio, se não estiver no PATH)
-- `NAIRBO_ORIGIN` (origem permitida; padrão `https://nairboo.onrender.com`)
-
-## Rotas
-- `GET /health` — status sem autenticação.
-- `POST /mcp` — encaminha uma mensagem JSON-RPC ao processo `rustudio mcp`; exige `Authorization: Bearer <token>`.
-
-A bridge é um adaptador local de transporte, não um túnel para o Render. O navegador precisa estar no mesmo computador e chamar `127.0.0.1`. Em celular Android, não é possível acessar uma instância desktop do Rustudio por localhost. A tela de conectores da Nairbo consegue testar o health check; o Scup ainda precisa de uma camada cliente que descubra ferramentas e encaminhe `tools/call` para a bridge antes de executar ações no projeto.
+## Limite atual
+A tela da Nairbo só testa a conexão. O Scup ainda não descobre nem chama as ferramentas do Studio.
+O token dá acesso para ler e alterar seus lugares: não compartilhe e não exponha a porta na rede.

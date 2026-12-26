@@ -86,10 +86,10 @@ body.app-body th { background:var(--surface-2); color:var(--text-3); font-size:1
 body.app-body td, body.app-body th { border-color:var(--line); padding:12px 14px; }
 body.app-body tr:hover td { background:color-mix(in srgb,var(--surface-2) 65%,transparent); }
 body.app-body .modal-back { background:rgba(5,7,11,.62); backdrop-filter:blur(8px); }
-body.app-body .modal { border:1px solid var(--line-strong); border-radius:22px; background:var(--mm-panel); box-shadow:0 28px 90px rgba(0,0,0,.42); }
+body.app-body .modal { border:1px solid var(--line-strong); border-radius:22px; background:var(--surface); box-shadow:0 28px 90px rgba(0,0,0,.42); }
 body.app-body .modal header { border-color:var(--line); }
 body.app-body .modal header h2 { font-family:inherit; font-size:18px; font-weight:680; }
-body.app-body .popover, body.app-body .model-picker-menu { border:1px solid var(--line-strong); border-radius:16px; background:var(--mm-panel); box-shadow:var(--mm-shadow); }
+body.app-body .popover, body.app-body .model-picker-menu { border:1px solid var(--line-strong); border-radius:16px; background:var(--surface); box-shadow:var(--mm-shadow); }
 body.app-body .tabbar { background:color-mix(in srgb,var(--bg) 92%,transparent); border-top:1px solid var(--line); backdrop-filter:blur(18px); }
 body.app-body .tabbar .tab { color:var(--text-3); font-size:10px; }
 body.app-body .tabbar .tab[aria-current=page] { color:var(--mm-accent); }
@@ -127,7 +127,7 @@ body.app-body .setup h1, body.app-body [class*=setup-] h1, body.app-body [class*
 body.app-body .setup h2, body.app-body [class*=setup-] h2, body.app-body [class*=onboard-] h2 { font-size:18px; font-weight:650; }
 body.app-body .setup p, body.app-body [class*=setup-] p, body.app-body [class*=onboard-] p { color:var(--text-3); }
 body.app-body .setup .btn-primary, body.app-body [class*=setup-] .btn-primary { background:linear-gradient(110deg,#ed7049,#d95535); color:white; }
-body.app-body .toast { border:1px solid var(--line-strong); border-radius:13px; background:var(--mm-panel-2); color:var(--text); box-shadow:var(--mm-shadow); }
+body.app-body .toast { border:1px solid var(--line-strong); border-radius:13px; background:var(--surface-2); color:var(--text); box-shadow:var(--mm-shadow); }
 body.app-body :focus-visible { outline:2px solid color-mix(in srgb,var(--mm-accent) 75%,white); outline-offset:2px; }
 @media(max-width:900px) {
   body.app-body .shell { grid-template-columns:1fr; }

@@ -27,10 +27,12 @@
   const groupOf=(p)=>p.group==='Comércio'?'Comércio e compras':p.group;
   const find=(id)=>providers.find(p=>p.id===id);
   function brand(p,large=false){
+    const initials=p.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
+    if(!p.logo) return h('span',{class:'cn-brand is-fallback'+(large?' is-large':''),'aria-label':p.name},h('span',{class:'cn-brand-fallback',text:initials}));
     const img=h('img',{src:'/assets/brands/'+p.logo+'.svg',alt:'',loading:'eager',decoding:'async',draggable:'false'});
     const fallback=h('span',{class:'cn-brand-fallback',text:p.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase(),'aria-hidden':'true'});
     img.addEventListener('error',()=>{img.remove();fallback.parentElement?.classList.add('is-fallback');});
-    return h('span',{class:'cn-brand'+(large?' is-large':''),'aria-label':p.name,style:'--cn-brand:'+p.color},img,fallback);
+    return h('span',{class:'cn-brand'+(large?' is-large':''),'aria-label':p.name,},img,fallback);
   }
   function shellHeader(title,back){
     return h('header',{class:'cn-header'},
@@ -39,9 +41,9 @@
       h('button',{class:'cn-round-btn',type:'button','aria-label':'Menu de conectores',onclick:()=>{location.hash='#/integracoes';}},icon('menu'))
     );
   }
-  P.integracoes=()=>{
+  P.integracoes=(ctx)=>{
     const root=h('div',{class:'page cn-page'});
-    let active='Todos',mode='explore';
+    let active='Todos',mode=ctx?.param==='manual'?'manual':'explore';
     const search=h('input',{class:'cn-search',type:'search',placeholder:'Pesquisar conectores','aria-label':'Pesquisar conectores'});
     const tabs=h('div',{class:'cn-categories'});
     const list=h('div',{class:'cn-list'});
@@ -49,12 +51,10 @@
     const draw=()=>{
       const q=search.value.trim().toLocaleLowerCase('pt-BR');
       const matches=providers.filter(p=>(active==='Todos'||groupOf(p)===active)&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
-      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['connected','Suas conexões']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
+      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
       tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'cn-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
-      if(mode==='connected'){
-        list.replaceChildren(h('section',{class:'cn-empty'},icon('plug'),h('h2',{text:'Suas conexões aparecerão aqui'}),h('p',{text:'Quando uma integração OAuth estiver configurada e autorizada, ela será exibida nesta área. Nenhum serviço será marcado como conectado antes da confirmação.'}),h('button',{class:'cn-empty-action',type:'button',text:'Explorar conectores',onclick:()=>{mode='explore';draw();}})));
-        return;
-      }
+      tabs.hidden=searchWrap.hidden=mode==='manual';
+      if(mode==='manual'){ list.replaceChildren(...window.ManualConnectors.list(brand)); return; }
       list.replaceChildren(...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
         brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name})),h('span',{class:'cn-item-desc',text:p.desc})),
         icon('chevron-right','cn-chevron')
@@ -62,13 +62,16 @@
       if(!matches.length)list.append(h('div',{class:'cn-empty cn-no-results'},h('h2',{text:'Nenhum conector encontrado'}),h('p',{text:'Tente pesquisar por outro nome ou categoria.'})));
     };
     root.append(shellHeader('Explorar conectores'));
-    root.append(h('div',{class:'cn-search-wrap'},icon('search'),search));
+    const searchWrap=h('div',{class:'cn-search-wrap'},icon('search'),search);
+    root.append(searchWrap);
     root.append(modeTabs,tabs,list);
     search.addEventListener('input',draw);draw();
     root.dataset.title='Conectores';return root;
   };
   P.conectar=(ctx)=>{
-    const p=find(String(ctx.param||'').split('/')[0]);
+    const id=String(ctx.param||'').split('/')[0];
+    if(id.startsWith('manual-')) return window.ManualConnectors.detail(id,brand,shellHeader);
+    const p=find(id);
     const root=h('div',{class:'page cn-detail-page'});
     if(!p){root.append(shellHeader('Detalhes do conector'),h('section',{class:'cn-empty'},h('h2',{text:'Conector não encontrado'}),h('a',{href:'#/integracoes',text:'Voltar aos conectores'})));root.dataset.title='Conector';return root;}
     const row=(label,value,link)=>h('div',{class:'cn-detail-row'},h('span',{class:'cn-row-label',text:label}),link?h('a',{href:link,target:'_blank',rel:'noopener noreferrer',class:'cn-row-value'},value,icon('external-link')):h('span',{class:'cn-row-value',text:value}));
