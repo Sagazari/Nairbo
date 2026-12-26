@@ -8,44 +8,25 @@
   const PATHS = [[444, 977, 989, 438], [390, 1315, 1305, 409], [355, 1654, 1641, 356], [698, 1610, 1606, 683], [1016, 1562, 1564, 1000]];
   let W = 0, H = 0, D = 1, lx = 0.62, ly = 0.56, tx = 0.62, ty = 0.56, held = false, visible = true, paused = false, clock = 0, last = 0, prog, loc = {};
 
-  // O fundo: os cinco riscos da marca como fitas de luz, uma trama de linhas e o título.
-  const RIBBON = [['#ff8a3d', '#d9571c'], ['#f4b183', '#a8431a'], ['#d9571c', '#5a1f0c'], ['#ffc49a', '#c25a24'], ['#e8702e', '#7a2c10']];
+  // O fundo da lente: a chamada final em letras grandes sobre os riscos da marca.
   function paintArt(t) {
     a.setTransform(D, 0, 0, D, 0, 0);
-    a.fillStyle = '#070706'; a.fillRect(0, 0, W, H);
-    // trama: linhas que ondulam, da metade para baixo
-    a.lineWidth = 1;
-    for (let j = 0; j < 34; j++) {
-      const y0 = H * 0.5 + j * (H * 0.55 / 34);
-      a.strokeStyle = `rgba(250,238,220,${0.04 + (j / 34) * 0.2})`;
-      a.beginPath();
-      for (let x = -10; x <= W + 10; x += 14) {
-        const y = y0 + Math.sin(x / 70 + t / 1400 + j * 0.23) * 14 + Math.sin(x / 29 - t / 2100 + j * 0.5) * 5;
-        x < 0 ? a.moveTo(x, y) : a.lineTo(x, y);
-      }
-      a.stroke();
-    }
-    const k = Math.min(W * 1.25, H * 1.1) / 1300;
-    a.lineCap = 'round'; a.lineWidth = 96 * k;
-    a.save(); a.translate(W * 0.5 - 998 * k, H * 0.66 - 1005 * k);
+    a.fillStyle = '#0a0a0a'; a.fillRect(0, 0, W, H);
+    const k = Math.min(W, H) * 1.15 / 1300;
+    a.lineCap = 'round'; a.lineWidth = 70 * k;
+    a.save(); a.translate(W * 0.6 - 998 * k, H * 0.66 - 1005 * k);
     PATHS.forEach(([x1, y1, x2, y2], i) => {
-      const s = Math.sin(t / 1500 + i * 0.9) * 60;
-      const g = a.createLinearGradient(x1 * k, y1 * k, x2 * k, y2 * k);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, RIBBON[i][1]); g.addColorStop(0.8, RIBBON[i][0]); g.addColorStop(1, 'rgba(0,0,0,0)');
-      a.strokeStyle = g;
-      a.beginPath(); a.moveTo((x1 + s - 90) * k, (y1 - s + 90) * k); a.lineTo((x2 + s + 90) * k, (y2 - s - 90) * k); a.stroke();
+      const s = Math.sin(t / 1700 + i * 0.9) * 55;
+      a.strokeStyle = i % 2 ? '#7c2f10' : '#e2601f';
+      a.beginPath(); a.moveTo((x1 + s) * k, (y1 - s) * k); a.lineTo((x2 + s) * k, (y2 - s) * k); a.stroke();
     });
     a.restore();
-    const size = Math.min(52, W * 0.11);
+    const size = Math.min(76, W * 0.125);
     a.fillStyle = '#fff'; a.textAlign = 'left';
-    a.font = `800 ${size}px Inter, system-ui, sans-serif`;
-    a.fillText('Pergunte', 26, 34 + size);
-    a.fillText('ao Scup.', 26, 34 + size * 2.05);
-    a.font = `400 ${Math.max(15, Math.min(18, W * 0.042))}px Inter, system-ui, sans-serif`;
-    a.fillStyle = 'rgba(255,255,255,.78)';
-    a.fillText('Três modelos para o seu dia,', 28, 34 + size * 2.05 + 40);
-    a.fillText('os seus números e projetos.', 28, 34 + size * 2.05 + 64);
-    a.textAlign = 'left';
+    a.font = `600 ${size}px Geist, system-ui, sans-serif`;
+    if ('letterSpacing' in a) a.letterSpacing = `${-size * 0.045}px`;
+    ['Comece pela', 'sua próxima', 'semana.'].forEach((line, i) => a.fillText(line, 24, 30 + size * (i * 1.04 + 1)));
+    if ('letterSpacing' in a) a.letterSpacing = '0px';
   }
 
   const FS = `precision highp float;

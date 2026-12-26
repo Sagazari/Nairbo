@@ -1,4 +1,4 @@
-/* Página inicial: linhas líquidas, cartões, contato e tema de Natal. */
+/* Página inicial: vitrine do produto, menu, contato e tema de Natal. */
 (function () {
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,7 +13,7 @@
   $('#tg').onclick = () => { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; store('nb.theme', n); const apply = () => { root.dataset.theme = n; }; window.nbInfect ? window.nbInfect(apply) : apply(); };
 
   // Menu em tela cheia.
-  const drawer = $('#drawer'), menu = $('#menu'), page = $('#page'), tryBox = $('#try');
+  const drawer = $('#drawer'), menu = $('#menu'), page = $('#page');
   const setMenu = (open) => {
     drawer.hidden = !open; page.inert = open; document.documentElement.classList.toggle('menu-open', open);
     menu.setAttribute('aria-expanded', String(open)); (open ? $('#close') : menu).focus({ preventScroll: true });
@@ -26,13 +26,23 @@
     setMenu(false);
     if (href.startsWith('#')) { e.preventDefault(); if (location.hash === href) route(); else location.hash = href; }
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { tryBox.open = false; if (!drawer.hidden) setMenu(false); } });
-  document.addEventListener('click', (e) => { if (!tryBox.contains(e.target) || e.target.closest('#try a')) tryBox.open = false; });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setMenu(false); });
 
-  // A última parte do título vai trocando.
-  const words = ['o seu dinheiro.', 'a sua rotina.', 'a sua equipe.', 'as suas ideias.'];
-  let word = 0;
-  if (!calm) setInterval(() => { if (document.hidden) return; const em = document.createElement('em'); em.textContent = words[word = (word + 1) % words.length]; $('#swap').replaceChildren(em); }, 2600);
+  // Vitrine: abas que passam sozinhas até a pessoa escolher uma.
+  const tabs = $$('[role="tab"]'), bar = $('.tabs');
+  let current = 0, auto = !calm, onScreen = false;
+  const show = (n) => {
+    current = n;
+    tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = i !== n; });
+    bar.scrollTo({ left: tabs[n].offsetLeft - (bar.clientWidth - tabs[n].offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+  };
+  tabs.forEach((t, i) => {
+    t.tabIndex = i ? -1 : 0;
+    t.addEventListener('click', () => { auto = false; bar.classList.remove('auto'); show(i); });
+    t.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { auto = false; bar.classList.remove('auto'); show((i + d + tabs.length) % tabs.length); tabs[current].focus(); } });
+  });
+  new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; bar.classList.toggle('auto', auto && onScreen); }, { threshold: 0.3 }).observe($('#scene'));
+  bar.addEventListener('animationend', () => { if (auto && onScreen) show((current + 1) % tabs.length); });
 
   // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
   const now = new Date();
@@ -41,12 +51,12 @@
     const box = $('#natal');
     const hang = () => box.replaceChildren(...Array.from({ length: Math.ceil(innerWidth / 48) }, (_, i) => { const b = document.createElement('span'); b.style.setProperty('--c', colors[i % colors.length]); b.style.setProperty('--d', -(i % 3) * 0.53 + 's'); return b; }));
     hang(); addEventListener('resize', hang);
-    box.hidden = false; $('#selo').textContent = '🎄 Feliz Natal!'; document.body.classList.add('has-natal');
+    box.hidden = false; $('#selo').textContent = 'Feliz Natal'; document.body.classList.add('has-natal');
   }
 
-  // Cartões aparecem ao rolar e acendem sob o ponteiro.
+  // Blocos aparecem ao rolar.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
-  $$('.rv, .card').forEach((el) => seen.observe(el));
+  $$('.rv').forEach((el) => seen.observe(el));
 
   // Início e contato
   function route() {
