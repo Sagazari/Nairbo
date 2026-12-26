@@ -279,12 +279,17 @@
   ];
 
 
-  // ---------- Etapas do carregando: cada uma tem sua animação em nova.css ----------
+  // ---------- Etapas do carregando: cada uma tem sua forma em morph.js ----------
   const STAGES = [
     ['recover', /erro|falh|recuper|reconect|error|retry/i],
     ['finish', /finaliz|conclu|finishing|wrapping|final/i],
-    ['test', /test|valid|verific|revis|confer|check/i],
+    ['think', /^(raciocínio|analisando|pensando|quick reasoning|deep reasoning|analyzing|thinking)[.…]*$/i],
+    ['web', /\bweb\b|internet|github|\bsites?\b/i],
+    ['image', /imagem|imagens|desenh|ilustr|image|draw/i],
+    ['data', /finan|saldo|gasto|despesa|receita|lançament|carteira|orçament|venda|meta|balance|expense|spending/i],
+    ['file', /arquivo|documento|código|planilha|\bfile|\bcode|\bhtml/i],
     ['search', /pesquis|busc|procur|analis|consult|list|lendo|resum|search|analy|research|look|review/i],
+    ['test', /test|valid|verific|revis|confer|check/i],
     ['organize', /organiz|planej|estrutur|orden|agrup|plan|structur|outlin/i],
     ['build', /cri|constru|mont|escrev|gera|adicion|public|registr|prepar|creat|build|draft|writ|generat|design/i],
   ];
@@ -610,7 +615,7 @@
 
     const userBubble = (text, files) => h('div', { class: 'msg user' }, files && files.length ? h('div', { class: 'msg-files' }, files.map(fileChip)) : null, text ? h('div', { class: 'bubble', text }) : null);
     function botBlock(model = selectedModel) {
-      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), imageOutput = h('div', { class: 'ai-generated-images' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, h('span', { class: 'pixels' }, Array.from({ length: 9 }, () => h('i'))), thinkingText), tools = h('div', { class: 'msg-tools' });
+      const steps = h('ul', { class: 'steps' }), research = h('div', { class: 'web-research-wrap' }), imageOutput = h('div', { class: 'ai-generated-images' }), body = h('div'), fl = h('div', { class: 'msg-files' }), activity = h('div', { class: 'error-log', hidden: true }), thinkingText = h('span', { class: 'shimmer-text', text: (model === 'fathic' ? 'Deep reasoning…' : model === 'moud' ? 'Analyzing…' : 'Quick reasoning…') }), thinking = h('div', { class: 'thinking' }, window.ScupMorph(), thinkingText), tools = h('div', { class: 'msg-tools' });
       thinkingText.style.cursor = 'pointer';
       thinkingText.title = 'Toque para ver os logs';
       thinkingText.setAttribute('role', 'button');

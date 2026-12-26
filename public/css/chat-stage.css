@@ -35,3 +35,6 @@ body.app-body .cs-dock .composer-bar .round, body.app-body .cs-dock .composer-ba
 body.app-body .cs-dock .composer-bar .send { margin-left: auto; }
 body.app-body :is(.cs-dock, .ai-dock) .composer textarea:focus-visible { outline: none !important; }
 body.app-body .ai-page.ai-empty { overflow-x: clip; }
+
+/* "pensando": riscos que mudam de forma */
+.ns-morph { width: 22px; height: 22px; flex: none; overflow: visible; fill: none; stroke: #eb4e00; stroke-width: 2.1; stroke-linecap: round; }
