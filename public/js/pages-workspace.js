@@ -170,7 +170,6 @@
   P.setup = (ctx) => {
     if (!draft) draft = { su: { country: 'BR', currency: 'BRL', timezone: 'America/Sao_Paulo', tone: 'Profissional e direto', ...S.data.setup }, ai: { aiFinance: S.data.prefs.aiFinance !== false, aiNotes: S.data.prefs.aiNotes === true, aiWrite: S.data.prefs.aiWrite !== false }, rooms: [] };
     const d = draft.su;
-    const setupScup = AI.composer({ placeholder: 'Peça ao Scup ajuda para configurar seu espaço…', onSend: (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); } });
     const bind = (k, el) => { el.value = d[k] || ''; el.addEventListener('input', () => { d[k] = el.value; }); el.addEventListener('change', () => { d[k] = el.value; }); return el; };
     const text = (k, label, max, ph, hint) => UI.field(label, bind(k, h('input', { class: 'input', maxlength: max, placeholder: ph })), hint);
     const area = (k, label, max, ph) => UI.field(label, bind(k, h('textarea', { class: 'textarea', maxlength: max, placeholder: ph })));
@@ -190,8 +189,7 @@
       draft = null; stepNo = 0; changed(); toast('Setup salvo.'); ctx.go('home');
     };
     const bar = h('ol', { class: 'wizard' }, STEPS.map(([t], i) => h('li', { class: i === stepNo ? 'on' : i < stepNo ? 'done' : '' }, h('button', { type: 'button', onclick: () => { stepNo = i; ctx.rerender(); } }, h('i', { text: String(i + 1) }), h('span', { text: t })))));
-    const scupPanel = h('section', { class: 'setup-scup-panel' }, h('div', { class: 'setup-scup-copy' }, AI.spark('setup-scup-mark'), h('div', {}, h('b', { text: 'Configure com o Scup' }), h('p', { text: 'Se preferir, descreva o que sua organização precisa. Você também pode preencher cada etapa manualmente.' }))), setupScup.el);
-    const n = page('Setup da organização', 'Cinco etapas simples para adaptar a Nairbo ao seu jeito de trabalhar.', [], h('div', { class: 'setup-experience' }, scupPanel, bar), L.card(STEPS[stepNo][0], h('div', { class: 'setup-body' }, STEPS[stepNo][1](), h('div', { class: 'row-line' }, stepNo ? L.btn('Voltar', { onclick: () => { stepNo--; ctx.rerender(); } }) : h('span'), L.btn(last ? 'Concluir setup' : 'Continuar', { kind: 'primary', onclick: () => { if (last) finish(); else { stepNo++; ctx.rerender(); } } })))));
+    const n = page('Setup', '', [], h('div', { class: 'setup-experience' }, bar), L.card(STEPS[stepNo][0], h('div', { class: 'setup-body' }, STEPS[stepNo][1](), h('div', { class: 'row-line' }, stepNo ? L.btn('Voltar', { onclick: () => { stepNo--; ctx.rerender(); } }) : h('span'), L.btn(last ? 'Concluir' : 'Continuar', { kind: 'primary', onclick: () => { if (last) finish(); else { stepNo++; ctx.rerender(); } } }))));
     n.classList.add('narrow-page'); return n;
   };
 
@@ -213,14 +211,14 @@
     const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
     const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
     const masthead = h('header', { class: 'masthead nb-home-masthead' },
-      h('div', { class: 'nb-home-brandline' }, h('span', { class: 'nb-home-eyebrow', text: 'NAIRBO' }), h('b', { text: 'Workspace' })),
+      h('div', { class: 'nb-home-brandline' }, AI.spark('nb-home-scup-mark'), h('span', { class: 'nb-home-eyebrow', text: 'NAIRBO' }), h('b', { text: 'Workspace' })),
       h('small', { class: 'nb-home-date', text: dateLine })
     );
     const hero = h('section', { class: 'nb-home-hero nb-editorial-hero' },
       h('div', { class: 'nb-editorial-copy' },
-        h('span', { class: 'home-kicker', text: 'SEU ESPAÇO DE TRABALHO' }),
-        h('h1', { text: (firstName ? hello + ', ' + firstName + '.' : hello + '.') }),
-        h('p', { text: 'Tudo o que sua rotina precisa, em um só lugar. Organize, acompanhe e faça acontecer.' }),
+        h('span', { class: 'home-kicker', text: 'WORKSPACE' }),
+        h('h1', { text: 'Tudo em movimento.' }),
+        h('p', { text: (firstName ? hello + ', ' + firstName + '. ' : '') + 'Seu espaço para acompanhar a operação, organizar prioridades e decidir com clareza.' }),
         h('div', { class: 'nb-home-actions' },
           h('a', { class: 'nb-home-primary rip-host', href: '#/ia' }, AI.spark(''), h('span', { text: 'Conversar com Scup' }), icon('arrow-up-right')),
           h('a', { class: 'nb-home-secondary rip-host', href: '#/setup' }, icon('sliders-horizontal'), h('span', { text: 'Configurar workspace' }))
@@ -335,7 +333,7 @@
       h('div', {}, h('span', { class: 'home-section-kicker', text: 'SEU DINHEIRO' }), h('h2', { text: 'Resumo financeiro' }))
     );
 
-    base.prepend(...[masthead, hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
+    base.replaceChildren(...[masthead, hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };
