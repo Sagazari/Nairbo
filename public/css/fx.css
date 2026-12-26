@@ -39,3 +39,6 @@
 main:focus, main:focus-visible, .content:focus, .content:focus-visible, .page:focus, .page:focus-visible { outline: none !important; }
 
 @media (prefers-reduced-motion: reduce) { .btn-primary::before, .btn.dk::before, .fx-tap .icon { animation: none !important; transition: none; } }
+
+/* a caixa do Scup tinha uma segunda borda em volta do texto */
+body.app-body .composer textarea, body.app-body .composer textarea:focus { border: 0 !important; background: transparent !important; box-shadow: none !important; }
