@@ -82,7 +82,14 @@ h2 { font-size: clamp(30px, 4.4vw, 48px); }
 .models, .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
 .model { padding: 30px 24px; border-radius: 24px; background: var(--soft); text-align: center; }
 .model h3 { font-size: 22px; margin: 22px 0 6px; } .model p { margin: 0; color: var(--mut); font-size: 14px; }
-.orb { width: 130px; height: 130px; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle at 30% 28%, #fff, var(--c) 45%, color-mix(in srgb, var(--c) 45%, #000)); animation: liquido 7s ease-in-out infinite; }
+.orb { position: relative; isolation: isolate; overflow: hidden; width: 130px; height: 130px; margin: 0 auto; border-radius: 50%; background: color-mix(in srgb, var(--c) 55%, #000); animation: liquido 7s ease-in-out infinite; }
+/* dentro da bolinha: redemoinho de cor, três gotas de luz girando e um brilho de vidro */
+.orb::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(from 0deg, var(--c), #fff8, var(--c), color-mix(in srgb, var(--c) 35%, #000), var(--c), #fff5, var(--c)); filter: blur(12px); animation: gira var(--s, 7s) linear infinite; }
+.orb i { position: absolute; width: 62%; height: 62%; left: 19%; top: 19%; border-radius: 45% 55% 60% 40%; background: radial-gradient(circle, #fff 0, color-mix(in srgb, var(--c) 40%, #fff) 30%, transparent 70%); mix-blend-mode: screen; opacity: .65; transform-origin: 68% 62%; animation: gira calc(var(--s, 7s) * .55) linear infinite; }
+.orb i:nth-child(2) { transform-origin: 30% 70%; animation-duration: calc(var(--s, 7s) * .8); animation-direction: reverse; opacity: .5; }
+.orb i:nth-child(3) { transform-origin: 50% 20%; animation-duration: calc(var(--s, 7s) * 1.15); opacity: .35; }
+.orb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle at 30% 25%, #fffd, transparent 28%); box-shadow: inset 0 -14px 26px #0008, inset 0 4px 10px #fff6; }
+@keyframes gira { to { transform: rotate(1turn); } }
 .plans .card { padding: 28px; gap: 10px; } .plans .card h3 { margin: 0; } .plans .card > p { margin: 0; }
 .plans .card > p.price { color: var(--ink); font-size: 34px; font-weight: 600; letter-spacing: -.04em; } .price small { font-size: 14px; color: var(--mut); font-weight: 400; }
 .plans .btn { margin-top: auto; } .plans .on { border-color: var(--ink); }
