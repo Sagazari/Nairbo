@@ -20,10 +20,10 @@ test('Supabase restaura, sincroniza e remove arquivos da pasta de dados', async 
       if (filter.startsWith('eq.')) rows.delete(filter.slice(3));
       return new Response(null, { status: 204 });
     }
-    const list = [...rows.values()].sort((a, b) => a.path.localeCompare(b.path));
-    const offset = Number(url.searchParams.get('offset') || 0);
+    const after = (url.searchParams.get('path') || '').slice(3);
+    const list = [...rows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)).filter((r) => !after || r.path > after);
     const limit = Number(url.searchParams.get('limit') || 500);
-    return new Response(JSON.stringify(list.slice(offset, offset + limit)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(list.slice(0, limit)), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
 
   const first = fs.mkdtempSync(path.join(os.tmpdir(), 'nairbo-cloud-a-'));
@@ -51,5 +51,29 @@ test('Supabase restaura, sincroniza e remove arquivos da pasta de dados', async 
     global.fetch = originalFetch;
     fs.rmSync(first, { recursive: true, force: true });
     fs.rmSync(second, { recursive: true, force: true });
+  }
+});
+
+test('Supabase: consulta cancelada por tempo é repetida em lotes menores, sem perder documentos', async () => {
+  const originalFetch = global.fetch;
+  const all = Array.from({ length: 120 }, (_, i) => ({ path: `users/${String(i).padStart(3, '0')}.json`, content: { encoding: 'json', data: { i } } }));
+  const timeout = () => new Response('{"code":"57014","message":"canceling statement due to statement timeout"}', { status: 500 });
+  let broken = false;
+  global.fetch = async (input) => {
+    const url = new URL(input);
+    const limit = Number(url.searchParams.get('limit'));
+    if (broken || limit > 12) return timeout();
+    const after = (url.searchParams.get('path') || '').slice(3);
+    return new Response(JSON.stringify(all.filter((r) => !after || r.path > after).slice(0, limit)), { status: 200 });
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nairbo-cloud-c-'));
+  try {
+    const cloud = createCloud({ dataDir: dir, env: { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'server-secret', SUPABASE_RETRY_MS: '1' } });
+    assert.equal((await cloud.restore()).restored, 120);
+    broken = true;
+    await assert.rejects(cloud.restore(), /57014/);
+  } finally {
+    global.fetch = originalFetch;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

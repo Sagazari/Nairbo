@@ -12,6 +12,7 @@ function createCloud(cfg, log = () => {}) {
   const root = path.resolve(cfg.dataDir);
   const enabled = Boolean(base && key);
   const known = new Map();
+  const retryMs = Number(cfg.env.SUPABASE_RETRY_MS ?? 2000);
   let chain = Promise.resolve();
 
   const digest = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -65,14 +66,35 @@ function createCloud(cfg, log = () => {}) {
     walk(root);
     return out;
   }
+  // O banco cancela consultas grandes demais (erro 57014). Nesse caso pedimos lotes menores e tentamos de novo.
+  // Se ainda assim falhar, o servidor não sobe: iniciar com dados pela metade seria pior.
+  async function fetchPage(after, size) {
+    let failures = 0;
+    for (;;) {
+      const q = new URLSearchParams({ select: 'path,content', order: 'path.asc', limit: String(size) });
+      if (after !== null) q.set('path', `gt.${after}`);
+      try {
+        const r = await request(endpoint(`?${q.toString()}`));
+        return { rows: await r.json(), size };
+      } catch (err) {
+        const message = String(err?.message || err);
+        const temporary = /57014|Supabase respondeu (429|5\d\d)|timeout|fetch failed/i.test(message);
+        if (!temporary || (size === 1 && ++failures >= 5)) throw err;
+        log({ level: 'warn', event: 'supabase_restore_retry', size, message: message.slice(0, 200) });
+        size = Math.max(1, Math.floor(size / 4));
+        await new Promise((done) => setTimeout(done, retryMs * (failures + 1)));
+      }
+    }
+  }
   async function restore() {
     if (!enabled) return { enabled: false, restored: 0 };
     fs.mkdirSync(root, { recursive: true });
-    let offset = 0, restored = 0;
+    // Paginação pelo último caminho lido: ao contrário de "offset", não fica mais lenta a cada página.
+    let after = null, size = 50, restored = 0;
     for (;;) {
-      const url = endpoint(`?select=path,content&order=path.asc&limit=500&offset=${offset}`);
-      const r = await request(url, { headers: { Range: `${offset}-${offset + 499}` } });
-      const rows = await r.json();
+      const page = await fetchPage(after, size);
+      size = page.size;
+      const rows = page.rows;
       if (!Array.isArray(rows) || !rows.length) break;
       for (const row of rows) {
         if (!safePath(row.path)) continue;
@@ -84,8 +106,7 @@ function createCloud(cfg, log = () => {}) {
         known.set(row.path, digest(buf));
         restored++;
       }
-      offset += rows.length;
-      if (rows.length < 500) break;
+      after = rows[rows.length - 1].path;
     }
     log({ event: 'supabase_restore_complete', restored });
     return { enabled: true, restored };
