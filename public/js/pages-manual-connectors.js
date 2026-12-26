@@ -3,6 +3,7 @@
   const { h, icon, toast, confirmBox } = UI;
   const P = window.Pages;
   const S = window.Store;
+  const explorePage = P.integracoes;
   const KEY = 'manualConnectors';
   const read = () => Array.isArray(S.data.prefs?.[KEY]) ? S.data.prefs[KEY] : [];
   const save = async (items) => { S.setPref(KEY, items); await S.flush(); };
@@ -18,7 +19,7 @@
     const render=()=>{
       tabs.replaceChildren(...[['catalog','Conectores prontos'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'mc-tab'+(tab===id?' active':''),text:label,onclick:()=>{tab=id;render();}})));
       content.replaceChildren();
-      if(tab==='catalog'){\n        content.append(explorePage());\n else {
+      if(tab==='catalog'){ content.append(explorePage()); } else {
         const items=read();
         const rust=items.find(x=>x.kind==='rustudio');
         content.append(h('div',{class:'mc-intro'},h('span',{class:'mc-eyebrow',text:'CUSTOM CONNECTIONS'}),h('h1',{text:'Seus conectores.'}),h('p',{text:'Adicione serviços próprios, servidores MCP e ferramentas locais. As credenciais não são exibidas novamente depois de salvar.'})));
