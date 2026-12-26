@@ -161,3 +161,52 @@ body.app-body :focus-visible { outline:2px solid color-mix(in srgb,var(--mm-acce
 @media(prefers-reduced-motion:reduce) {
   body.app-body *, body.app-body *::before, body.app-body *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
 }
+/* Thinking state — referência Claude: brilho legível que atravessa o texto + glifo vivo discreto. */
+body.app-body .ai-page .thinking {
+  display:inline-flex; align-items:center; gap:10px; min-height:26px;
+  margin:7px 0 2px; padding:2px 0; color:var(--text-3);
+  font-size:13px; font-weight:550; letter-spacing:.005em;
+}
+body.app-body .ai-page .thinking .shimmer-text {
+  position:relative; display:inline-block; padding:1px 0;
+  color:transparent;
+  background-image:linear-gradient(105deg,
+    #858b96 0%,#858b96 31%,#c7cbd3 42%,#fff 50%,#c7cbd3 58%,#858b96 70%,#858b96 100%);
+  background-size:260% 100%; background-position:130% 0;
+  background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  animation:mm-claude-shimmer 1.55s cubic-bezier(.45,0,.35,1) infinite;
+  filter:drop-shadow(0 0 5px rgba(220,225,235,.12));
+}
+body.app-body .ai-page .thinking .pixels {
+  position:relative; display:grid; place-items:center; flex:0 0 17px;
+  width:17px; height:17px; margin:0; overflow:visible;
+  animation:mm-thinking-breathe 2.1s ease-in-out infinite;
+}
+body.app-body .ai-page .thinking .pixels i {
+  position:absolute; display:block; width:2px; height:6px; border-radius:3px;
+  background:var(--mm-accent); opacity:.9; transform-origin:50% 8px;
+  box-shadow:0 0 7px rgba(239,107,61,.32);
+}
+body.app-body .ai-page .thinking .pixels i:nth-child(1){transform:rotate(0deg) translateY(-5px)}
+body.app-body .ai-page .thinking .pixels i:nth-child(2){transform:rotate(40deg) translateY(-5px);opacity:.75}
+body.app-body .ai-page .thinking .pixels i:nth-child(3){transform:rotate(80deg) translateY(-5px);opacity:.6}
+body.app-body .ai-page .thinking .pixels i:nth-child(4){transform:rotate(120deg) translateY(-5px);opacity:.75}
+body.app-body .ai-page .thinking .pixels i:nth-child(5){transform:rotate(160deg) translateY(-5px);opacity:.9}
+body.app-body .ai-page .thinking .pixels i:nth-child(6){transform:rotate(200deg) translateY(-5px);opacity:.75}
+body.app-body .ai-page .thinking .pixels i:nth-child(7){transform:rotate(240deg) translateY(-5px);opacity:.6}
+body.app-body .ai-page .thinking .pixels i:nth-child(8){transform:rotate(280deg) translateY(-5px);opacity:.75}
+body.app-body .ai-page .thinking .pixels i:nth-child(9){transform:rotate(320deg) translateY(-5px);opacity:.9}
+body.app-body .ai-page .thinking .shimmer-text:hover { cursor:pointer; }
+@keyframes mm-claude-shimmer {
+  0% { background-position:130% 0; }
+  100% { background-position:-130% 0; }
+}
+@keyframes mm-thinking-breathe {
+  0%,100% { transform:scale(.92) rotate(0deg); opacity:.72; }
+  50% { transform:scale(1.08) rotate(20deg); opacity:1; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.app-body .ai-page .thinking .shimmer-text,
+  body.app-body .ai-page .thinking .pixels { animation:none; }
+  body.app-body .ai-page .thinking .shimmer-text { color:var(--text-3); -webkit-text-fill-color:currentColor; }
+}
