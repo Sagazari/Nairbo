@@ -9,15 +9,49 @@
 
   // Tema: escuro por padrão; respeita a escolha já feita.
   document.documentElement.dataset.theme = store('nb.theme') === 'light' ? 'light' : 'dark';
-  $('#tg').onclick = () => { const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; store('nb.theme', n); const apply = () => { document.documentElement.dataset.theme = n; }; window.nbInfect ? window.nbInfect(apply) : apply(); };
-
-  // Menu do celular: abre por cima, sem empurrar a página.
-  const menu = $('#menu'), sheet = $('#sheet'), nav = $('#nav');
-  const setMenu = (open) => { sheet.hidden = !open; sheet.classList.toggle('high', !nav.classList.contains('stuck')); menu.setAttribute('aria-expanded', String(open)); };
-  menu.onclick = () => setMenu(sheet.hidden);
+  const drawer = $('#drawer'), menu = $('#menu'), shade = $('#shade');
+  const setMenu = (open) => { document.body.classList.toggle('open', open); drawer.inert = !open; shade.hidden = !open; menu.setAttribute('aria-expanded', String(open)); };
+  menu.onclick = () => setMenu(true);
+  shade.onclick = () => setMenu(false);
+  drawer.onclick = (e) => { if (e.target.closest('a')) setMenu(false); };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
-  document.addEventListener('click', (e) => { if (!sheet.hidden && !e.target.closest('#menu') && (!e.target.closest('#sheet') || e.target.closest('a'))) setMenu(false); });
-  addEventListener('scroll', () => nav.classList.toggle('stuck', scrollY > 30), { passive: true });
+  $('#tg').onclick = () => { const r = document.documentElement, n = r.dataset.theme === 'dark' ? 'light' : 'dark'; store('nb.theme', n); const apply = () => { r.dataset.theme = n; }; window.nbInfect ? window.nbInfect(apply) : apply(); };
+
+  // O que a pessoa escrever aqui fica esperando no Scup depois de entrar.
+  const msg = $('#msg');
+  const send = () => { const t = msg.value.trim(); if (!t) return msg.focus(); try { sessionStorage.setItem('nb.rascunho', t); } catch { /* sem armazenamento */ } location.href = '/entrar#criar'; };
+  $('#ask').onsubmit = (e) => { e.preventDefault(); send(); };
+  msg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
+  $('#note-x').onclick = () => { $('#note').hidden = true; };
+
+  // Modelo e potência: a escolha segue junto para o Scup depois de entrar.
+  const MODELS = [['atrium', 'Atrium 1', 'Raciocínio rápido para respostas imediatas', 'low'], ['moud', 'Moud 1', 'Equilíbrio entre velocidade e capacidade', 'medium'], ['fathic', 'Fathic 0.1', 'Raciocínio profundo para tarefas complexas', 'high']];
+  const EFFORTS = [['low', 'Baixo', 'Respostas rápidas, com pouco raciocínio.'], ['medium', 'Médio', 'Equilíbrio entre velocidade e cuidado.'], ['high', 'Alto', 'Pensa mais antes de responder.'], ['xhigh', 'Extra alto', 'Raciocínio extenso para tarefas difíceis.'], ['max', 'Máximo', 'O máximo de raciocínio. Pode demorar mais.']];
+  let model = 'atrium', effort = 'low', chosen = false;
+  const pick = $('#pick'), opens = [$('#m-btn'), $('#e-btn')];
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); n.append(...kids); return n; };
+  const keep = () => { try { sessionStorage.setItem('nb.modelo', model); sessionStorage.setItem('nb.esforco', effort); } catch { /* sem armazenamento */ } };
+  const modelButtons = MODELS.map(([id, name, hint, def]) => {
+    const b = el('button', { type: 'button', role: 'radio', class: 'opt' }, el('img', { src: `/assets/modelos/${id}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, el('b', {}, name), el('small', {}, hint)));
+    b.onclick = () => { model = id; if (!chosen) effort = def; keep(); paint(); };
+    return b;
+  });
+  const effortButtons = EFFORTS.map(([id, name]) => { const b = el('button', { type: 'button', role: 'radio' }, name); b.onclick = () => { effort = id; chosen = true; keep(); paint(); }; return b; });
+  $('#models').append(...modelButtons); $('#steps').append(...effortButtons);
+  function paint() {
+    const at = EFFORTS.findIndex((e) => e[0] === effort);
+    modelButtons.forEach((b, i) => b.setAttribute('aria-checked', String(MODELS[i][0] === model)));
+    effortButtons.forEach((b, i) => { b.setAttribute('aria-checked', String(i === at)); b.classList.toggle('fill', i <= at); });
+    [...$('#e-meter').children].forEach((bar, i) => bar.classList.toggle('on', i <= at));
+    $('#m-dot').className = 'dot ' + model; $('#m-name').textContent = MODELS.find((m) => m[0] === model)[1];
+    $('#e-name').textContent = $('#e-title').textContent = EFFORTS[at][1]; $('#e-hint').textContent = EFFORTS[at][2];
+  }
+  const openPick = (open) => { pick.hidden = !open; opens.forEach((b) => b.setAttribute('aria-expanded', String(open))); };
+  opens.forEach((b) => { b.onclick = () => openPick(pick.hidden); });
+  document.addEventListener('click', (e) => { if (!pick.hidden && !e.target.closest('#pick, #m-btn, #e-btn')) openPick(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') openPick(false); });
+  paint();
 
   // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
   const now = new Date();
@@ -26,7 +60,7 @@
     const box = $('#natal');
     const hang = () => box.replaceChildren(...Array.from({ length: Math.ceil(innerWidth / 48) }, (_, i) => { const b = document.createElement('span'); b.style.setProperty('--c', colors[i % colors.length]); b.style.setProperty('--d', -(i % 3) * 0.53 + 's'); return b; }));
     hang(); addEventListener('resize', hang);
-    box.hidden = false; $('#selo').textContent = '🎄 Feliz Natal!'; document.body.classList.add('has-natal');
+    box.hidden = false; $('#feliz').hidden = false; document.body.classList.add('has-natal');
   }
 
   // Linhas líquidas: várias ondas que respiram e desviam do ponteiro.
@@ -43,7 +77,7 @@
       g.beginPath();
       for (let x = -10; x <= w + 10; x += 10) {
         const k = x / w;
-        let y = hgt * 0.62 + Math.sin(k * 5 + t / 1900 + i * 0.14) * 70 * Math.sin(k * Math.PI + 0.3) + Math.sin(k * 11 - t / 1300 + i * 0.22) * 22 + (i - 13) * 6 * Math.cos(k * 4 + t / 2600);
+        let y = hgt * 0.68 + Math.sin(k * 5 + t / 1900 + i * 0.14) * 70 * Math.sin(k * Math.PI + 0.3) + Math.sin(k * 11 - t / 1300 + i * 0.22) * 22 + (i - 13) * 6 * Math.cos(k * 4 + t / 2600);
         const dist = Math.hypot(x - mx, y - my);
         if (dist < 160) y += (y - my) / (dist || 1) * (160 - dist) * 0.35;
         x === -10 ? g.moveTo(x, y) : g.lineTo(x, y);
@@ -61,6 +95,7 @@
   // Cartões aparecem ao rolar e acendem sob o ponteiro.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
   $$('.rv').forEach((el) => seen.observe(el));
+  $$('.card').forEach((c) => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px'); }));
 
   // Início e contato
   function route() {

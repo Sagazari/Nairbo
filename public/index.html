@@ -28,71 +28,77 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://nairboo.onrender.com/#website","url":"https://nairboo.onrender.com/","name":"Nairbo","alternateName":"Nairboo","inLanguage":"pt-BR","publisher":{"@id":"https://nairboo.onrender.com/#nairbo"}},{"@type":"Organization","@id":"https://nairboo.onrender.com/#nairbo","name":"Nairbo","url":"https://nairboo.onrender.com/","description":"Plataforma que reúne inteligência artificial, finanças pessoais, rotina e ferramentas do dia a dia.","email":"nairboinc@gmail.com","sameAs":["https://instagram.com/nairbo.inc"],"parentOrganization":{"@id":"https://nairboo.onrender.com/#empathic"}},{"@type":"Organization","@id":"https://nairboo.onrender.com/#empathic","name":"Empathic","description":"Criadora da Nairbo."}]}</script>
-<link rel="stylesheet" href="/css/home.css?v=3.0.0">
-  <link rel="stylesheet" href="/css/fx.css?v=1.0.0">
-  <script defer src="/js/fx.js?v=1.0.0"></script>
+<link rel="stylesheet" href="/css/home.css?v=4.0.0">
+<link rel="stylesheet" href="/css/fx.css?v=1.0.0">
+<script defer src="/js/fx.js?v=1.0.0"></script>
 </head>
 <body>
 <div class="natal" id="natal" aria-hidden="true" hidden></div>
-<header class="nav glass" id="nav">
+<aside class="drawer" id="drawer" aria-label="Menu" inert>
   <a class="brand" href="#inicio" aria-label="Nairbo, início"><svg class="mk" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a>
-  <nav class="links" aria-label="Principal"><a href="#recursos">Recursos</a><a href="#modelos">Modelos</a><a href="#planos">Planos</a><a href="#duvidas">Perguntas</a><a href="/sobre">Empathic</a><a href="#fale-conosco">Contato</a></nav>
-  <div class="nr">
-    <button class="round" id="tg" type="button" aria-label="Alternar tema claro e escuro"><svg class="half" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg></button>
-    <a class="btn gh" href="/entrar">Entrar</a><a class="btn dk magnet" href="/entrar#criar">Criar conta</a>
-    <button class="round menu" id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><i></i><i></i></button>
-  </div>
+  <nav><a href="#recursos">Recursos</a><a href="#modelos">Modelos</a><a href="#planos">Planos</a><a href="#duvidas">Perguntas</a><a href="/sobre">Empathic</a><a href="#fale-conosco">Contato</a><button id="tg" type="button">Trocar tema</button></nav>
+  <p class="hist">Entre para ver suas conversas</p>
+  <a class="btn dk big" href="/entrar">Entrar</a>
+  <a class="btn gh big" href="/entrar#criar">Criar conta</a>
+</aside>
+<button class="shade" id="shade" type="button" aria-label="Fechar menu" hidden></button>
+<div class="page" id="page">
+<header class="nav">
+  <button class="menu" id="menu" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer"><i></i><i></i></button>
+  <div class="nr"><a class="btn gh" href="/entrar#criar">Criar conta</a><a class="btn dk" href="/entrar">Entrar</a></div>
 </header>
-<nav class="sheet glass" id="sheet" aria-label="Menu" hidden><a href="#recursos">Recursos</a><a href="#modelos">Modelos</a><a href="#planos">Planos</a><a href="#duvidas">Perguntas</a><a href="/sobre">Empathic</a><a href="#fale-conosco">Contato</a><a class="btn gh big" href="/entrar">Entrar</a><a class="btn dk big" href="/entrar#criar">Criar conta</a></nav>
 
 <main data-view="home">
 <section class="hero" id="inicio">
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-  <canvas id="liquid" aria-hidden="true"></canvas>
-  <div class="wrap">
-    <p class="pill glass"><b></b><span id="selo">Finanças, rotina e equipe</span></p>
-    <h1>Tudo da sua vida,<br><em>num só lugar.</em></h1>
-    <p class="sub">Controle seu dinheiro, organize a semana e converse com sua equipe. No celular e no computador.</p>
-    <div class="acts"><a class="btn dk big magnet" href="/entrar#criar">Criar conta grátis</a><a class="btn gh big magnet" href="/entrar">Entrar</a></div>
-    <div class="demo glass" aria-label="Exemplo do painel da Nairbo">
-      <header><span>Painel de exemplo</span><span>Dezembro</span></header>
-      <div class="grid">
-        <div class="tile"><small>Saldo</small><strong>R$ 3.240,50</strong></div>
-        <div class="tile"><small>Meta: viagem</small><strong>68%</strong></div>
-        <div class="tile full"><small>Gastos no mês</small><svg viewBox="0 0 300 80" preserveAspectRatio="none"><path class="draw" pathLength="1" d="M2 66C40 62 56 30 96 40S150 74 190 42S250 24 298 8"/></svg></div>
-      </div>
-    </div>
+  <div class="mid">
+    <svg class="hero-mark" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg>
+    <h1>Como posso ajudar hoje?</h1>
   </div>
-  <div class="marquee" aria-hidden="true"><div><span>Finanças ✦ Rotina ✦ Salas e chamadas ✦ Scup ✦ Metas ✦ Vendas ✦ Extratos ✦ Ferramentas ✦ </span><span>Finanças ✦ Rotina ✦ Salas e chamadas ✦ Scup ✦ Metas ✦ Vendas ✦ Extratos ✦ Ferramentas ✦ </span></div></div>
+  <div class="dock">
+    <canvas id="liquid" aria-hidden="true"></canvas>
+    <form class="ask" id="ask">
+      <div class="pick" id="pick" role="dialog" aria-label="Modelo e potência" hidden>
+        <h3>Modelo</h3>
+        <div id="models" role="radiogroup" aria-label="Modelo"></div>
+        <h3>Potência <b id="e-title"></b></h3>
+        <div class="steps" id="steps" role="radiogroup" aria-label="Potência"></div>
+        <p id="e-hint"></p>
+      </div>
+      <p class="note" id="note"><span><b id="feliz" hidden>🎄 Feliz Natal! </b>O Scup responde sobre suas finanças, sua rotina e sua equipe. Crie sua conta para conversar.</span><button type="button" id="note-x" aria-label="Fechar aviso">×</button></p>
+      <textarea id="msg" rows="1" maxlength="2000" placeholder="Mensagem para o Scup" aria-label="Mensagem para o Scup"></textarea>
+      <div class="row"><a class="round" href="/entrar#criar" aria-label="Anexar (crie sua conta)">+</a><button class="chip" id="m-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pick"><i class="dot" id="m-dot"></i><span id="m-name">Atrium 1</span> ⌄</button><button class="chip" id="e-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pick"><span class="meter" id="e-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="e-name">Baixo</span></button><button class="round send" type="submit" aria-label="Enviar">↑</button></div>
+    </form>
+    <a class="down" href="#recursos">Conheça a Nairbo ↓</a>
+  </div>
 </section>
 
 <section class="sec" id="recursos"><div class="wrap">
   <h2 class="rv">Um lugar para tudo</h2>
   <p class="lead rv">Finanças, rotina, salas e inteligência artificial com a mesma conta.</p>
   <div class="bento">
-    <article class="card glass rv w4"><div class="vis v-chat"><p class="q">Quanto gastei com mercado em dezembro?</p><div class="a"><small>Exemplo de resposta</small><b>R$ 842,30</b><em>12% a menos que em novembro</em><div class="bars"><i data-css="--h:33px"></i><i data-css="--h:48px"></i><i data-css="--h:41px"></i><i data-css="--h:58px"></i><i data-css="--h:37px"></i><i data-css="--h:26px"></i></div></div></div><h3>Pergunte ao Scup</h3><p>A IA lê seus lançamentos e responde com números, gráficos e sugestões.</p></article>
-    <article class="card glass rv w2"><div class="vis v-line"><svg viewBox="0 0 300 140" preserveAspectRatio="none"><path class="draw" pathLength="1" d="M0 115C40 105 55 60 95 75S150 120 190 70S250 35 300 18"/></svg></div><h3>Finanças</h3><p>Carteiras, orçamentos, metas e contas a pagar.</p></article>
-    <article class="card glass rv w2"><div class="vis v-list"><p><span>Mercado</span><b>−R$ 87,40</b></p><p><span>Pix recebido</span><b>+R$ 250,00</b></p><p><span>Assinatura</span><b>−R$ 44,90</b></p></div><h3>Importe seu extrato</h3><p>CSV ou OFX, organizado por categoria.</p></article>
-    <article class="card glass rv w2"><div class="vis v-room"><span data-css="--c:#ec5003;--i:0">A</span><span data-css="--c:#2f6bff;--i:1">L</span><span data-css="--c:#7b55f0;--i:2">M</span><span data-css="--c:#12a37a;--i:3">G</span></div><h3>Salas e chamadas</h3><p>Canais de texto e voz, convites e permissões.</p></article>
-    <article class="card glass rv w2"><div class="vis v-tools"><i>Juros</i><i>Metas</i><i>Recibos</i><i>Conversor</i><i>Pomodoro</i><i>Hábitos</i><i>Notas</i><i>Senhas</i></div><h3>Rotina e ferramentas</h3><p>Tarefas, hábitos, foco e calculadoras prontas.</p></article>
+    <article class="card rv w4"><div class="vis v-chat"><p class="q">Quanto gastei com mercado em dezembro?</p><div class="a"><small>Exemplo de resposta</small><b>R$ 842,30</b><em>12% a menos que em novembro</em><div class="bars"><i data-css="--h:33px"></i><i data-css="--h:48px"></i><i data-css="--h:41px"></i><i data-css="--h:58px"></i><i data-css="--h:37px"></i><i data-css="--h:26px"></i></div></div></div><h3>Pergunte ao Scup</h3><p>A IA lê seus lançamentos e responde com números, gráficos e sugestões.</p></article>
+    <article class="card rv w2"><div class="vis v-line"><svg viewBox="0 0 300 140" preserveAspectRatio="none"><path class="draw" pathLength="1" d="M0 115C40 105 55 60 95 75S150 120 190 70S250 35 300 18"/></svg></div><h3>Finanças</h3><p>Carteiras, orçamentos, metas e contas a pagar.</p></article>
+    <article class="card rv w2"><div class="vis v-list"><p><span>Mercado</span><b>−R$ 87,40</b></p><p><span>Pix recebido</span><b>+R$ 250,00</b></p><p><span>Assinatura</span><b>−R$ 44,90</b></p></div><h3>Importe seu extrato</h3><p>CSV ou OFX, organizado por categoria.</p></article>
+    <article class="card rv w2"><div class="vis v-room"><span data-css="--c:#ec5003;--i:0">A</span><span data-css="--c:#2f6bff;--i:1">L</span><span data-css="--c:#7b55f0;--i:2">M</span><span data-css="--c:#12a37a;--i:3">G</span></div><h3>Salas e chamadas</h3><p>Canais de texto e voz, convites e permissões.</p></article>
+    <article class="card rv w2"><div class="vis v-tools"><i>Juros</i><i>Metas</i><i>Recibos</i><i>Conversor</i><i>Pomodoro</i><i>Hábitos</i><i>Notas</i><i>Senhas</i></div><h3>Rotina e ferramentas</h3><p>Tarefas, hábitos, foco e calculadoras prontas.</p></article>
   </div>
 </div></section>
 
 <section class="sec" id="modelos"><div class="wrap">
   <h2 class="rv">Três modelos, um para cada ritmo</h2>
   <div class="models">
-    <article class="model glass rv" data-css="--c:#2f6bff;--s:5s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Atrium 1</h3><p>Respostas rápidas para o dia a dia.</p></article>
-    <article class="model glass rv" data-css="--c:#7b55f0;--s:7s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Moud 1</h3><p>Equilíbrio entre velocidade e raciocínio.</p></article>
-    <article class="model glass rv" data-css="--c:#ec5003;--s:9s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Fathic 0.1</h3><p>Mais raciocínio para perguntas difíceis.</p></article>
+    <article class="model rv" data-css="--c:#2f6bff;--s:5s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Atrium 1</h3><p>Respostas rápidas para o dia a dia.</p></article>
+    <article class="model rv" data-css="--c:#7b55f0;--s:7s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Moud 1</h3><p>Equilíbrio entre velocidade e raciocínio.</p></article>
+    <article class="model rv" data-css="--c:#ec5003;--s:9s"><div class="orb" aria-hidden="true"><i></i><i></i><i></i></div><h3>Fathic 0.1</h3><p>Mais raciocínio para perguntas difíceis.</p></article>
   </div>
 </div></section>
 
 <section class="sec" id="planos"><div class="wrap">
   <h2 class="rv">Planos sem fidelidade</h2>
   <div class="plans">
-    <article class="card glass rv"><h3>Personal</h3><p class="price">R$ 19,90<small>/mês</small></p><p>Finanças, rotina, IA e ferramentas para a sua vida.</p><a class="btn gh" href="/entrar#criar">Começar</a></article>
-    <article class="card glass rv on"><h3>Business</h3><p class="price">R$ 59,90<small>/mês</small></p><p>Equipes, projetos, CRM, aprovações e estoque.</p><a class="btn dk" href="/entrar#criar">Começar</a></article>
-    <article class="card glass rv"><h3>Enterprise</h3><p class="price">R$ 199,90<small>/mês</small></p><p>Governança, filiais, políticas e auditoria.</p><a class="btn gh" href="/entrar#criar">Começar</a></article>
+    <article class="card rv"><h3>Personal</h3><p class="price">R$ 19,90<small>/mês</small></p><p>Finanças, rotina, IA e ferramentas para a sua vida.</p><a class="btn gh" href="/entrar#criar">Começar</a></article>
+    <article class="card rv on"><h3>Business</h3><p class="price">R$ 59,90<small>/mês</small></p><p>Equipes, projetos, CRM, aprovações e estoque.</p><a class="btn dk" href="/entrar#criar">Começar</a></article>
+    <article class="card rv"><h3>Enterprise</h3><p class="price">R$ 199,90<small>/mês</small></p><p>Governança, filiais, políticas e auditoria.</p><a class="btn gh" href="/entrar#criar">Começar</a></article>
   </div>
 </div></section>
 
@@ -110,11 +116,11 @@
 <main data-view="fale-conosco" hidden><div class="wrap cpg"><h1>Vamos conversar.</h1><p class="lead">Conte sua dúvida, sugestão ou ideia de parceria.</p><div class="cf"><label>Nome<input id="cn" autocomplete="name"></label><label>E-mail<input id="ce" type="email" autocomplete="email"></label><label>Assunto<select id="cs"><option>Dúvida</option><option>Sugestão</option><option>Parceria</option><option>Outro assunto</option></select></label><label>Mensagem<textarea id="cm" rows="5"></textarea></label><button class="btn dk" id="csend" type="button">Enviar mensagem</button><p id="cst" role="status"></p></div><p class="lead wide">Ou fale direto: <a href="mailto:nairboinc@gmail.com">nairboinc@gmail.com</a> ou <a href="https://instagram.com/nairbo.inc" target="_blank" rel="noopener">@nairbo.inc</a> no Instagram.</p></div></main>
 
 <footer class="end" id="contato"><div class="wrap">
-  <div class="cta glass rv"><svg class="cta-mark" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><h2>Comece hoje.</h2><a class="btn dk big" href="/entrar#criar">Criar conta grátis</a></div>
+  <div class="cta rv"><svg class="cta-mark" viewBox="289 289 1418 1418" aria-hidden="true"><path pathLength="1" data-css="--i:0" d="M444 977L989 438"/><path pathLength="1" data-css="--i:1" d="M390 1315L1305 409"/><path pathLength="1" data-css="--i:2" d="M355 1654L1641 356"/><path pathLength="1" data-css="--i:3" d="M698 1610L1606 683"/><path pathLength="1" data-css="--i:4" d="M1016 1562L1564 1000"/></svg><h2>Comece hoje.</h2><a class="btn dk big" href="/entrar#criar">Criar conta grátis</a></div>
   <div class="foot"><span>© <span id="y"></span> Nairbo. Todos os direitos reservados.</span><nav><a href="/financas">Finanças</a><a href="/gestao-empresarial">Empresas</a><a href="/inteligencia-artificial">IA</a><a href="/precos">Planos</a><a href="/avaliacoes">Avaliações</a><a href="/docs">Docs</a><a href="#sobre">Sobre</a><a href="/sobre">Empathic</a><a href="#recursos">Recursos</a><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a><a href="/cookies">Cookies</a><a href="https://instagram.com/nairbo.inc" target="_blank" rel="noopener">Instagram</a></nav></div>
 </div></footer>
-
-<div class="ckb glass" id="ckb" hidden><span>Este site usa só armazenamento essencial do navegador. <a href="/cookies">Saiba mais</a></span><button class="btn dk" id="ckok" type="button">Entendi</button></div>
-<script src="/js/home.js?v=3.0.0"></script>
+</div>
+<div class="ckb" id="ckb" hidden><span>Este site usa só armazenamento essencial do navegador. <a href="/cookies">Saiba mais</a></span><button class="btn dk" id="ckok" type="button">Entendi</button></div>
+<script src="/js/home.js?v=4.0.0"></script>
 </body>
 </html>

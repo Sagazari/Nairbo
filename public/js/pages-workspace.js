@@ -221,28 +221,11 @@
   P.home = async (ctx) => {
     const base = await home(ctx);
     base.classList.add('nairbo-home');
-    const firstName = String(S.user?.name || '').trim().split(/\s+/)[0];
-    const hour = new Date().getHours();
-    const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
-    const masthead = h('header', { class: 'masthead nb-home-masthead' },
-      h('div', { class: 'nb-home-brandline' }, AI.spark('nb-home-scup-mark'), h('span', { class: 'nb-home-eyebrow', text: 'NAIRBO' }), h('b', { text: 'Workspace' })),
-      h('small', { class: 'nb-home-date', text: dateLine })
-    );
-    const hero = h('section', { class: 'nb-home-hero nb-editorial-hero' },
-      h('div', { class: 'nb-editorial-copy' },
-        h('span', { class: 'home-kicker', text: 'WORKSPACE' }),
-        h('h1', { text: 'Tudo em movimento.' }),
-        h('p', { text: (firstName ? hello + ', ' + firstName + '. ' : '') + 'Seu espaço para acompanhar a operação, organizar prioridades e decidir com clareza.' }),
-        h('div', { class: 'nb-home-actions' },
-          h('a', { class: 'nb-home-primary rip-host', href: '#/ia' }, AI.spark(''), h('span', { text: 'Conversar com Scup' }), icon('arrow-up-right')),
-          h('a', { class: 'nb-home-secondary rip-host', href: '#/setup' }, icon('sliders-horizontal'), h('span', { text: 'Configurar workspace' }))
-        )
-      ),
-      h('div', { class: 'nb-editorial-side', 'aria-hidden': 'true' },
-        h('div', { class: 'nb-editorial-orbit' }, h('i'), h('i'), h('i'), h('span', {}, AI.spark(''))),
-        h('span', { class: 'nb-editorial-caption', text: 'Clareza para decidir. Espaço para evoluir.' })
-      )
+    const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
+    const box = AI.composer({ placeholder: 'Mensagem para o Scup', onSend: send });
+    const hero = h('section', { class: 'cs-stage' },
+      h('div', { class: 'cs-mid' }, window.ChatStage.mark(), h('h1', { text: 'Como posso ajudar hoje?' })),
+      h('div', { class: 'cs-dock' }, window.ChatStage.liquid(), box.el)
     );
 
     const safe = (fn, fallback = '—') => {
@@ -348,7 +331,7 @@
       h('div', {}, h('span', { class: 'home-section-kicker', text: 'SEU DINHEIRO' }), h('h2', { text: 'Resumo financeiro' }))
     );
 
-    base.replaceChildren(...[masthead, hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
+    base.replaceChildren(...[hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

@@ -1,0 +1,37 @@
+/* Chat em tela cheia (Início e Scup vazio). Carregado por último. */
+.cs-mark { width: 56px; height: 56px; fill: none; stroke: #eb4e00; stroke-width: 105; stroke-linecap: round; }
+.cs-mark path { stroke-dasharray: 1 2; animation: cs-risco 1s cubic-bezier(.6, 0, .2, 1) calc(.15s + var(--i) * .12s) both; }
+@keyframes cs-risco { from { stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes cs-sobe { from { opacity: 0; transform: translateY(24px); } }
+@keyframes cs-respira { to { opacity: .55; transform: translateX(3%); } }
+
+body.app-body .cs-stage { display: flex; flex-direction: column; min-height: calc(100dvh - 160px); }
+body.app-body .cs-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px 8px; }
+body.app-body .cs-mid h1 { margin: 0; font-size: clamp(25px, 4.4vw, 40px) !important; font-weight: 500 !important; letter-spacing: -.035em !important; line-height: 1.15; animation: cs-sobe .8s .4s both; }
+body.app-body .cs-dock { position: relative; isolation: isolate; width: 100%; max-width: 760px; margin: 0 auto; }
+body.app-body .cs-dock::before { content: ""; position: absolute; z-index: -2; inset: -90px -16px -12px; pointer-events: none; background: radial-gradient(60% 70% at 25% 85%, rgba(20,80,255,.38), transparent 70%), radial-gradient(55% 60% at 80% 95%, rgba(235,78,0,.3), transparent 70%); animation: cs-respira 7s ease-in-out infinite alternate; }
+.cs-liquid { position: absolute; z-index: -1; left: -16px; bottom: -20px; width: calc(100% + 32px); height: 300px; opacity: .7; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%); }
+body.app-body .cs-dock .composer { border: 1px solid var(--line) !important; border-radius: 26px !important; background: color-mix(in srgb, var(--surface) 90%, transparent) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: cs-sobe .8s .55s both; }
+
+/* Scup sem conversa: só o chat */
+body.app-body .ai-page.ai-empty { min-height: calc(100dvh - 150px); display: flex; flex-direction: column; padding-bottom: 0; }
+body.app-body .ai-page.ai-empty .ai-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin: 0 auto !important; }
+body.app-body .ai-page.ai-empty .ai-hero h1 { font-size: clamp(25px, 4.4vw, 40px) !important; font-weight: 500 !important; }
+body.app-body .ai-page.ai-empty .ai-hero .cs-mark { width: 56px; height: 56px; }
+body.app-body .ai-page.ai-empty .suggests { display: none !important; }
+body.app-body .ai-page.ai-empty .ai-dock { position: relative; isolation: isolate; margin-top: auto; background: none !important; }
+body.app-body .ai-page:not(.ai-empty) .cs-liquid { display: none; }
+body.app-body .ai-page.ai-empty .ai-dock::before { content: ""; position: absolute; z-index: -2; inset: -90px -16px 0; pointer-events: none; background: radial-gradient(60% 70% at 25% 85%, rgba(20,80,255,.38), transparent 70%), radial-gradient(55% 60% at 80% 95%, rgba(235,78,0,.3), transparent 70%); animation: cs-respira 7s ease-in-out infinite alternate; }
+body.app-body .ai-page.ai-empty .ai-dock .composer { border-radius: 26px !important; background: color-mix(in srgb, var(--surface) 90%, transparent) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: cs-sobe .8s .55s both; }
+@media (prefers-reduced-motion: reduce) { .cs-mark path, .cs-mid h1, .composer, .cs-dock::before, .ai-dock::before { animation: none !important; } }
+
+/* a barra de baixo cabe sempre dentro da caixa */
+body.app-body .cs-stage, body.app-body .cs-dock, body.app-body .cs-dock .composer { min-width: 0; box-sizing: border-box; }
+body.app-body .cs-stage { overflow-x: clip; margin: 0 -16px; padding: 0 16px; }
+body.app-body .cs-dock .composer { padding: 10px; }
+body.app-body .cs-dock .composer-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+body.app-body .cs-dock .composer-bar .model-chip { min-width: 0; height: 36px; min-height: 36px; padding: 0 10px; gap: 6px; font-size: 12px; white-space: nowrap; }
+body.app-body .cs-dock .composer-bar .round, body.app-body .cs-dock .composer-bar .send { flex: none; width: 40px; height: 40px; }
+body.app-body .cs-dock .composer-bar .send { margin-left: auto; }
+body.app-body :is(.cs-dock, .ai-dock) .composer textarea:focus-visible { outline: none !important; }
+body.app-body .ai-page.ai-empty { overflow-x: clip; }

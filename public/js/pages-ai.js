@@ -150,12 +150,19 @@
 
   function composer({ onSend, onStop, onVoice, onModelChange, model = (S.data.prefs && S.data.prefs.aiModel) || 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
     const prefs = () => (S.data.prefs || {});
+    // Modelo e potência escolhidos na tela de início, antes de entrar.
+    try {
+      const m = sessionStorage.getItem('nb.modelo'), e = sessionStorage.getItem('nb.esforco');
+      if (MODEL_OPTIONS.some((o) => o.id === m)) { model = m; S.setPref('aiModel', m); }
+      if (EFFORTS.some((o) => o.id === e)) S.setPref('aiEffort', e);
+      sessionStorage.removeItem('nb.modelo'); sessionStorage.removeItem('nb.esforco');
+    } catch { /* sem armazenamento */ }
     let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
     let selectedEffort = EFFORTS.some((e) => e.id === prefs().aiEffort) ? prefs().aiEffort : DEFAULT_EFFORT[selectedModel], effortChosen = EFFORTS.some((e) => e.id === prefs().aiEffort);
     let connectors = { web: true, data: true, image: true, ...(prefs().aiConnectors || {}) };
 
     const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher modelo do Scup' });
-    const effortButton = h('button', { type: 'button', class: 'model-chip effort-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher o esforço de raciocínio' });
+    const effortButton = h('button', { type: 'button', class: 'model-chip effort-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher a potência' });
     const paintChips = () => {
       const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
       const eff = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0];
@@ -166,7 +173,7 @@
     // Aba de modelos e esforço
     function openModels(focusEffort) {
       const list = h('div', { class: 'sheet-list', role: 'radiogroup', 'aria-label': 'Modelo' });
-      const slider = h('div', { class: 'effort-steps', role: 'radiogroup', 'aria-label': 'Esforço' });
+      const slider = h('div', { class: 'effort-steps', role: 'radiogroup', 'aria-label': 'Potência' });
       const hint = h('p', { class: 'effort-hint' }), effortName = h('b');
       const paint = () => {
         list.replaceChildren(...MODEL_OPTIONS.map((o) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === selectedModel), class: 'sheet-model' + (o.id === selectedModel ? ' on' : ''), onclick: () => {
@@ -181,10 +188,10 @@
         const cur = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0]; effortName.textContent = cur.name; hint.textContent = cur.hint;
       };
       paint();
-      const effortBox = h('section', { class: 'sheet-section', id: 'sheet-effort' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Esforço' }), effortName), slider, hint);
+      const effortBox = h('section', { class: 'sheet-section', id: 'sheet-effort' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Potência' }), effortName), slider, hint);
       const body = h('div', { class: 'sheet-body' }, list, effortBox,
         h('a', { class: 'sheet-link', href: '#/modelos', onclick: () => sh.close() }, 'Ver todos os modelos', icon('chevron')));
-      const sh = sheet({ title: 'Modelo e esforço', body });
+      const sh = sheet({ title: 'Modelo e potência', body });
       if (focusEffort) setTimeout(() => effortBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260);
     }
     modelButton.addEventListener('click', () => openModels(false));
@@ -803,14 +810,15 @@
     const fresh = () => { remember(''); if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
       h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
-      h('div', { class: 'ai-hero' }, spark('ai-hero-mark'), h('h1', { text: `Como posso ajudar, ${S.user.name.split(' ')[0]}?` }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
+      h('div', { class: 'ai-hero' }, window.ChatStage.mark(), h('h1', { text: 'Como posso ajudar hoje?' }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
-      h('div', { class: 'ai-dock' }, box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
+      h('div', { class: 'ai-dock' }, window.ChatStage.liquid(), box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
       h('div', { class: 'suggests' }, SUGGESTIONS.map(([ic, label, t]) => h('button', { type: 'button', class: 'suggest rip-host', onclick: () => box.fill(t) }, icon(ic), h('span', { text: label })))));
     if (window.__aiDraft) { const d = window.__aiDraft; window.__aiDraft = null; setTimeout(() => (info.ready ? send(d.text, d.files) : box.fill(d.text)), 0); }
     if (conv && info.running === conv.id) { const b = botBlock(); feed.append(b.el); follow(b, null); }
     else if (conv) { try { localStorage.removeItem(pendingKey); } catch { /* ok */ } }
     if (conv) toEnd();
+    try { const r = sessionStorage.getItem('nb.rascunho'); if (r) { sessionStorage.removeItem('nb.rascunho'); setTimeout(() => box.fill(r), 0); } } catch { /* sem armazenamento */ }
     return node;
   };
   window.AI = { composer, upload, fileChip, viewImage, previewHTML, spark, markdown, ACCEPT };
