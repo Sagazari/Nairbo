@@ -522,12 +522,10 @@
       if (!b._webResearch) {
         b.research.replaceChildren();
         const faviconStack = h('div', { class: 'web-research-favicons', 'aria-label': 'Sites consultados' });
-        b._webResearch = h('section', { class: 'web-research' },
-          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Fontes pesquisadas' }), faviconStack, h('span', { class: 'web-research-count' })),
-          h('div', { class: 'web-research-list' }));
+        const label = h('span', { class: 'web-research-count', text: 'Pesquisando na web…' });
+        b._webResearch = h('section', { class: 'web-research web-research-compact' }, h('div', { class: 'web-research-head' }, faviconStack, label));
         b.research.append(b._webResearch);
       }
-      const list = b._webResearch.querySelector('.web-research-list');
       const count = b._webResearch.querySelector('.web-research-count');
       const favicon = h('img', {
         class: 'web-source-favicon',
@@ -538,17 +536,12 @@
       });
       favicon.style.cssText = 'width:22px;height:22px;min-width:22px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;';
       const faviconStack = b._webResearch.querySelector('.web-research-favicons');
-      faviconStack.append(h('span', { class: 'web-research-favicon-item' }, favicon));
-      const sourceMain = h('span', { class: 'web-source-main' },
-        h('strong', { text: String(source.title || domain).slice(0, 180) }),
-        h('small', { text: domain }));
-      if (source.snippet) sourceMain.append(h('span', { class: 'web-source-snippet', text: String(source.snippet).slice(0, 260) }));
-      const link = h('a', { class: 'web-source', href: parsedUrl.href, target: '_blank', rel: 'noopener noreferrer' },
-        favicon.cloneNode(true),
-        sourceMain,
-        icon('external-link'));
-      list.append(link);
-      count.textContent = list.children.length + ' fontes';
+      if (![...faviconStack.querySelectorAll('img')].some((img) => img.dataset.domain === domain)) {
+        favicon.dataset.domain = domain; favicon.title = domain;
+        faviconStack.append(h('span', { class: 'web-research-favicon-item', title: domain }, favicon));
+      }
+      const total = faviconStack.children.length;
+      count.textContent = total ? `Pesquisando em ${total} ${total === 1 ? 'site' : 'sites'}…` : 'Pesquisando na web…';
       b._webResearch.classList.add('has-sources');
     }
     function addGeneratedImage(b, image) {
@@ -642,7 +635,7 @@
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
         else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending', role: 'status' }, h('div', { class: 'ai-image-pending-copy' }, h('span', { class: 'ai-sparkdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', { class: 'ai-shine-text', text: 'Criando sua imagem' })), h('div', { class: 'ai-aurora', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('span', { class: 'ai-aurora-sweep' }), h('span', { class: 'ai-aurora-grain' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
         else if (ev.t === 'changed') changed = true;
-        else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
+        else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; const q = String(ev.query || ''); const target = /github/i.test(q) ? 'Pesquisando no GitHub…' : 'Pesquisando na web…'; b.research.append(h('div', { class: 'web-research-pending' }, h('span', { class: 'web-research-pulse' }), h('span', { text: target }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) { b._webResearch.classList.add('complete'); const n = b._webResearch.querySelector('.web-research-favicons')?.children.length || 0; const label = b._webResearch.querySelector('.web-research-count'); if (label) label.textContent = n ? `Pesquisado em ${n} ${n === 1 ? 'site' : 'sites'}` : 'Pesquisa concluída'; } }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
         else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
         else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
