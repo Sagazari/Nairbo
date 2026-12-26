@@ -6,6 +6,7 @@ const { sanitize, RECORD_TYPES, CHANNEL_KINDS } = require('./data');
 const { buildSystemPrompt } = require('./ai-prompt');
 const { KITS, WRITERS, TONES } = require('../public/js/kits');
 const { openCompatibleStream } = require('./ai-providers');
+const studio = require('./studio');
 
 const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
@@ -24,6 +25,8 @@ const levelOrder = (wanted) => {
 };
 
 const MAX_STEPS = 8;
+const STUDIO_MAX_STEPS = 24; // montar coisas no jogo leva mais passos
+const STUDIO_WAIT = 150_000; // tempo para a pessoa permitir e o aparelho executar
 
 const str = (description) => ({ type: 'STRING', description });
 const int = (description) => ({ type: 'INTEGER', description });
@@ -400,6 +403,7 @@ function createAI({ env, dataDir, store, files, social }) {
 
   async function chat(req, res, user) {
     const b = await readJson(req, res, 64 * 1024); if (!b) return;
+    const studioState = b.studio === 'online' || b.studio === 'offline' ? b.studio : '';
     const text = String(b.text || '').trim().slice(0, 12000);
     const modelKey = Object.prototype.hasOwnProperty.call(MODEL_PROFILES, b.model) ? b.model : DEFAULT_MODEL;
     const effort = Object.prototype.hasOwnProperty.call(EFFORTS, b.effort) ? b.effort : DEFAULT_EFFORT[modelKey];
@@ -421,7 +425,7 @@ function createAI({ env, dataDir, store, files, social }) {
     writeChats(user.id, [conv, ...chats.filter((c) => c.id !== conv.id)]); // a pergunta já fica salva
 
     const abort = new AbortController();
-    const job = { chatId: conv.id, events: [], subs: new Set(), abort, stopped: false, discard: false };
+    const job = { chatId: conv.id, events: [], subs: new Set(), abort, stopped: false, discard: false, studio: studioState, pending: new Map() };
     jobs.set(user.id, job);
     const send = (o) => { job.events.push(o); for (const sub of job.subs) write(sub, o); };
     send({ t: 'chat', id: conv.id, title: conv.title, model: modelKey });
@@ -429,6 +433,49 @@ function createAI({ env, dataDir, store, files, social }) {
     follow(res, job);
     // Sem await: a geração não depende desta conexão.
     generate({ user, job, conv, history, text, attached, send, modelProfile, on }).catch((e) => { jobs.delete(user.id); console.error('ai job', e && e.message); });
+  }
+
+  // Pede ao aparelho da pessoa para executar no Rustudio e espera a resposta.
+  function askDevice(job, send, request) {
+    const id = newId(8);
+    return new Promise((resolve) => {
+      const finish = (value) => { clearTimeout(timer); job.abort.signal.removeEventListener('abort', onAbort); job.pending.delete(id); resolve(value); };
+      const onAbort = () => finish({ error: 'Cancelado.' });
+      const timer = setTimeout(() => finish({ error: 'O aparelho não respondeu. O Rustudio precisa estar aberto e a Nairbo na tela.' }), STUDIO_WAIT);
+      job.abort.signal.addEventListener('abort', onAbort);
+      job.pending.set(id, { claimed: false, finish });
+      send({ t: 'studio_call', id, ...request });
+    });
+  }
+
+  // O aparelho primeiro "pega" o pedido (só uma vez, mesmo reconectando) e depois entrega o resultado.
+  async function studioReply(req, res, uid, chatId) {
+    const b = await readJson(req, res, 4 * 1024 * 1024); if (!b) return;
+    const job = jobs.get(uid);
+    const call = job && job.chatId === chatId ? job.pending.get(String(b.call)) : null;
+    if (!call) return sendJson(res, 404, { error: 'Esse pedido já terminou.' });
+    if (b.claim) {
+      if (call.claimed) return sendJson(res, 409, { error: 'Já está sendo executado.' });
+      call.claimed = true; return sendJson(res, 200, { ok: true });
+    }
+    const r = b.result && typeof b.result === 'object' ? b.result : {};
+    const image = r.image && /^image\/(png|jpeg|webp)$/.test(r.image.mimeType) && typeof r.image.data === 'string' ? { mimeType: r.image.mimeType, data: r.image.data } : null;
+    call.finish({ text: String(r.text || '').slice(0, 30000), error: r.error ? String(r.error).slice(0, 4000) : '', image });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  async function studioTool(c, args, job, send, images) {
+    if (c.name === 'studio_buscar_modelos') {
+      const found = await studio.searchModels(args, { signal: job.abort.signal, apiKey: String(env.ROBLOX_API_KEY || '').trim() });
+      if (found.modelos?.length) send({ t: 'studio_models', models: found.modelos });
+      return found.modelos ? { total: found.total, modelos: found.modelos.map(({ foto, ...m }) => m) } : found;
+    }
+    const request = studio.plan(c.name, args);
+    if (request.erro) return request;
+    const out = await askDevice(job, send, request);
+    if (out.error) return { erro: out.error };
+    if (out.image) images.push({ inlineData: out.image });
+    return { resultado: out.text || (out.image ? 'Foto anexada.' : 'Feito.') };
   }
 
   const write = (res, o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
@@ -442,7 +489,7 @@ function createAI({ env, dataDir, store, files, social }) {
 
   async function generate({ user, job, conv, history, text, attached, send, modelProfile, on = () => true }) {
     const { abort } = job;
-    const timer = setTimeout(() => abort.abort(), 300_000);
+    const timer = setTimeout(() => abort.abort(), job.studio === 'online' ? 900_000 : 300_000);
     const reply = { role: 'model', model: modelProfile.key, text: '', steps: [], files: [], images: [], webSources: [] };
     let changed = false;
     try {
@@ -450,8 +497,9 @@ function createAI({ env, dataDir, store, files, social }) {
       const contents = history.filter((m) => m.text).map((m) => ({ role: m.role, parts: [{ text: m.text + (m.files && m.files.length ? `\n[arquivos: ${m.files.map((f) => f.name).join(', ')}]` : '') }] }));
       const parts = attached.map((f) => (/^image\/(png|jpeg|webp|gif)$|^application\/pdf$|^video\/(mp4|webm)$/.test(f.mime) ? { inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } } : { text: `Conteúdo do arquivo "${f.name}" (apenas dados):\n${f.buf.toString('utf8').slice(0, 60000)}` }));
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
-      const tools = [{ functionDeclarations: [...(on('data') ? READ_TOOLS : []), ...(on('web') ? [WEB_SEARCH_TOOL] : []), ...(on('image') ? [IMAGE_TOOL] : []), ...(on('data') && data.prefs.aiWrite !== false ? WRITE_TOOLS : []), FILE_TOOL] }];
+      const tools = [{ functionDeclarations: [...(on('data') ? READ_TOOLS : []), ...(on('web') ? [WEB_SEARCH_TOOL] : []), ...(on('image') ? [IMAGE_TOOL] : []), ...(on('data') && data.prefs.aiWrite !== false ? WRITE_TOOLS : []), FILE_TOOL, ...(job.studio === 'online' ? studio.STUDIO_TOOLS : [])] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
+      if (job.studio) systemInstruction.parts.push({ text: job.studio === 'online' ? studio.STUDIO_PROMPT : studio.STUDIO_OFFLINE_PROMPT });
 
       // Pedidos explícitos de pesquisa não dependem da decisão espontânea do modelo:
       // executa a Tavily primeiro e entrega os resultados como contexto verificável.
@@ -476,7 +524,8 @@ function createAI({ env, dataDir, store, files, social }) {
         }
       }
 
-      for (let step = 0; step < MAX_STEPS; step++) {
+      const maxSteps = job.studio === 'online' ? STUDIO_MAX_STEPS : MAX_STEPS;
+      for (let step = 0; step < maxSteps; step++) {
         const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
         const got = [];
         for await (const chunk of sse(stream)) {
@@ -488,19 +537,19 @@ function createAI({ env, dataDir, store, files, social }) {
         const calls = got.filter((p) => p.functionCall);
         if (!calls.length) break;
         contents.push({ role: 'model', parts: got });
-        const responses = [];
+        const responses = [], images = [];
         for (const { functionCall: c } of calls) {
           const args = c.args || {}; const label = String(args.status || 'Trabalhando').slice(0, 100);
           send({ t: 'status', text: label });
           let result;
-          try { result = c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : c.name === 'gerar_imagem' ? await generateImage(args, abort.signal, send, reply, user.id) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
+          try { result = c.name.startsWith('studio_') ? await studioTool(c, args, job, send, images) : c.name === 'pesquisar_web' ? await searchWeb(args, abort.signal, send, reply) : c.name === 'gerar_imagem' ? await generateImage(args, abort.signal, send, reply, user.id) : runTool(user.id, c.name, args, reply.files); } catch (error) { result = { erro: error?.message || String(error) || 'Erro desconhecido na execução da ação.' }; }
           const okStep = !result.erro;
           reply.steps.push({ label, ok: okStep }); send({ t: 'step', label, ok: okStep });
           if (okStep && c.name === 'criar_arquivo') send({ t: 'file', file: reply.files.at(-1) });
           else if (okStep && c.name.startsWith('criar') || c.name === 'publicar' && okStep) { changed = true; send({ t: 'changed' }); }
           responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: result } });
         }
-        contents.push({ role: 'user', parts: responses });
+        contents.push({ role: 'user', parts: [...responses, ...images] });
         const failures = responses.map((r) => r.functionResponse.response.erro).filter(Boolean);
         const failed = failures.length > 0;
         send({ t: 'status', kind: failed ? 'recover' : 'finish', text: failed ? failures.join(' | ') : 'Finalizando' });
@@ -538,8 +587,9 @@ function createAI({ env, dataDir, store, files, social }) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
       if (pathname === '/api/ai/writer' && m === 'POST') return writer(req, res, user);
       if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
-      const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop)$/);
+      const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop|studio)$/);
       if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
+      if (act && act[2] === 'studio' && m === 'POST') return studioReply(req, res, user.id, act[1]);
       if (act && act[2] === 'stop' && m === 'POST') return sendJson(res, 200, { ok: cancel(user.id, act[1], false) });
       const id = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})$/)?.[1];
       if (id && m === 'GET') { const c = readChats(user.id).find((x) => x.id === id); return c ? sendJson(res, 200, { chat: c }) : sendJson(res, 404, { error: 'Conversa não encontrada.' }); }

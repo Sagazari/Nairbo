@@ -14,10 +14,7 @@
   const save = async (items) => { S.setPref(KEY, items); await S.flush(); };
   const ICONS = [['rustudio.png', 'Rustudio'], ['robloxstudio', 'Roblox Studio'], ['', 'Iniciais'], ['notion', 'Notion'], ['slack', 'Slack'], ['shopify', 'Shopify'], ['telegram', 'Telegram'], ['zapier', 'Zapier'], ['whatsapp', 'WhatsApp'], ['youtube', 'YouTube']];
   const logoOf = (c) => c.icon ?? PRESETS[kindOf(c)]?.icon ?? '';
-  // O token nunca vai para a conta: fica só nesta aba, até fechar.
-  const tokenKey = (id) => 'nb.mc.' + id;
-  const getToken = (id) => { try { return sessionStorage.getItem(tokenKey(id)) || ''; } catch { return ''; } };
-  const setToken = (id, v) => { try { sessionStorage.setItem(tokenKey(id), v); } catch { /* sem armazenamento */ } };
+  const getToken = (id) => window.Studio.getToken(id), setToken = (id, v) => window.Studio.setToken(id, v);
 
   function list(brand) {
     const items = read();
@@ -35,18 +32,10 @@
     return rows;
   }
 
-  // O Rustudio fala MCP direto. O token vai no endereço porque é o que ele aceita na checagem do navegador.
   async function testRustudio(address, token) {
     if (!token) return 'Cole o token do painel MCP do Rustudio.';
-    const call = (method, params) => fetch(address + '/' + encodeURIComponent(token), {
-      method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15000),
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: method, method, params }),
-    });
-    const res = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'nairbo', version: '1.0.0' } });
-    if (res.status === 401 || res.status === 403) return 'O Rustudio recusou o token. Copie de novo.';
-    if (!res.ok || !(await res.json()).result) return 'O Rustudio respondeu com erro (' + res.status + ').';
-    return 'Conectou. O Rustudio respondeu.';
+    try { await window.Studio.test(address, token); } catch (e) { if (e.name === 'TypeError' || e.name === 'TimeoutError') throw e; return e.message; }
+    return 'Conectou. O Scup já pode usar o Rustudio.';
   }
 
   function detail(param, brand, header) {
@@ -61,6 +50,7 @@
     const kind = select([['rustudio', 'Rustudio (app)'], ['roblox', 'Roblox Studio (ponte local)'], ['http', 'Servidor HTTP personalizado']], c.kind);
     const pic = select(ICONS, logoOf(c));
     const on = h('input', { type: 'checkbox' }); on.checked = c.enabled !== false;
+    const confirmBoxEl = h('input', { type: 'checkbox' }); confirmBoxEl.checked = c.confirm !== false;
     const head = h('div', { class: 'cn-provider-head' });
     const paint = () => head.replaceChildren(brand({ name: name.value || 'Novo conector', logo: pic.value, color: '#00A2FF' }, true), h('div', { class: 'cn-provider-title' }, h('h2', { text: name.value || 'Novo conector' })));
     name.addEventListener('input', paint); pic.addEventListener('change', paint); paint();
@@ -79,7 +69,7 @@
       const n = name.value.trim(), u = url.value.trim();
       if (!n || !u) { status.textContent = 'Informe um nome e um endereço.'; return; }
       try { if (!/^https?:$/.test(new URL(u).protocol)) throw new Error(); } catch { status.textContent = 'Endereço inválido.'; return; }
-      const next = { ...c, name: n, url: u, kind: kind.value, icon: pic.value, enabled: on.checked };
+      const next = { ...c, name: n, url: u, kind: kind.value, icon: pic.value, enabled: on.checked, confirm: confirmBoxEl.checked };
       try {
         await save(saved ? read().map((x) => (x.id === c.id ? next : x)) : [...read(), next]);
         setToken(c.id, token.value); toast('Conector salvo.'); location.hash = '#/integracoes/manual';
@@ -87,12 +77,12 @@
     } });
     const remove = saved ? h('button', { type: 'button', class: 'mc-secondary mc-remove', text: 'Remover conector', onclick: async () => {
       if (!(await confirmBox('Remover conector', 'Isso apaga esta configuração.', 'Remover', true))) return;
-      await save(read().filter((x) => x.id !== c.id)); location.hash = '#/integracoes/manual';
+      await save(read().filter((x) => x.id !== c.id)); setToken(c.id, ''); location.hash = '#/integracoes/manual';
     } }) : null;
     const code = (t) => h('code', { class: 'mc-code', text: t });
     const GUIDES = {
-      rustudio: [['Abra o Rustudio e toque em MCP, na barra de cima.', 'Deixe o servidor ligado e copie o token.', 'Confira a porta no painel. Se não for 44755, troque no Endereço acima.', 'Abra a Nairbo no Chrome do mesmo celular, de preferência em tela dividida com o Rustudio, cole o token e toque em Testar conexão.'],
-        'Por enquanto o conector só testa a conexão: o Scup ainda não mexe no seu jogo.'],
+      rustudio: [['Abra o Rustudio e toque em MCP, na barra de cima.', 'Deixe o servidor ligado e copie o token.', 'Confira a porta no painel. Se não for 44755, troque no Endereço acima.', 'Abra a Nairbo no Chrome do mesmo celular, de preferência em tela dividida com o Rustudio, cole o token, teste e salve.', 'Para inserir modelos da loja, entre na sua conta Roblox dentro do Rustudio.'],
+        'Depois é só pedir no chat do Scup, por exemplo: “coloque uma árvore no meu jogo”.'],
       roblox: [['No Roblox Studio, abra o Assistant, toque em … › Manage MCP Servers e ligue “Enable Studio as MCP server”.', 'Instale o Node.js 22 e baixe o projeto da Nairbo.', ['Na pasta do projeto, rode: ', code('node tools/roblox-bridge.cjs')], 'Copie o token que aparecer, cole no campo acima e teste.'],
         'Por enquanto o conector só testa a conexão: o Scup ainda não mexe no seu jogo. Só funciona no computador onde o Roblox Studio está aberto.'],
     };
@@ -103,8 +93,9 @@
       h('p', { class: 'mc-warning', text: warning })) : null;
     const root = h('div', { class: 'page cn-detail-page' }, header('Editar conector', '#/integracoes/manual'),
       h('section', { class: 'cn-detail-content' }, head,
-        h('div', { class: 'mc-form' }, field('Nome', name), field('Ícone', pic), field('Tipo', kind), field('Endereço', url, base ? 'Deixe como está se não mudou a porta.' : ''), field('Token de acesso', token, 'Fica só nesta aba. Não é salvo na conta.'),
-          h('label', { class: 'mc-check' }, on, h('span', { text: 'Conector ativo' })), h('div', { class: 'mc-row' }, test, store), status, remove),
+        h('div', { class: 'mc-form' }, field('Nome', name), field('Ícone', pic), field('Tipo', kind), field('Endereço', url, base ? 'Deixe como está se não mudou a porta.' : ''), field('Token de acesso', token, 'Fica só neste aparelho. Não vai para a conta.'),
+          h('label', { class: 'mc-check' }, on, h('span', { text: 'Conector ativo' })),
+          c.kind === 'rustudio' ? h('label', { class: 'mc-check' }, confirmBoxEl, h('span', { text: 'Pedir minha permissão antes de apagar ou rodar código' })) : null, h('div', { class: 'mc-row' }, test, store), status, remove),
         guide));
     root.dataset.title = c.name || 'Novo conector';
     return root;

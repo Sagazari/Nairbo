@@ -737,7 +737,7 @@
       };
       const setStatus = (text, kind) => { queue = [...queue.slice(-3), { text, kind: kind || stageOf(text) }]; if (!timer) show(); };
       const hush = () => { clearTimeout(timer); timer = 0; queue = []; b.thinking.remove(); };
-      const reset = () => { if (streamedVoice) { vsBegin(); } answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.imageOutput.replaceChildren(); b.body.replaceChildren(); };
+      const reset = () => { if (streamedVoice) { vsBegin(); } b.el.querySelectorAll('.st-shelf, .st-ask').forEach((x) => x.remove()); answer = ''; b.steps.replaceChildren(); b.fl.replaceChildren(); b.imageOutput.replaceChildren(); b.body.replaceChildren(); };
       const handle = (ev) => {
         if (ev.t === 'chat') { chatId = ev.id; live.id = ev.id; remember(ev.id); if (stopAsked) askStop(); }
         else if (ev.t === 'status') { setStatus(ev.text, ev.kind); if (++statusSeen > 1) voiceWorkStart(ev.text); }
@@ -745,6 +745,8 @@
         else if (ev.t === 'text') { if (ev.v.trim()) hush(); if (voiceMode) { if (!streamedVoice) { vsBegin(); streamedVoice = true; } vsFeed(ev.v); } answer += ev.v; if (!frame) frame = requestAnimationFrame(paint); }
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
         else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending', role: 'status' }, h('div', { class: 'ai-image-pending-copy' }, h('span', { class: 'ai-sparkdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', { class: 'ai-shine-text', text: 'Criando sua imagem' })), h('div', { class: 'ai-aurora', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('span', { class: 'ai-aurora-sweep' }), h('span', { class: 'ai-aurora-grain' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
+        else if (ev.t === 'studio_call') { setStatus('Trabalhando no Rustudio', 'build'); window.Studio.run(ev, chatId, b).catch(() => {}); }
+        else if (ev.t === 'studio_models') window.Studio.models(b, ev.models, (m) => { if (live) { toast('Espere a resposta terminar.'); return; } send(`Insira no meu jogo o modelo "${m.nome}" (ID ${m.id}).`, []); });
         else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; const q = String(ev.query || ''); const target = /github/i.test(q) ? 'Pesquisando no GitHub…' : 'Pesquisando na web…'; b.research.append(h('div', { class: 'web-research-pending' }, h('span', { class: 'web-research-pulse' }), h('span', { text: target }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) { b._webResearch.classList.add('complete'); const n = b._webResearch.querySelector('.web-research-favicons')?.children.length || 0; const label = b._webResearch.querySelector('.web-research-count'); if (label) label.textContent = n ? `Pesquisado em ${n} ${n === 1 ? 'site' : 'sites'}` : 'Pesquisa concluída'; } }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
@@ -799,7 +801,8 @@
       let res;
       try {
         await S.flush();
-        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model, effort: box.getEffort(), connectors: box.getConnectors() }) });
+        const studioState = await window.Studio.status();
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model, effort: box.getEffort(), connectors: box.getConnectors(), studio: studioState }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
         showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;
