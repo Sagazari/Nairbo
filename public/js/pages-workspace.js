@@ -207,7 +207,7 @@
   P.home = async (ctx) => {
     const base = await home(ctx);
     base.classList.add('nairbo-home');
-    const firstName = String(S.user?.name || '').trim().split(/\\s+/)[0];
+    const firstName = String(S.user?.name || '').trim().split(/\s+/)[0];
     const hour = new Date().getHours();
     const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
     const dateLine = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
