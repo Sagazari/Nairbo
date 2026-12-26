@@ -103,51 +103,152 @@
   }
 
   // ---------- Caixa de texto e seletor de modelos ----------
+  function sheet({ title, body, onClose }) {
+    const back = h('div', { class: 'sheet-back' });
+    const grip = h('div', { class: 'sheet-grip', 'aria-hidden': 'true' }, h('i'));
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true; document.removeEventListener('keydown', key);
+      back.classList.remove('in'); panel.classList.remove('in');
+      setTimeout(() => { back.remove(); if (onClose) onClose(); }, 240);
+    };
+    const key = (e) => { if (e.key === 'Escape') close(); };
+    const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, grip,
+      h('header', { class: 'sheet-head' }, h('h2', { text: title }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fechar', onclick: close }, icon('x'))), body);
+    back.addEventListener('click', (e) => { if (e.target === back) close(); });
+    // Arrastar a alça para baixo fecha a aba.
+    let startY = 0, dy = 0, dragging = false;
+    grip.addEventListener('pointerdown', (e) => { dragging = true; startY = e.clientY; dy = 0; panel.style.transition = 'none'; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointermove', (e) => { if (!dragging) return; dy = Math.max(0, e.clientY - startY); panel.style.transform = `translateY(${dy}px)`; });
+    const release = () => { if (!dragging) return; dragging = false; panel.style.transition = ''; if (dy > 90) close(); else panel.style.transform = ''; };
+    grip.addEventListener('pointerup', release); grip.addEventListener('pointercancel', release);
+    back.append(panel); document.body.append(back); document.addEventListener('keydown', key);
+    requestAnimationFrame(() => requestAnimationFrame(() => { back.classList.add('in'); panel.classList.add('in'); }));
+    return { close, panel };
+  }
+
+  // ---------- Caixa de texto, modelos, esforço e conectores ----------
   const MODEL_OPTIONS = [
     { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
     { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
     { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
   ];
+  const EFFORTS = [
+    { id: 'low', name: 'Baixo', hint: 'Respostas rápidas, com pouco raciocínio.' },
+    { id: 'medium', name: 'Médio', hint: 'Equilíbrio entre velocidade e cuidado.' },
+    { id: 'high', name: 'Alto', hint: 'Pensa mais antes de responder.' },
+    { id: 'xhigh', name: 'Extra alto', hint: 'Raciocínio extenso para tarefas difíceis.' },
+    { id: 'max', name: 'Máximo', hint: 'O máximo de raciocínio. Pode demorar mais.' },
+  ];
+  const DEFAULT_EFFORT = { atrium: 'low', moud: 'medium', fathic: 'high' };
+  const CONNECTORS = [
+    { id: 'web', name: 'Busca na web', hint: 'Pesquisa notícias, preços e dados atuais, com as fontes.', ico: 'globe' },
+    { id: 'data', name: 'Meus dados na Nairbo', hint: 'Finanças, tarefas, notas e vendas. O Scup pode ler e criar itens.', ico: 'layers' },
+    { id: 'image', name: 'Criar imagens', hint: 'O Scup pode desenhar e gerar imagens na conversa.', ico: 'image' },
+  ];
+  const effortMeter = (id) => { const n = Math.max(1, EFFORTS.findIndex((e) => e.id === id) + 1); return h('span', { class: 'effort-meter', 'aria-hidden': 'true' }, EFFORTS.map((_, i) => h('i', { class: i < n ? 'on' : '' }))); };
+
   function composer({ onSend, onStop, onVoice, onModelChange, model = (S.data.prefs && S.data.prefs.aiModel) || 'atrium', placeholder = 'Pergunte ao Scup', attach = true }) {
+    const prefs = () => (S.data.prefs || {});
     let pending = [], running = false, selectedModel = MODEL_OPTIONS.some((m) => m.id === model) ? model : 'atrium';
-    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Escolher modelo do Scup' });
-    const modelMenu = h('div', { class: 'model-picker-menu', role: 'menu', hidden: true });
-    const modelWrap = h('div', { class: 'model-picker' }, modelButton, modelMenu);
-    const paintModelPicker = () => {
+    let selectedEffort = EFFORTS.some((e) => e.id === prefs().aiEffort) ? prefs().aiEffort : DEFAULT_EFFORT[selectedModel], effortChosen = EFFORTS.some((e) => e.id === prefs().aiEffort);
+    let connectors = { web: true, data: true, image: true, ...(prefs().aiConnectors || {}) };
+
+    const modelButton = h('button', { type: 'button', class: 'model-chip model-picker-trigger', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher modelo do Scup' });
+    const effortButton = h('button', { type: 'button', class: 'model-chip effort-chip', 'aria-haspopup': 'dialog', 'aria-label': 'Escolher o esforço de raciocínio' });
+    const paintChips = () => {
       const active = MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
+      const eff = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0];
       modelButton.replaceChildren(h('i', { class: 'model-dot ' + active.id, 'aria-hidden': 'true' }), h('span', { text: active.name }), icon('chevron-down'));
-      modelMenu.replaceChildren(...MODEL_OPTIONS.map((option) => h('button', {
-        type: 'button', class: 'model-option' + (option.id === selectedModel ? ' selected' : ''),
-        role: 'menuitemradio', 'aria-checked': String(option.id === selectedModel),
-        onclick: () => {
-          selectedModel = option.id; modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false');
-          paintModelPicker(); if (onModelChange) onModelChange(selectedModel);
-        },
-      }, h('i', { class: 'model-dot ' + option.id, 'aria-hidden': 'true' }), h('span', { class: 'model-option-copy' }, h('b', { text: option.name }), h('small', { text: option.description })), h('span', { class: 'model-option-meta' }, h('small', { text: option.level }), option.id === selectedModel ? icon('check') : null))));
+      effortButton.replaceChildren(effortMeter(eff.id), h('span', { text: eff.name }));
     };
-    modelButton.addEventListener('click', () => {
-      modelMenu.hidden = !modelMenu.hidden;
-      modelButton.setAttribute('aria-expanded', String(!modelMenu.hidden));
-    });
-    modelButton.addEventListener('keydown', (e) => { if (e.key === 'Escape') { modelMenu.hidden = true; modelButton.setAttribute('aria-expanded', 'false'); } });
-    paintModelPicker();
+
+    // Aba de modelos e esforço
+    function openModels(focusEffort) {
+      const list = h('div', { class: 'sheet-list', role: 'radiogroup', 'aria-label': 'Modelo' });
+      const slider = h('div', { class: 'effort-steps', role: 'radiogroup', 'aria-label': 'Esforço' });
+      const hint = h('p', { class: 'effort-hint' }), effortName = h('b');
+      const paint = () => {
+        list.replaceChildren(...MODEL_OPTIONS.map((o) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === selectedModel), class: 'sheet-model' + (o.id === selectedModel ? ' on' : ''), onclick: () => {
+          selectedModel = o.id; if (!effortChosen) selectedEffort = DEFAULT_EFFORT[o.id];
+          paintChips(); paint(); if (onModelChange) onModelChange(selectedModel);
+        } }, h('img', { class: 'sheet-model-art', src: `/assets/modelos/${o.id}.jpg`, alt: '', loading: 'lazy' }),
+          h('span', { class: 'sheet-model-copy' }, h('b', { text: o.name }), h('small', { text: o.description })),
+          h('span', { class: 'sheet-model-meta' }, h('small', { text: o.level }), o.id === selectedModel ? icon('check') : null))));
+        slider.replaceChildren(...EFFORTS.map((e, i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(e.id === selectedEffort), class: 'effort-step' + (e.id === selectedEffort ? ' on' : '') + (i <= EFFORTS.findIndex((x) => x.id === selectedEffort) ? ' fill' : ''), onclick: () => {
+          selectedEffort = e.id; effortChosen = true; S.setPref('aiEffort', e.id); paintChips(); paint();
+        } }, h('i'), h('span', { text: e.name }))));
+        const cur = EFFORTS.find((e) => e.id === selectedEffort) || EFFORTS[0]; effortName.textContent = cur.name; hint.textContent = cur.hint;
+      };
+      paint();
+      const effortBox = h('section', { class: 'sheet-section', id: 'sheet-effort' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Esforço' }), effortName), slider, hint);
+      const body = h('div', { class: 'sheet-body' }, list, effortBox,
+        h('a', { class: 'sheet-link', href: '#/modelos', onclick: () => sh.close() }, 'Ver todos os modelos', icon('chevron')));
+      const sh = sheet({ title: 'Modelo e esforço', body });
+      if (focusEffort) setTimeout(() => effortBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260);
+    }
+    modelButton.addEventListener('click', () => openModels(false));
+    effortButton.addEventListener('click', () => openModels(true));
+    paintChips();
+
     const input = h('textarea', { class: 'composer-input', rows: 1, maxlength: 12000, placeholder, 'aria-label': 'Mensagem para a IA' });
     const tray = h('div', { class: 'tray' });
-    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(180, input.scrollHeight) + 'px'; };
-    const paintTray = () => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : icon('note'), h('span', { text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
-    const add = async (list) => { for (const f of [...list].slice(0, 4 - pending.length)) { const wait = h('span', { class: 'chip-file shimmer-text', text: 'Importando ' + f.name }); tray.append(wait); try { pending.push(await upload(f)); } catch (e) { toast(e.message, { error: true }); } wait.remove(); paintTray(); syncAction(); } };
-    const picker = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true }); picker.addEventListener('change', () => { add(picker.files); picker.value = ''; });
+    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(200, input.scrollHeight) + 'px'; };
+    const paintTray = (fresh) => tray.replaceChildren(...pending.map((f, i) => h('span', { class: 'chip-file' + (fresh === f ? ' pop' : '') }, /^image/.test(f.mime) ? h('img', { src: '/api/files/' + f.id, alt: '' }) : h('span', { class: 'chip-ico' }, icon('file')), h('span', { class: 'chip-name', text: f.name }), h('button', { type: 'button', 'aria-label': 'Remover ' + f.name, onclick: () => { pending.splice(i, 1); paintTray(); syncAction(); } }, icon('x')))));
+    // Cada arquivo que sobe mostra uma miniatura com anel girando e barra de carregamento.
+    const add = async (list) => {
+      for (const f of [...list].slice(0, 4 - pending.length)) {
+        const isImg = /^image\//.test(f.type); let url = '';
+        if (isImg) { try { url = URL.createObjectURL(f); } catch { url = ''; } }
+        const card = h('span', { class: 'chip-file uploading', role: 'status', 'aria-label': 'Enviando ' + f.name },
+          h('span', { class: 'up-thumb' }, url ? h('img', { src: url, alt: '' }) : icon(isImg ? 'image' : 'file'), h('i', { class: 'up-ring' })),
+          h('span', { class: 'up-meta' }, h('span', { class: 'chip-name', text: f.name }), h('span', { class: 'up-bar' }, h('i')), h('small', { text: 'Enviando…' })));
+        tray.append(card); syncAction();
+        let done = null;
+        try { done = await upload(f); pending.push(done); } catch (e) { toast(e.message, { error: true }); }
+        if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+        card.remove(); paintTray(done); syncAction();
+      }
+    };
+    const mkPicker = (attrs) => { const el = h('input', { type: 'file', multiple: true, hidden: true, ...attrs }); el.addEventListener('change', () => { add(el.files); el.value = ''; }); return el; };
+    const photoPicker = mkPicker({ accept: 'image/*' });
+    const cameraPicker = mkPicker({ accept: 'image/*', capture: 'environment', multiple: false });
+    const filePicker = mkPicker({ accept: ACCEPT });
     const sendBtn = h('button', { type: 'button', class: 'send voice-or-send', 'aria-label': 'Conversar por voz', title: 'Conversar por voz' }, icon('audio'));
     const syncAction = () => {
+      const uploading = tray.querySelector('.uploading');
       const hasContent = Boolean(input.value.trim() || pending.length);
       sendBtn.classList.toggle('voice-action', !running && !hasContent);
+      sendBtn.disabled = Boolean(uploading) && !running;
       sendBtn.replaceChildren(icon(running ? 'stop' : hasContent ? 'up' : 'audio'));
       sendBtn.setAttribute('aria-label', running ? 'Parar resposta' : hasContent ? 'Enviar' : 'Conversar por voz');
       sendBtn.title = running ? 'Parar resposta' : hasContent ? 'Enviar mensagem' : 'Conversar por voz';
     };
+
+    // Menu "+": fotos, câmera, arquivos e conectores
+    function openAttach() {
+      const tile = (ico, label, hintText, fn) => h('button', { type: 'button', class: 'attach-tile', onclick: () => { fn(); sh.close(); } }, h('span', { class: 'attach-ico' }, icon(ico)), h('b', { text: label }), h('small', { text: hintText }));
+      const switches = h('div', { class: 'conn-list' });
+      const paintConn = () => switches.replaceChildren(...CONNECTORS.map((c) => {
+        const on = connectors[c.id] !== false;
+        return h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), class: 'conn' + (on ? ' on' : ''), onclick: () => { connectors = { ...connectors, [c.id]: !on }; S.setPref('aiConnectors', connectors); paintConn(); } },
+          h('span', { class: 'conn-ico' }, icon(c.ico)), h('span', { class: 'conn-copy' }, h('b', { text: c.name }), h('small', { text: c.hint })), h('span', { class: 'switch', 'aria-hidden': 'true' }, h('i')));
+      }));
+      paintConn();
+      const body = h('div', { class: 'sheet-body' },
+        attach ? h('div', { class: 'attach-grid' },
+          tile('image', 'Fotos', 'Da galeria', () => photoPicker.click()),
+          tile('camera', 'Câmera', 'Tirar agora', () => cameraPicker.click()),
+          tile('file', 'Arquivos', 'PDF, texto, vídeo', () => filePicker.click())) : null,
+        h('button', { type: 'button', class: 'sheet-action', onclick: () => { sh.close(); input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, h('span', { class: 'attach-ico sm' }, icon('spark')), h('span', {}, h('b', { text: 'Criar uma imagem' }), h('small', { text: 'Descreva e o Scup desenha' }))),
+        h('section', { class: 'sheet-section' }, h('div', { class: 'sheet-row' }, h('h3', { text: 'Conectores' }), h('small', { class: 'muted', text: 'O que o Scup pode usar' })), switches));
+      const sh = sheet({ title: 'Adicionar', body });
+    }
+
     const submit = () => {
       if (running) return onStop && onStop();
       const text = input.value.trim();
+      if (tray.querySelector('.uploading')) return;
       if (!text && !pending.length) { if (onVoice) onVoice(); else input.focus(); return; }
       const files = pending; pending = []; input.value = ''; paintTray(); grow(); syncAction(); onSend(text, files, selectedModel);
     };
@@ -156,16 +257,14 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); if (!running) submit(); } });
     input.addEventListener('paste', (e) => { if (attach && e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
     const el = h('div', { class: 'composer' }, tray, input, h('div', { class: 'composer-bar' },
-      attach ? h('button', { type: 'button', class: 'round', 'aria-label': 'Importar imagem ou arquivo', title: 'Importar imagem ou arquivo', onclick: () => picker.click() }, icon('plus')) : null,
-      h('button', { type: 'button', class: 'round imagegen-launch', 'aria-label': 'Criar imagem', title: 'Criar imagem com IA', onclick: () => { input.value = 'Crie uma imagem de '; grow(); syncAction(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); } }, icon('camera')),
-      modelWrap, sendBtn, picker));
+      h('button', { type: 'button', class: 'round attach-btn', 'aria-label': 'Adicionar fotos, arquivos ou conectores', title: 'Adicionar', 'aria-haspopup': 'dialog', onclick: openAttach }, icon('plus')),
+      modelButton, effortButton, sendBtn, photoPicker, cameraPicker, filePicker));
     window.__nairboPrompt = (text) => { if (!el.isConnected) return; input.value = String(text || ''); grow(); input.focus(); };
     if (attach) { el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag'); }); el.addEventListener('dragleave', () => el.classList.remove('drag')); el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drag'); add(e.dataTransfer.files); }); }
     syncAction();
-    return { el, input, getModel: () => selectedModel, fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
+    return { el, input, getModel: () => selectedModel, getEffort: () => selectedEffort, getConnectors: () => ({ ...connectors }), fill: (t) => { input.value = t; grow(); syncAction(); input.focus(); }, running: (v) => { running = v; syncAction(); } };
   }
 
-  // [ícone, rótulo curto, texto que vai para a caixa]
   const SUGGESTIONS = [
     ['graduation-cap', 'Estudar', 'Monte um plano de estudos e me ensine uma matéria do zero'],
     ['pen-line', 'Revisar texto', 'Revise meu texto e deixe a escrita mais clara e profissional'],
@@ -522,12 +621,10 @@
       if (!b._webResearch) {
         b.research.replaceChildren();
         const faviconStack = h('div', { class: 'web-research-favicons', 'aria-label': 'Sites consultados' });
-        b._webResearch = h('section', { class: 'web-research' },
-          h('div', { class: 'web-research-head' }, icon('globe'), h('span', { text: 'Fontes pesquisadas' }), faviconStack, h('span', { class: 'web-research-count' })),
-          h('div', { class: 'web-research-list' }));
+        const label = h('span', { class: 'web-research-count', text: 'Pesquisando na web…' });
+        b._webResearch = h('section', { class: 'web-research web-research-compact' }, h('div', { class: 'web-research-head' }, faviconStack, label));
         b.research.append(b._webResearch);
       }
-      const list = b._webResearch.querySelector('.web-research-list');
       const count = b._webResearch.querySelector('.web-research-count');
       const favicon = h('img', {
         class: 'web-source-favicon',
@@ -538,17 +635,12 @@
       });
       favicon.style.cssText = 'width:22px;height:22px;min-width:22px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;';
       const faviconStack = b._webResearch.querySelector('.web-research-favicons');
-      faviconStack.append(h('span', { class: 'web-research-favicon-item' }, favicon));
-      const sourceMain = h('span', { class: 'web-source-main' },
-        h('strong', { text: String(source.title || domain).slice(0, 180) }),
-        h('small', { text: domain }));
-      if (source.snippet) sourceMain.append(h('span', { class: 'web-source-snippet', text: String(source.snippet).slice(0, 260) }));
-      const link = h('a', { class: 'web-source', href: parsedUrl.href, target: '_blank', rel: 'noopener noreferrer' },
-        favicon.cloneNode(true),
-        sourceMain,
-        icon('external-link'));
-      list.append(link);
-      count.textContent = list.children.length + ' fontes';
+      if (![...faviconStack.querySelectorAll('img')].some((img) => img.dataset.domain === domain)) {
+        favicon.dataset.domain = domain; favicon.title = domain;
+        faviconStack.append(h('span', { class: 'web-research-favicon-item', title: domain }, favicon));
+      }
+      const total = faviconStack.children.length;
+      count.textContent = total ? `Pesquisando em ${total} ${total === 1 ? 'site' : 'sites'}…` : 'Pesquisando na web…';
       b._webResearch.classList.add('has-sources');
     }
     function addGeneratedImage(b, image) {
@@ -642,7 +734,7 @@
         else if (ev.t === 'file') { b.fl.append(fileChip(ev.file)); voiceWorkFile(ev.file); }
         else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending', role: 'status' }, h('div', { class: 'ai-image-pending-copy' }, h('span', { class: 'ai-sparkdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', { class: 'ai-shine-text', text: 'Criando sua imagem' })), h('div', { class: 'ai-aurora', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('span', { class: 'ai-aurora-sweep' }), h('span', { class: 'ai-aurora-grain' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
         else if (ev.t === 'changed') changed = true;
-        else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; b.research.append(h('div', { class: 'web-research-pending' }, icon('globe'), h('span', { text: 'Pesquisando: ' + ev.query }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) b._webResearch.classList.add('complete'); }
+        else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; const q = String(ev.query || ''); const target = /github/i.test(q) ? 'Pesquisando no GitHub…' : 'Pesquisando na web…'; b.research.append(h('div', { class: 'web-research-pending' }, h('span', { class: 'web-research-pulse' }), h('span', { text: target }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) { b._webResearch.classList.add('complete'); const n = b._webResearch.querySelector('.web-research-favicons')?.children.length || 0; const label = b._webResearch.querySelector('.web-research-count'); if (label) label.textContent = n ? `Pesquisado em ${n} ${n === 1 ? 'site' : 'sites'}` : 'Pesquisa concluída'; } }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
         else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
         else if (ev.t === 'done') { done = true; changed = changed || ev.changed; if (ev.stopped) b.body.append(h('p', { class: 'muted', text: 'Resposta interrompida.' })); }
@@ -695,7 +787,7 @@
       let res;
       try {
         await S.flush();
-        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model }) });
+        res = await fetch('/api/ai/chat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, chat: chatId, files: files.map((f) => f.id), model, effort: box.getEffort(), connectors: box.getConnectors() }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui enviar.');
       } catch (e) {
         showError(b, e.message, [{ label: 'Request failed', detail: e.message }]); finish(b, ''); box.running(false); return;

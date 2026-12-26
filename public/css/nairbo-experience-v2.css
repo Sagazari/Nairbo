@@ -1240,3 +1240,29 @@ body.app-body .nb-editorial-hero{display:grid;grid-template-columns:minmax(0,1.2
 @keyframes nb-home-enter{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}@keyframes nb-orbit-breathe{0%,100%{transform:scale(.98);box-shadow:0 0 0 0 color-mix(in srgb,var(--nb-accent) 0%,transparent)}50%{transform:scale(1.025);box-shadow:0 0 0 14px color-mix(in srgb,var(--nb-accent) 3%,transparent)}}@keyframes nb-orbit-float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(4deg)}}
 @media(max-width:760px){body.app-body .nb-editorial-hero{grid-template-columns:1fr;min-height:0;padding:25px 20px!important}.nb-editorial-side{min-height:140px;grid-row:1}.nb-editorial-orbit{width:132px}.nb-editorial-orbit>span{width:58px;height:58px;border-radius:18px}.nb-editorial-orbit>span img{width:34px;height:34px}.nb-editorial-caption{display:none}.nb-editorial-copy .home-kicker{margin-bottom:12px}.nb-editorial-copy h1{font-size:clamp(36px,10vw,52px)!important}.nb-home-actions{display:grid;grid-template-columns:1fr}.setup-scup-panel{grid-template-columns:1fr;gap:12px}.setup-experience .wizard li{min-width:92px}}
 @media(prefers-reduced-motion:reduce){.nb-editorial-copy h1,.nb-editorial-copy p,.nb-home-actions,.nb-home-metrics,.nb-home-shortcuts,.home-rooms,.nb-home-start,.nb-editorial-orbit,.nb-editorial-orbit>span{animation:none!important}.nb-home-primary,.nb-home-secondary,.setup-experience .wizard button{transition:none!important}}
+
+/* Scup-first workspace and compact research provenance. */
+.nb-home-brandline{display:flex;align-items:center;gap:9px}.nb-home-scup-mark{width:25px;height:25px;object-fit:contain;flex:none}.nb-home-brandline .nb-home-eyebrow{margin:0}.nb-home-masthead{border-bottom:1px solid var(--line);padding-bottom:14px}.nb-editorial-hero{min-height:clamp(250px,34vh,350px)!important;background:var(--surface)!important;border-radius:22px!important}.nb-editorial-copy h1{max-width:720px}.setup-experience{gap:12px}.setup-experience .wizard{padding:0 0 8px}.setup-experience .wizard li{min-width:0}.setup-experience .wizard button{padding:9px 10px;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--text-2)}.setup-experience .wizard li.on button{background:var(--surface);border-color:var(--line-strong);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.04)}.setup-experience .wizard i{background:var(--surface-2);color:var(--text-2)}.setup-experience .setup-body{display:grid;gap:14px}.setup-experience .setup-body .hint,.setup-experience .setup-body .muted{color:var(--text-2)!important}.setup-experience .setup-body .row-line{padding-top:12px;border-top:1px solid var(--line)}.setup-experience .setup-body .row-line .btn-primary{background:var(--nb-accent)!important;color:#fff!important}.web-research-compact{margin:0 0 10px!important;padding:0!important;border:0!important;background:transparent!important}.web-research-compact .web-research-head{display:flex;align-items:center;gap:7px;min-height:28px}.web-research-compact .web-research-favicons{display:flex;align-items:center;gap:4px}.web-research-compact .web-research-favicon-item{display:inline-flex;width:23px;height:23px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);overflow:hidden}.web-research-compact .web-research-count{font-size:11px;color:var(--text-3)}.web-research-pending{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--text-2);font-size:12px}.web-research-pulse{width:7px;height:7px;border-radius:50%;background:var(--nb-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--nb-accent) 12%,transparent);animation:nb-research-pulse 1.4s ease-in-out infinite}@keyframes nb-research-pulse{50%{opacity:.45;transform:scale(.8)}}
+@media(max-width:760px){.setup-experience .wizard li{min-width:0}.setup-experience .wizard button{font-size:11px;padding:8px 5px}.nb-editorial-hero{min-height:0!important}}
+@media(prefers-reduced-motion:reduce){.web-research-pulse{animation:none}}
+
+
+/* Scup: shimmer para estados de raciocínio e carregamento. */
+.shimmer-text {
+  display: inline-block;
+  color: var(--text-2);
+  background: linear-gradient(105deg, currentColor 35%, var(--text) 50%, currentColor 65%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: nb-scup-shimmer 1.8s ease-in-out infinite;
+}
+@keyframes nb-scup-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text { animation: none; -webkit-text-fill-color: currentColor; }
+  .web-research-pulse { animation: none; }
+}
