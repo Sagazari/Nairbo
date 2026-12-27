@@ -5,22 +5,20 @@
   const cv = stage.querySelector('canvas'), art = document.createElement('canvas'), a = art.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gl = cv.getContext('webgl', { antialias: true, premultipliedAlpha: false });
-  const PATHS = [[444, 977, 989, 438], [390, 1315, 1305, 409], [355, 1654, 1641, 356], [698, 1610, 1606, 683], [1016, 1562, 1564, 1000]];
+  const bg = new Image(); bg.src = '/assets/art/linhas.webp';
   let W = 0, H = 0, D = 1, lx = 0.62, ly = 0.56, tx = 0.62, ty = 0.56, held = false, visible = true, paused = false, clock = 0, last = 0, prog, loc = {};
 
-  // O fundo da lente: a chamada final em letras grandes sobre os riscos da marca.
+  // O fundo da lente: a chamada final em letras grandes sobre a arte em movimento.
   function paintArt(t) {
     a.setTransform(D, 0, 0, D, 0, 0);
-    a.fillStyle = '#0a0a0a'; a.fillRect(0, 0, W, H);
-    const k = Math.min(W, H) * 1.15 / 1300;
-    a.lineCap = 'round'; a.lineWidth = 70 * k;
-    a.save(); a.translate(W * 0.6 - 998 * k, H * 0.66 - 1005 * k);
-    PATHS.forEach(([x1, y1, x2, y2], i) => {
-      const s = Math.sin(t / 1700 + i * 0.9) * 55;
-      a.strokeStyle = i % 2 ? '#7c2f10' : '#e2601f';
-      a.beginPath(); a.moveTo((x1 + s) * k, (y1 - s) * k); a.lineTo((x2 + s) * k, (y2 - s) * k); a.stroke();
-    });
-    a.restore();
+    a.fillStyle = '#101b5c'; a.fillRect(0, 0, W, H);
+    if (bg.complete && bg.naturalWidth) {
+      const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight) * (1.3 + Math.sin(t / 5200) * 0.1);
+      a.save(); a.translate(W / 2 + Math.sin(t / 3100) * W * 0.05, H / 2 + Math.cos(t / 3900) * H * 0.04); a.rotate(Math.sin(t / 6100) * 0.09);
+      a.drawImage(bg, -bg.naturalWidth * k / 2, -bg.naturalHeight * k / 2, bg.naturalWidth * k, bg.naturalHeight * k);
+      a.restore();
+    }
+    const shade = a.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, '#0008'); shade.addColorStop(0.65, '#0000'); a.fillStyle = shade; a.fillRect(0, 0, W, H);
     const size = Math.min(76, W * 0.125);
     a.fillStyle = '#fff'; a.textAlign = 'left';
     a.font = `600 ${size}px Geist, system-ui, sans-serif`;
@@ -98,6 +96,7 @@
   handle.addEventListener('pointermove', (e) => { if (!held) return; const r = stage.getBoundingClientRect(); tx = (e.clientX - r.left - ox) / W; ty = (e.clientY - r.top - oy) / H; if (calm) { lx = tx; ly = ty; frame(0); } });
   handle.addEventListener('pointerup', () => { held = false; }); handle.addEventListener('pointercancel', () => { held = false; });
 
+  bg.onload = () => frame(performance.now());
   new ResizeObserver(size).observe(stage);
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(stage);
   new MutationObserver(() => frame(performance.now())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

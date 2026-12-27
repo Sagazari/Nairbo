@@ -34,6 +34,7 @@
   const show = (n) => {
     current = n;
     tabs.forEach((t, i) => { t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = i !== n; });
+    $$('.bg img').forEach((img, i) => { img.loading = 'eager'; img.classList.toggle('on', i === n); });
     bar.scrollTo({ left: tabs[n].offsetLeft - (bar.clientWidth - tabs[n].offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
   };
   tabs.forEach((t, i) => {
@@ -58,6 +59,11 @@
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
   $$('.rv').forEach((el) => seen.observe(el));
 
+  // Botão flutuante: aparece depois da abertura e sai perto do rodapé.
+  const dock = $('#dock'), off = new Set();
+  const watch = new IntersectionObserver((list) => { list.forEach((e) => { off[e.isIntersecting ? 'add' : 'delete'](e.target); }); dock.hidden = off.size > 0 || !$('#ckb').hidden; });
+  [$('.hero'), $('#stage'), $('.end')].forEach((el) => watch.observe(el));
+
   // Início e contato
   function route() {
     const hash = location.hash.slice(1), view = hash === 'fale-conosco' ? hash : 'home';
@@ -67,8 +73,8 @@
   }
   addEventListener('hashchange', route); if (location.hash) route();
 
-  if (!store('ck')) setTimeout(() => { $('#ckb').hidden = false; }, 2500);
-  $('#ckok').onclick = () => { $('#ckb').hidden = true; store('ck', '1'); };
+  if (!store('ck')) setTimeout(() => { $('#ckb').hidden = false; $('#dock').hidden = true; }, 2500);
+  $('#ckok').onclick = () => { $('#ckb').hidden = true; store('ck', '1'); dock.hidden = off.size > 0; };
   $('#csend').onclick = () => {
     const n = $('#cn').value.trim(), e = $('#ce').value.trim(), m = $('#cm').value.trim(), s = $('#cs').value, st = $('#cst');
     if (!n || !/\S+@\S+\.\S+/.test(e) || !m) { st.textContent = 'Preencha o nome, um e-mail válido e a mensagem.'; return; }
