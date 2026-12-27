@@ -82,6 +82,7 @@
     const rooms = R.list.slice(0, 8).map((r) => h('a', { class: 'nav-link nav-room rip-host' + (cur.startsWith('sala/' + r.id) ? ' active' : ''), href: '#/sala/' + r.id, onclick: closeDrawer }, roomIcon(r, 'xs'), h('span', { text: r.name })));
     const themeItem = h('button', { type: 'button', class: 'nav-link', onclick: () => UI.setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark') }, icon('moon'), h('span', { text: 'Trocar tema' }));
     const more = folder('tudo', false, h('summary', { class: 'nav-link' }, icon('grid'), h('span', { class: 'grow', text: 'Mais' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' },
+      MAIN().filter(([r]) => r === '' || r === 'ia').map((i) => link(i)),
       h('button', { type: 'button', class: 'nav-link', onclick: createMenu }, icon('plus'), h('span', { text: 'Criar' })),
       h('div', { class: 'nav-block' }, h('p', { class: 'nav-title', text: 'Suas salas' }), rooms, h('button', { type: 'button', class: 'nav-link subtle', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' }))),
       groups().map((g) => {
@@ -91,7 +92,7 @@
       folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))),
       END().map(main), themeItem));
     nav.replaceChildren(
-      h('div', { class: 'nav-block' }, MAIN().filter(([r]) => r !== 'integracoes').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more),
+      h('div', { class: 'nav-block' }, MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more),
       history,
       h('button', { type: 'button', class: 'side-pill', onclick: newChat }, 'Nova conversa'),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');

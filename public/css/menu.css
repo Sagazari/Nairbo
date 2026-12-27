@@ -51,3 +51,33 @@ body.app-body #nav .nav-profile { flex: none; margin-top: 8px; border: 0; }
 
 /* aviso rápido sempre legível */
 .toasts .toast:not(.error) { background: var(--text); color: var(--bg); border-color: transparent; }
+
+/* fios líquidos: de ponta a ponta da tela, sem caixa nem corte */
+body.app-body .cs-dock::before, body.app-body .ai-page.ai-empty .ai-dock::before { content: none; }
+body.app-body .cs-liquid { position: absolute; height: 340px; max-width: none; opacity: .6; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 55% at 20% 100%, rgba(30, 90, 255, .26), transparent 70%), radial-gradient(60% 45% at 85% 100%, rgba(236, 80, 3, .18), transparent 70%);
+  -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%); }
+body.app-body :is(.ai-page.ai-empty, .cs-stage) { overflow: visible; }
+body.app-body :is(.ai-dock, .cs-dock) { isolation: isolate; }
+body.app-body :is(.cs-dock, .ai-dock) .composer { position: relative; z-index: 1; }
+body.app-body .ai-note { position: relative; z-index: 1; }
+
+/* o app inteiro no estilo MiniMax: plano, sem bordas, botões em pílula */
+:root[data-theme="dark"] body.app-body { --bg: #161616; --surface: #202020; --surface-2: #272727; --line: #ffffff12; --menu-bg: #111; }
+body.app-body .topbar .page-title { display: none; }
+body.app-body #nav .nav-link { border: 0 !important; box-shadow: none !important; background: transparent; font-weight: 400; min-height: 42px; }
+body.app-body #nav .nav-link.active { background: color-mix(in srgb, var(--text) 8%, transparent); }
+body.app-body #nav .nav-link::before, body.app-body #nav .nav-link::after { content: none; }
+body.app-body #main :is(.panel, .card, .stat, .metric, .kpi, .setup-body, .empty) { border-color: transparent !important; box-shadow: none !important; background: var(--surface) !important; border-radius: 20px !important; }
+body.app-body #main :is(.panel, .card) :is(.panel, .card, .stat, .empty) { background: var(--surface-2) !important; }
+body.app-body #main .btn { border-radius: 999px !important; box-shadow: none !important; }
+body.app-body #main .btn-primary { background: var(--menu-pill) !important; color: var(--menu-pill-ink) !important; border-color: transparent !important; }
+body.app-body #main .btn:not(.btn-primary, .btn-danger) { border-color: transparent !important; background: color-mix(in srgb, var(--text) 8%, transparent) !important; }
+body.app-body #main :is(.input, .select, textarea.input) { border-color: transparent !important; background: color-mix(in srgb, var(--text) 6%, transparent) !important; border-radius: 14px !important; }
+body.app-body #main :is(.input, .select):focus-visible { border-color: color-mix(in srgb, var(--text) 35%, transparent) !important; }
+body.app-body #main .select option { background: var(--surface); color: var(--text); }
+body.app-body #main .subnav { border: 0 !important; }
+body.app-body #main .subnav > * { border-color: transparent !important; border-radius: 999px !important; background: transparent !important; }
+body.app-body #main .subnav > :is(.active, [aria-current="page"], [aria-selected="true"]) { background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
+body.app-body #main :is(.seg, .segmented) { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 999px !important; }
+body.app-body #main :is(.seg, .segmented) > button { flex: 1 0 auto; border-radius: 999px !important; }
