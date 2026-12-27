@@ -14,7 +14,7 @@ async function setup(env = {}) {
   async function account(name) {
     let cookie = '';
     const call = async (p, method = 'GET', body, headers = {}) => fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const r = await call('/api/auth/register', 'POST', { name, password: 'Segredo123' });
+    const r = await call('/api/auth/register', 'POST', { name, password: 'Segredo123', birthDate: '1990-01-01' });
     cookie = r.headers.getSetCookie()[0].split(';')[0];
     call.id = (await r.json()).user.id;
     call.json = async (...a) => (await call(...a)).json();

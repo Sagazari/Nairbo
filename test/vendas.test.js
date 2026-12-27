@@ -41,7 +41,7 @@ test('vitrine: publicar, página pública, contatos e remoção', async (t) => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const account = async (name) => {
-    const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password: 'Segredo123' }) });
+    const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password: 'Segredo123', birthDate: '1990-01-01' }) });
     const cookie = reg.headers.getSetCookie()[0].split(';')[0];
     return (p, m = 'GET', b) => fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: base }, body: b ? JSON.stringify(b) : undefined });
   };
@@ -91,7 +91,7 @@ test('redator com IA: valida o pedido e avisa quando a IA não está ligada', as
   const server = createServer(loadConfig({ NODE_ENV: 'test', DATA_DIR: dir }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Rita Redatora', password: 'Segredo123' }) });
+  const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Rita Redatora', password: 'Segredo123', birthDate: '1990-01-01' }) });
   const cookie = reg.headers.getSetCookie()[0].split(';')[0];
   const call = (b) => fetch(base + '/api/ai/writer', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: base }, body: JSON.stringify(b) });
   assert.equal((await call({ kind: 'inexistente', brief: 'abc def' })).status, 400);

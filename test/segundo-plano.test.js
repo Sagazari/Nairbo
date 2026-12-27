@@ -23,7 +23,7 @@ async function setup(t) {
   const app = createServer(loadConfig({ NODE_ENV: 'test', DATA_DIR: dataDir, GEMINI_API_KEY: 'x', GEMINI_BASE_URL: await listen(gemini) }));
   const base = await listen(app);
   t.after(() => { app.closeAllConnections(); app.close(); gemini.closeAllConnections(); gemini.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
-  const reg = await fetch(`${base}/api/auth/register`, { method: 'POST', body: JSON.stringify({ name: 'Ana Teste', password: 'senha1234' }) });
+  const reg = await fetch(`${base}/api/auth/register`, { method: 'POST', body: JSON.stringify({ name: 'Ana Teste', password: 'senha1234', birthDate: '1990-01-01' }) });
   const cookie = reg.headers.get('set-cookie').split(';')[0];
   const call = (p, opts = {}) => fetch(base + p, { ...opts, headers: { cookie } });
   // Envia e abandona a conexão logo após o primeiro aviso, como quem fecha o app.

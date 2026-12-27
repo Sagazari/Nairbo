@@ -17,14 +17,14 @@ async function start(extra = {}) {
 }
 const call = (base, method, p, body, cookie, extra = {}) => fetch(base + p, { method, redirect: 'manual', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
 const cookieOf = (r) => { const c = r.headers.getSetCookie?.().find((x) => x.startsWith('nb_session=')); return c ? c.split(';')[0] : ''; };
-async function signup(base, name = 'Ana Lúcia', password = 'Segredo123') { const r = await call(base, 'POST', '/api/auth/register', { name, password }); assert.equal(r.status, 201); return cookieOf(r); }
+async function signup(base, name = 'Ana Lúcia', password = 'Segredo123') { const r = await call(base, 'POST', '/api/auth/register', { name, password, birthDate: '1990-01-01' }); assert.equal(r.status, 201); return cookieOf(r); }
 const tx = (n, o = {}) => ({ id: 't' + n, date: '2026-12-01', desc: 'Café', cents: 550, type: 'out', wallet: 'w1', cat: 'Alimentação', ...o });
 const wallet = { id: 'w1', name: 'Carteira', kind: 'dinheiro', initial: 10000, color: 'orange' };
 
 test('cadastro por nome e senha, sessão por cookie seguro e leitura de /api/me', async () => {
   const s = await start();
   try {
-    const r = await call(s.base, 'POST', '/api/auth/register', { name: 'Ana Lúcia', password: 'Segredo123' });
+    const r = await call(s.base, 'POST', '/api/auth/register', { name: 'Ana Lúcia', password: 'Segredo123', birthDate: '1990-01-01' });
     assert.equal(r.status, 201);
     const setCookie = r.headers.getSetCookie().find((x) => x.startsWith('nb_session='));
     assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/); assert.match(setCookie, /Max-Age=31536000/);
@@ -39,7 +39,7 @@ test('validação de nome e senha; nome repetido (ignorando acentos e caixa) é 
   const s = await start();
   try {
     await signup(s.base);
-    const bad = async (b) => (await call(s.base, 'POST', '/api/auth/register', b)).status;
+    const bad = async (b) => (await call(s.base, 'POST', '/api/auth/register', { birthDate: '1990-01-01', ...b })).status;
     assert.equal(await bad({ name: 'a', password: 'Segredo123' }), 400);
     assert.equal(await bad({ name: '<b>x</b>', password: 'Segredo123' }), 400);
     assert.equal(await bad({ name: 'Bia', password: 'curta1' }), 400);
@@ -337,4 +337,16 @@ test('contas e dados sobrevivem a reiniciar o servidor', async () => {
     assert.equal((await call(one.base, 'GET', '/api/me', undefined, a)).status, 200); // mesma sessão: segredo foi guardado em disco
     assert.equal((await (await call(one.base, 'GET', '/api/data', undefined, a)).json()).data.wallets.length, 1);
   } finally { await new Promise((r) => { one.server.closeAllConnections?.(); one.server.close(r); }); }
+});
+
+test('18+: cadastro recusa menor ou sem data; a IA exige idade confirmada; estatísticas só para admin', async () => {
+  const s = await start();
+  try {
+    const body = { name: 'Nova Pessoa', password: 'Segredo123' };
+    assert.equal((await call(s.base, 'POST', '/api/auth/register', body)).status, 400);
+    assert.equal((await call(s.base, 'POST', '/api/auth/register', { ...body, birthDate: '2015-05-05' })).status, 403);
+    const cookie = await signup(s.base);
+    assert.equal((await (await call(s.base, 'GET', '/api/me', undefined, cookie)).json()).user.adult, true);
+    assert.equal((await call(s.base, 'GET', '/api/stats', undefined, cookie)).status, 403);
+  } finally { await s.close(); }
 });

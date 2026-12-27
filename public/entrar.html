@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/css/base.css?v=4.2.0">
   <link rel="stylesheet" href="/css/site.css?v=2.2.1">
   <link rel="stylesheet" href="/css/entrar.css?v=1.0.0">
-  <link rel="stylesheet" href="/css/fx.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/fx.css?v=1.1.0">
   <script defer src="/js/fx.js?v=1.0.0"></script>
 </head>
 <body class="auth-page">
@@ -44,7 +44,8 @@
           <div class="strength" id="strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <p class="hint" id="s-hint">Mínimo de 8 caracteres, com letras e números.</p>
           <div class="field" id="s-pw2-slot"></div>
-          <label class="check"><input type="checkbox" id="s-terms" required><span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</span></label>
+          <div class="field"><label for="s-birth">Data de nascimento</label><input class="input" id="s-birth" type="date" autocomplete="bday" required><p class="hint">A Nairbo é para maiores de 18 anos. A data não fica guardada.</p></div>
+          <label class="check"><input type="checkbox" id="s-terms" required><span>Tenho 18 anos ou mais e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</span></label>
           <button class="btn btn-primary btn-block" type="submit">Criar conta</button>
         </form>
 
@@ -71,6 +72,6 @@
     <aside class="en-art" aria-hidden="true"><div class="en-orb"></div><p>Sua rotina, suas finanças e sua equipe na mesma conversa.</p></aside>
   </div>
   <script src="/js/ui.js?v=5.0.0"></script>
-  <script src="/js/entrar.js?v=2.4.0"></script>
+  <script src="/js/entrar.js?v=2.5.0"></script>
 </body>
 </html>

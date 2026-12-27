@@ -19,7 +19,7 @@ const request = (base, method, pathname, body, cookie, headers = {}) => fetch(ba
 });
 const cookieOf = (response) => response.headers.getSetCookie().find((value) => value.startsWith('nb_session=')).split(';')[0];
 async function signup(base) {
-  const response = await request(base, 'POST', '/api/auth/register', { name: 'API Teste', password: 'Segredo123' });
+  const response = await request(base, 'POST', '/api/auth/register', { name: 'API Teste', password: 'Segredo123', birthDate: '1990-01-01' });
   assert.equal(response.status, 201);
   return cookieOf(response);
 }

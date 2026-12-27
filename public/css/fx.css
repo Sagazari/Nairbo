@@ -42,3 +42,12 @@ main:focus, main:focus-visible, .content:focus, .content:focus-visible, .page:fo
 
 /* a caixa do Scup tinha uma segunda borda em volta do texto */
 body.app-body .composer textarea, body.app-body .composer textarea:focus { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+/* toque confortável (mínimo de 44 px) e tremida quando há erro */
+@media (pointer: coarse) { .btn, .icon-btn, .input, .select { min-height: 44px; } .icon-btn { min-width: 44px; } }
+.fx-erro { animation: fx-erro .4s ease; }
+@keyframes fx-erro { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-erro { animation: none; } }
+.age-gate { display: grid; gap: 14px; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)) !important; }
+.age-gate :is(h2, p) { margin: 0; }
+.age-gate .input { width: 100%; }

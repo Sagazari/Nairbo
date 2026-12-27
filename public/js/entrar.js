@@ -12,7 +12,7 @@
   const fpw = passwordField('Nova senha', { autocomplete: 'new-password' }); $('f-pw-slot').replaceWith(fpw.el);
 
   const notice = $('notice');
-  function say(text, ok) { notice.hidden = !text; notice.textContent = text || ''; notice.className = 'notice' + (ok ? ' ok' : ''); }
+  function say(text, ok) { notice.hidden = !text; notice.textContent = text || ''; notice.className = 'notice' + (ok ? ' ok' : ''); if (text && !ok) { notice.classList.remove('fx-erro'); void notice.offsetWidth; notice.classList.add('fx-erro'); } }
   const goBanned = (ban) => { const q = new URLSearchParams({ motivo: ban?.reason || 'Sua conta está suspensa.' }); if (ban?.banUntil) q.set('ate', new Date(ban.banUntil).toISOString()); if (ban?.permanent) q.set('permanente','1'); location.replace('/banido?' + q.toString()); };
   const ERROS = { google_off: 'O login com o Google ainda não foi ativado neste site.', google_negado: 'Você cancelou o login com o Google.', google_estado: 'O login com o Google expirou. Tente de novo.', google_falhou: 'O Google não confirmou o login. Tente de novo.' };
   const q = new URLSearchParams(location.search); if (q.get('erro') && ERROS[q.get('erro')]) say(ERROS[q.get('erro')]);
@@ -85,8 +85,13 @@
     if (name.length < 2) return say('Digite um nome com pelo menos 2 caracteres.');
     if (pw.length < 8 || !/\p{L}/u.test(pw) || !/\d/.test(pw)) return say('A senha precisa ter 8 caracteres ou mais, com letras e números.');
     if (pw !== spw2.input.value) return say('As senhas não são iguais.');
+    const birth = $('s-birth').value;
+    if (!birth) return say('Informe a sua data de nascimento.');
+    const limit = new Date(); limit.setFullYear(limit.getFullYear() - 18);
+    let blocked = false; try { blocked = localStorage.getItem('nb.u18') === '1'; if (new Date(birth + 'T00:00') > limit) { localStorage.setItem('nb.u18', '1'); blocked = true; } } catch { blocked = new Date(birth + 'T00:00') > limit; }
+    if (blocked) return say('A Nairbo é para maiores de 18 anos.');
     if (!$('s-terms').checked) return say('Aceite os Termos e a Política de Privacidade para continuar.');
-    say(''); enter('/api/auth/register', { name, password: pw }, e.submitter || e.target.querySelector('[type=submit]'));
+    say(''); enter('/api/auth/register', { name, password: pw, birthDate: birth }, e.submitter || e.target.querySelector('[type=submit]'));
   });
 
   // Recuperar senha

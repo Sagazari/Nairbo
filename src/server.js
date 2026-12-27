@@ -8,7 +8,7 @@ const net = require('node:net');
 const { MIME, sendJson, readJson, parseCookies, serializeCookie, appendCookie, newId, writeJsonAtomic, createLimiter } = require('./util');
 const { cleanSpeechText, explainElevenLabs, geminiTranscribe, groqTranscribe, murfSynthesize, murfVoices } = require('./voice');
 const { createPiper } = require('./piper');
-const { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
+const { ageFrom, hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode } = require('./auth');
 const { createUsers, loginKey, cleanName, validName, cleanEmail, EMAIL_RE, publicUser } = require('./users');
 const { createMailer } = require('./mailer');
 const { sanitize, createDataStore } = require('./data');
@@ -21,6 +21,7 @@ const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
 const { createApiKeys } = require('./api-keys');
 const { createBotsStore } = require('./bots');
 const { createFinanceApi } = require('./finance-api');
+const { createStats } = require('./stats');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -136,6 +137,7 @@ async function safeBotEndpoint(raw) {
 }
 function createServer(cfg) {
   const users = createUsers(cfg.dataDir);
+  const stats = createStats(cfg.dataDir);
   const admin = createAdminStore(cfg.dataDir, users);
   const store = createDataStore(cfg.dataDir);
   const secret = loadSecret(cfg.dataDir, cfg.env);
@@ -226,6 +228,7 @@ function createServer(cfg) {
       return res.end(), true;
     }
     if (pathname === '/') {
+      stats.visit();
       const html = fs.readFileSync(file, 'utf8').replaceAll('{{PUBLIC_URL}}', baseUrl(req));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': Buffer.byteLength(html) });
       res.end(html);
@@ -436,8 +439,11 @@ function createServer(cfg) {
       const name = cleanName(b.name);
       if (!validName(name)) return sendJson(res, 400, { error: 'Use de 2 a 40 caracteres no nome (letras, números, espaço, ponto, hífen).' });
       const pw = passwordProblem(b.password); if (pw) return sendJson(res, 400, { error: pw });
+      const age = ageFrom(b.birthDate);
+      if (age === null) return sendJson(res, 400, { error: 'Informe a sua data de nascimento. Se o seu aplicativo não mostra esse campo, atualize-o.' });
+      if (age < 18) return sendJson(res, 403, { error: 'A Nairbo é para maiores de 18 anos.', code: 'underage' });
       if (users.loginTaken(name)) return sendJson(res, 409, { error: 'Esse nome já está em uso. Escolha outro.' });
-      const user = users.create({ name, login: loginKey(name), password: await hashPassword(b.password) });
+      const user = users.create({ name, login: loginKey(name), password: await hashPassword(b.password), adultAt: Date.now() });
       setSession(req, res, user);
       return sendJson(res, 201, { user: publicUser(user) });
     }
@@ -685,6 +691,17 @@ function createServer(cfg) {
       return sendJson(res, 200, { calls: out });
     }
 
+    // Contas antigas e do Google confirmam a idade aqui, antes de usar o app.
+    if (pathname === '/api/me/age' && m === 'POST') {
+      const b = await readJson(req, res, 1024); if (!b) return;
+      if (user.underage) return sendJson(res, 403, { error: 'A Nairbo é para maiores de 18 anos.', code: 'underage' });
+      const age = ageFrom(b.birthDate);
+      if (age === null) return sendJson(res, 400, { error: 'Informe uma data de nascimento válida.' });
+      if (age < 18) { user.underage = true; users.save(user); return sendJson(res, 403, { error: 'A Nairbo é para maiores de 18 anos.', code: 'underage' }); }
+      user.adultAt = Date.now(); users.save(user); return sendJson(res, 200, { ok: true });
+    }
+    if (pathname.startsWith('/api/ai/') && m !== 'GET' && !user.adultAt) return sendJson(res, 403, { error: 'Confirme a sua idade para usar a IA. Atualize o app se o pedido não aparecer.', code: 'age_required' });
+    if (pathname === '/api/stats' && m === 'GET') return admin.isAdmin(user) ? sendJson(res, 200, stats.summary(users.all())) : sendJson(res, 403, { error: 'Acesso restrito.' });
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), ...admin.planInfo(user), verified: admin.isVerified(user), premium: admin.isPremium(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
 
     if (pathname === '/api/push/token' && m === 'POST') {

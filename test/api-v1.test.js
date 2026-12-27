@@ -11,7 +11,7 @@ test('API v1: leitura, lote com dedupe e importação de extrato', async (t) => 
   const server = createServer(loadConfig({ NODE_ENV: 'test', DATA_DIR: dir }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Loja Teste', password: 'Segredo123' }) });
+  const reg = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Loja Teste', password: 'Segredo123', birthDate: '1990-01-01' }) });
   const cookie = reg.headers.getSetCookie()[0].split(';')[0];
   const sess = (p, m = 'GET', b) => fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: base }, body: b ? JSON.stringify(b) : undefined });
   const data = await (await sess('/api/data')).json();

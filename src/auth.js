@@ -69,4 +69,13 @@ function createSessions(secret) {
 const newCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 const hashCode = (code, secret) => crypto.createHmac('sha256', secret).update(String(code)).digest('hex');
 
-module.exports = { hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode, SESSION_DAYS };
+// Idade em anos completos a partir de "AAAA-MM-DD"; null se a data não for válida. A data não é guardada.
+function ageFrom(text, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || '')); if (!m) return null;
+  const y = +m[1], mo = +m[2] - 1, d = +m[3], date = new Date(Date.UTC(y, mo, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo || date.getUTCDate() !== d || y < 1900 || date > now) return null;
+  const before = now.getUTCMonth() < mo || (now.getUTCMonth() === mo && now.getUTCDate() < d);
+  return now.getUTCFullYear() - y - (before ? 1 : 0);
+}
+
+module.exports = { ageFrom, hashPassword, verifyPassword, passwordProblem, loadSecret, createSessions, newCode, hashCode, SESSION_DAYS };

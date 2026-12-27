@@ -23,7 +23,7 @@ async function call(base,method,url,body,cookie,headers={}) {
 test('NIB Studio: cria bot, publica comandos e autentica runtime',async()=>{
   const s=await start();
   try {
-    const signup=await call(s.base,'POST','/api/auth/register',{name:'Bot Owner',password:'SenhaForte123'});
+    const signup=await call(s.base,'POST','/api/auth/register',{name:'Bot Owner',password:'SenhaForte123', birthDate: '1990-01-01'});
     assert.equal(signup.status,201);
     const cookie=cookieOf(signup);
     const created=await call(s.base,'POST','/api/bots',{name:'Finance Assistant',username:'finance-assistant',bio:'Ajuda com relatórios.'},cookie);
@@ -66,7 +66,7 @@ test('NIB Studio: cria bot, publica comandos e autentica runtime',async()=>{
 test('NIB Studio: DMs respeitam a configuração de privacidade e os escopos',async()=>{
   const s=await start();
   try {
-    const signup=await call(s.base,'POST','/api/auth/register',{name:'Owner DM',password:'SenhaForte123'});
+    const signup=await call(s.base,'POST','/api/auth/register',{name:'Owner DM',password:'SenhaForte123', birthDate: '1990-01-01'});
     const cookie=cookieOf(signup);
     const created=await call(s.base,'POST','/api/bots',{name:'Private Bot',username:'private-bot'},cookie);
     const bot=(await created.json()).bot;

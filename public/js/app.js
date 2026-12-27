@@ -158,9 +158,27 @@
   document.addEventListener('nb:data', () => { buildNav(); paintBell(); });
   window.addEventListener('hashchange', render);
 
+  // Tela que não fecha: confirma a idade antes de abrir o app.
+  function ageGate() {
+    return new Promise((done) => {
+      const note = h('p', { class: 'hint', role: 'alert' }), date = h('input', { class: 'input', type: 'date', 'aria-label': 'Data de nascimento', autocomplete: 'bday' });
+      const leave = h('button', { class: 'btn btn-ghost', type: 'button', text: 'Sair', onclick: async () => { await UI.api('POST', '/api/auth/logout').catch(() => {}); location.href = '/entrar'; } });
+      const ok = h('button', { class: 'btn btn-primary', type: 'button', text: 'Confirmar', onclick: async () => {
+        if (!date.value) { note.textContent = 'Informe a sua data de nascimento.'; return; }
+        try { await UI.api('POST', '/api/me/age', { birthDate: date.value }); S.user.adult = true; back.remove(); done(); }
+        catch (e) { note.textContent = e.message; if (e.status === 403) { date.remove(); ok.remove(); } }
+      } });
+      const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal age-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Confirme a sua idade' },
+        h('h2', { text: 'Confirme a sua idade' }), h('p', { class: 'muted', text: S.user.underage ? 'A Nairbo é para maiores de 18 anos.' : 'A Nairbo é para maiores de 18 anos. Informe a sua data de nascimento. Ela não fica guardada.' }),
+        S.user.underage ? '' : date, note, h('div', { class: 'row-between' }, leave, S.user.underage ? '' : ok)));
+      document.body.append(back);
+    });
+  }
+
   (async function start() {
     document.getElementById('splash-loader').replaceWith(loader('lg'));
     try { await S.load(); } catch (e) { if (e.status === 401) return; document.getElementById('splash-loader').replaceWith(h('div', { class: 'center-text' }, h('p', { text: 'Não consegui carregar seus dados.' }), UI.h('button', { class: 'btn btn-primary', type: 'button', text: 'Tentar de novo', onclick: () => location.reload() }))); return; }
+    if (!S.user.adult) { hideSplash(); await ageGate(); }
     const th = S.data.prefs.theme; if (th === 'light' || th === 'dark') UI.setTheme(th);
     if (window.I18n) window.I18n.setLanguage(S.data.prefs.language || 'pt-BR');
     try { const old = localStorage.getItem('nairbo.plan'); if (old && !S.data.prefs.plan && ['personal', 'business', 'enterprise'].includes(old)) S.setPref('plan', old); } catch { /* ok */ }

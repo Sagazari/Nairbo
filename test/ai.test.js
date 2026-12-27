@@ -15,7 +15,7 @@ async function setup(env) {
   const server = createServer(loadConfig({ NODE_ENV: 'test', DATA_DIR: dir(), ...env }));
   const base = await listen(server);
   const account = async (name) => {
-    const r = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password: 'segredo123' }) });
+    const r = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password: 'segredo123', birthDate: '1990-01-01' }) });
     const cookie = r.headers.get('set-cookie').split(';')[0];
     return (p, method = 'GET', body) => fetch(base + p, { method, headers: { cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
   };
