@@ -35,3 +35,40 @@
  .ai-page .suggest{min-height:46px;padding:10px 12px}
 }
 @media(prefers-reduced-motion:reduce){.ai-page .composer{transition:none}}
+
+
+/* Scup — leitura ampla, calma e consistente. Sobrescreve os tamanhos compactos acima. */
+.ai-page .feed { max-width: 820px; gap: 30px; }
+.ai-page .bubble {
+  max-width: min(94%, 760px);
+  padding: 15px 19px;
+  font-size: 18px;
+  line-height: 1.78;
+  letter-spacing: .002em;
+}
+.ai-page .bot-body {
+  font-size: 18.5px;
+  line-height: 1.82;
+  letter-spacing: .003em;
+  overflow-wrap: anywhere;
+}
+.ai-page .bot-body p { margin: 0 0 1em; }
+.ai-page .bot-body p:last-child { margin-bottom: 0; }
+.ai-page .bot-body li { margin: .45em 0; line-height: 1.78; }
+.ai-page .bot-body ul, .ai-page .bot-body ol { padding-left: 1.45em; margin: .65em 0 1em; }
+.ai-page .bot-body h1, .ai-page .bot-body h2, .ai-page .bot-body h3 {
+  line-height: 1.3;
+  letter-spacing: -.018em;
+  margin: 1.35em 0 .55em;
+}
+.ai-page .bot-body h1 { font-size: 1.55em; }
+.ai-page .bot-body h2 { font-size: 1.34em; }
+.ai-page .bot-body h3 { font-size: 1.16em; }
+.ai-page .bot-body blockquote { margin: 1em 0; padding-left: 1em; line-height: 1.75; }
+.ai-page .bot-body pre { font-size: 15px; line-height: 1.7; }
+@media(max-width:600px) {
+  .ai-page .feed { gap: 25px; }
+  .ai-page .bubble { max-width: 100%; padding: 13px 15px; font-size: 17.5px; line-height: 1.78; }
+  .ai-page .bot-body { font-size: 18px; line-height: 1.82; }
+  .ai-page .bot-body pre { font-size: 14px; }
+}
