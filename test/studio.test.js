@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const studio = require('../src/studio');
 
 test('toda ferramenta do Scup para o Rustudio é traduzida', () => {
-  const args = { caminho: 'Workspace.A', caminhos: ['Workspace.A'], id: 5, pai: 'Workspace', classe: 'Part', codigo: 'print(1)', busca: 'tree', nome: 'x', texto: 'a', propriedades_json: '{}', peca: 'carro' };
+  const args = { caminho: 'Workspace.A', caminhos: ['Workspace.A'], id: 5, pai: 'Workspace', classe: 'Part', codigo: 'print(1)', busca: 'tree', nome: 'x', texto: 'a', propriedades_json: '{}', peca: 'carro', substituir: 'Workspace.Blockout', modo: 'bytecode' };
   for (const t of studio.STUDIO_TOOLS) {
     if (t.name === 'studio_buscar_modelos') continue;
     assert.ok(!studio.plan(t.name, args).erro, t.name);
@@ -44,6 +44,8 @@ test('teste de carro e revisão de tela viram Luau seguro', () => {
   assert.ok(car.confirm);
   assert.ok(car.arguments.code.includes('"Workspace.Carro\\") os.exit() --"'));
   assert.ok(studio.plan('studio_testar_carro', {}).erro);
+  assert.equal(car.arguments.target, 'server');
+  assert.doesNotMatch(car.arguments.code, /ThrottleFloat|SteerFloat/);
   const ui = studio.plan('studio_revisar_tela', {});
   assert.equal(ui.confirm, undefined);
   assert.match(ui.arguments.code, /UITextSizeConstraint/);
@@ -57,4 +59,56 @@ test('peças prontas e revisão do mapa', () => {
   }
   assert.ok(studio.plan('studio_montar_pronto', { peca: '__proto__' }).erro);
   assert.equal(studio.plan('studio_revisar_mapa', {}).confirm, undefined);
+});
+
+test('ferramentas novas medem modelos, validam rigs, auditam cena e compilam scripts', () => {
+  const model = studio.plan('studio_avaliar_modelo', { caminho: 'Workspace.Building' });
+  assert.equal(model.tool, 'run_luau');
+  assert.match(model.arguments.code, /GetBoundingBox/);
+  assert.match(model.arguments.code, /mesh_parts/);
+  const rig = studio.plan('studio_validar_rig', { caminho: 'Workspace.NPC' });
+  assert.match(rig.arguments.code, /HumanoidRootPart/);
+  assert.match(rig.arguments.code, /Motor6D/);
+  assert.match(rig.arguments.code, /Animator/);
+  const scene = studio.plan('studio_auditar_cena', {});
+  assert.match(scene.arguments.code, /primitivas_cinza/);
+  assert.match(scene.arguments.code, /rigs_incompletos/);
+  const compiled = studio.plan('studio_compilar_script', { caminho: 'ServerScriptService.Main', modo: 'remarks' });
+  assert.equal(compiled.tool, 'get_bytecode');
+  assert.equal(compiled.arguments.mode, 'remarks');
+});
+
+test('substituição importa e valida o novo modelo antes de apagar o placeholder', () => {
+  const plan = studio.plan('studio_substituir_modelo', { id: 123, substituir: 'Workspace.Blockout' });
+  assert.equal(plan.tool, 'run_luau');
+  assert.ok(plan.confirm);
+  const code = plan.arguments.code;
+  assert.match(code, /LoadAsset\(123\)/);
+  assert.match(code, /ScaleTo/);
+  assert.match(code, /target:Destroy\(\)/);
+  assert.ok(code.indexOf('LoadAsset') < code.indexOf('target:Destroy()'));
+  assert.ok(code.indexOf('assert(count > 0') < code.indexOf('target:Destroy()'));
+  assert.match(code, /preservado/);
+  assert.match(code, /LuaSourceContainer/);
+  assert.ok(studio.plan('studio_substituir_modelo', { id: 123 }).erro);
+  assert.ok(studio.plan('studio_substituir_modelo', { id: 'x', substituir: 'Workspace.Blockout' }).erro);
+});
+
+test('substituição escapa o caminho e auditorias não fazem alterações destrutivas', () => {
+  const plan = studio.plan('studio_substituir_modelo', { id: 123, substituir: 'Workspace.Blockout") print(1) --' });
+  assert.ok(plan.arguments.code.includes('Workspace.Blockout\\") print(1) --'));
+  assert.doesNotMatch(studio.plan('studio_avaliar_modelo', { caminho: 'Workspace.A' }).arguments.code, /:Destroy\(\)/);
+  assert.doesNotMatch(studio.plan('studio_validar_rig', { caminho: 'Workspace.NPC' }).arguments.code, /:Destroy\(\)/);
+});
+
+test('Creator Store ordena primeiro modelos confiáveis, sem scripts e bem avaliados', async () => {
+  const fetchImpl = async (url) => ({ ok: true, json: async () => (url.includes('thumbnails')
+    ? { data: [] }
+    : { creatorStoreAssets: [
+      { asset: { id: 1, name: 'Blocky model', hasScripts: true }, creator: { name: 'Unverified', verified: false }, voting: { upVotePercent: 99 } },
+      { asset: { id: 2, name: 'Clean model', hasScripts: false }, creator: { name: 'Verified', verified: true }, voting: { upVotePercent: 88 } },
+      { asset: { id: 3, name: 'Verified scripted', hasScripts: true }, creator: { name: 'Verified', verified: true }, voting: { upVotePercent: 90 } },
+    ] }) });
+  const out = await studio.searchModels({ busca: 'model', incluir_nao_verificados: true }, { fetchImpl });
+  assert.deepEqual(out.modelos.map((m) => m.id), [2, 3, 1]);
 });

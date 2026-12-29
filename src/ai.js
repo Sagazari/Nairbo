@@ -27,7 +27,7 @@ const levelOrder = (wanted) => {
 const MAX_STEPS = 8;
 const STUDIO_MAX_STEPS = 40; // montar e testar coisas no jogo leva mais passos
 // O Fathic pode pensar em mais etapas e segue um método de trabalho próprio.
-const FATHIC_STEPS = 16, FATHIC_STUDIO_STEPS = 60;
+const FATHIC_STEPS = 16, FATHIC_STUDIO_STEPS = 80;
 const FATHIC_PROMPT = [
   'MODO FATHIC 0.2: você é o modelo mais cuidadoso do Scup. Trabalhe assim:',
   '- Antes de responder, entenda o objetivo real do pedido, inclusive o que ficou implícito. Só pergunte se um palpite errado custar caro; nos outros casos decida, diga o que assumiu e siga.',
@@ -36,9 +36,18 @@ const FATHIC_PROMPT = [
   '- Em código: entregue completo, com os arquivos ou trechos necessários para rodar, e diga o que você não conseguiu testar.',
   '- Em matemática e decisões: mostre as contas principais e compare as opções antes de recomendar uma.',
   '- Em negócios e marketing: use só fatos que a pessoa deu, dê exemplos concretos para o caso dela e o próximo passo.',
-  '- Em design e jogos: defina público, objetivo, estilo e medidas antes de construir; prefira pouco e bem acabado.',
+  '- Em design e jogos: defina objetivo, estilo, escala e critérios antes de construir. Não use “pouco e bem acabado” como desculpa para omitir requisitos explícitos; entregue o escopo solicitado em fases completas e verificáveis.',
   '- Se não souber ou não tiver certeza, diga. Nunca invente dados, fontes ou resultados de testes.',
   '- Escreva de forma clara e do tamanho que a pergunta pede, sem linhas separadoras (---).',
+].join('\n');
+const FATHIC_STUDIO_PROMPT = [
+  'PROTOCOLO FATHIC 0.2 PARA RUSTUDIO — prioridade máxima durante desenvolvimento de jogos:',
+  '- Não entregue blockout como produto final. Não substitua NPCs por blocos, carros por caixas, nem edifícios complexos por cubos quando a solicitação exige assets/modelos reais.',
+  '- Faça inventário, planeje medidas em studs, pesquise assets, insira, meça bounding boxes, avalie mesh_cost, ajuste escala e orientação, substitua placeholders removendo os antigos e confirme na árvore.',
+  '- Para NPCs use rigs R6/R15 válidos com Humanoid, HumanoidRootPart, Animator e Motor6D; para animações use as ferramentas bee_* e registre a execução para inspecionar movimento.',
+  '- Para scripts: leia o código atual, implemente a solução completa, compile com get_bytecode, teste no modo certo, leia Output e corrija. Não trate código gerado como código validado.',
+  '- Para física: verifique assembly, constraints, attachments, Anchored, CanCollide, massa, atrito, network ownership e comportamento no Play. Não use teleporte por frame como física.',
+  '- Não encerre ao produzir uma primeira versão. Continue chamando ferramentas até cumprir o pedido e passar a auditoria visual, estrutural e funcional. Se o limite de etapas impedir, diga exatamente o que ficou sem terminar.',
 ].join('\n');
 const STUDIO_WAIT = 150_000; // tempo para a pessoa permitir e o aparelho executar
 
@@ -513,7 +522,10 @@ function createAI({ env, dataDir, store, files, social }) {
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...(on('data') ? READ_TOOLS : []), ...(on('web') ? [WEB_SEARCH_TOOL] : []), ...(on('image') ? [IMAGE_TOOL] : []), ...(on('data') && data.prefs.aiWrite !== false ? WRITE_TOOLS : []), FILE_TOOL, ...(job.studio === 'online' ? studio.STUDIO_TOOLS : [])] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
-      if (modelProfile.key === 'fathic') systemInstruction.parts.push({ text: FATHIC_PROMPT });
+      if (modelProfile.key === 'fathic') {
+        systemInstruction.parts.push({ text: FATHIC_PROMPT });
+        if (job.studio === 'online') systemInstruction.parts.push({ text: FATHIC_STUDIO_PROMPT });
+      }
       if (job.studio) systemInstruction.parts.push({ text: job.studio === 'online' ? studio.STUDIO_PROMPT : studio.STUDIO_OFFLINE_PROMPT });
 
       // Pedidos explícitos de pesquisa não dependem da decisão espontânea do modelo:
