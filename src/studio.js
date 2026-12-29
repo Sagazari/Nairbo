@@ -114,11 +114,9 @@ end
 local function drive(throttle, steer)
   local start = seat.CFrame
   seat.Throttle, seat.Steer = throttle, steer
-  seat.ThrottleFloat, seat.SteerFloat = throttle, steer
   task.wait(1.5)
   local finish = seat.CFrame
   seat.Throttle, seat.Steer = 0, 0
-  seat.ThrottleFloat, seat.SteerFloat = 0, 0
   task.wait(1)
   local move = finish.Position - start.Position
   return {
