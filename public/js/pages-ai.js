@@ -26,7 +26,7 @@
   function markdown(src, options = {}) {
     const root = h('div', { class: 'md' }); const lines = String(src).split('\n'); let i = 0;
     const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-    const block = /^(```|#{1,4}\s|\s*[-*]\s|\s*\d+\.\s|>\s?|\|)/;
+    const block = /^(```|#{1,4}\s|\s*([-*_])(\s*\2){2,}\s*$|\s*[-*]\s|\s*\d+\.\s|>\s?|\|)/;
     while (i < lines.length) {
       const l = lines[i];
       if (l.startsWith('```')) {
@@ -48,7 +48,8 @@
         } else {
           root.append(h('div', { class: 'code' }, h('div', { class: 'code-head' }, h('span', { text: lang || 'código' }), h('button', { type: 'button', class: 'link-btn', text: 'Copiar', onclick: () => window.Lib.copy(body) })), h('pre', {}, h('code', { text: body }))));
         }
-      } else if (/^#{1,4}\s/.test(l)) { root.append(h('h' + Math.min(4, l.indexOf(' ') + 1), {}, inline(l.replace(/^#+\s/, '')))); i++; }
+      } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { i++; } // linha separadora (--- *** ___): não aparece
+      else if (/^#{1,4}\s/.test(l)) { root.append(h('h' + Math.min(4, l.indexOf(' ') + 1), {}, inline(l.replace(/^#+\s/, '')))); i++; }
       else if (/^\|.*\|/.test(l) && /^\|?[\s:|-]+\|?$/.test(lines[i + 1] || '')) {
         const head = cells(l); i += 2; const rows = [];
         while (i < lines.length && lines[i].startsWith('|')) rows.push(cells(lines[i++]));

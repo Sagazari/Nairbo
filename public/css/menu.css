@@ -81,3 +81,7 @@ body.app-body #main .subnav > * { border-color: transparent !important; border-r
 body.app-body #main .subnav > :is(.active, [aria-current="page"], [aria-selected="true"]) { background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
 body.app-body #main :is(.seg, .segmented) { display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 999px !important; }
 body.app-body #main :is(.seg, .segmented) > button { flex: 1 0 auto; border-radius: 999px !important; }
+
+/* Resposta do Scup no mesmo tamanho da mensagem da pessoa. */
+body.app-body .ai-page .bubble,
+body.app-body .ai-page .bot-body { font-size: 17.5px; line-height: 1.7; }
