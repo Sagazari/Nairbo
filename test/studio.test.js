@@ -44,6 +44,8 @@ test('teste de carro e revisão de tela viram Luau seguro', () => {
   assert.ok(car.confirm);
   assert.ok(car.arguments.code.includes('"Workspace.Carro\\") os.exit() --"'));
   assert.ok(studio.plan('studio_testar_carro', {}).erro);
+  assert.equal(car.arguments.target, 'server');
+  assert.doesNotMatch(car.arguments.code, /ThrottleFloat|SteerFloat/);
   const ui = studio.plan('studio_revisar_tela', {});
   assert.equal(ui.confirm, undefined);
   assert.match(ui.arguments.code, /UITextSizeConstraint/);
@@ -97,4 +99,16 @@ test('substituição escapa o caminho e auditorias não fazem alterações destr
   assert.ok(plan.arguments.code.includes('Workspace.Blockout\\") print(1) --'));
   assert.doesNotMatch(studio.plan('studio_avaliar_modelo', { caminho: 'Workspace.A' }).arguments.code, /:Destroy\(\)/);
   assert.doesNotMatch(studio.plan('studio_validar_rig', { caminho: 'Workspace.NPC' }).arguments.code, /:Destroy\(\)/);
+});
+
+test('Creator Store ordena primeiro modelos confiáveis, sem scripts e bem avaliados', async () => {
+  const fetchImpl = async (url) => ({ ok: true, json: async () => (url.includes('thumbnails')
+    ? { data: [] }
+    : { creatorStoreAssets: [
+      { asset: { id: 1, name: 'Blocky model', hasScripts: true }, creator: { name: 'Unverified', verified: false }, voting: { upVotePercent: 99 } },
+      { asset: { id: 2, name: 'Clean model', hasScripts: false }, creator: { name: 'Verified', verified: true }, voting: { upVotePercent: 88 } },
+      { asset: { id: 3, name: 'Verified scripted', hasScripts: true }, creator: { name: 'Verified', verified: true }, voting: { upVotePercent: 90 } },
+    ] }) });
+  const out = await studio.searchModels({ busca: 'model', incluir_nao_verificados: true }, { fetchImpl });
+  assert.deepEqual(out.modelos.map((m) => m.id), [2, 3, 1]);
 });
