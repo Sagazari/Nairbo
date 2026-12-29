@@ -37,3 +37,14 @@ test('busca de modelos resume a resposta da loja', async () => {
   const out = await studio.searchModels({ busca: 'tree' }, { fetchImpl });
   assert.deepEqual(out.modelos[0], { id: 7, nome: 'Tree', criador: 'Ana', verificado: true, aprovacao: 90, tem_scripts: true, foto: 'https://tr.rbxcdn.com/a.png' });
 });
+
+test('teste de carro e revisão de tela viram Luau seguro', () => {
+  const car = studio.plan('studio_testar_carro', { caminho: 'Workspace.Carro") os.exit() --' });
+  assert.equal(car.tool, 'run_luau');
+  assert.ok(car.confirm);
+  assert.ok(car.arguments.code.includes('"Workspace.Carro\\") os.exit() --"'));
+  assert.ok(studio.plan('studio_testar_carro', {}).erro);
+  const ui = studio.plan('studio_revisar_tela', {});
+  assert.equal(ui.confirm, undefined);
+  assert.match(ui.arguments.code, /UITextSizeConstraint/);
+});

@@ -25,7 +25,7 @@ const levelOrder = (wanted) => {
 };
 
 const MAX_STEPS = 8;
-const STUDIO_MAX_STEPS = 24; // montar coisas no jogo leva mais passos
+const STUDIO_MAX_STEPS = 40; // montar e testar coisas no jogo leva mais passos
 const STUDIO_WAIT = 150_000; // tempo para a pessoa permitir e o aparelho executar
 
 const str = (description) => ({ type: 'STRING', description });
