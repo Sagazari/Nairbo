@@ -287,7 +287,7 @@ function plan(name, a = {}) {
       case 'studio_foto': return call('screenshot', {});
       case 'studio_testar_carro': {
         if (!a.caminho) return { erro: 'Diga qual é o carro.' };
-        return { ...call('run_luau', { code: carCode(a.caminho), timeout: 40 }, `Dirigir ${a.caminho} no teste`) };
+        return { ...call('run_luau', { code: carCode(a.caminho), target: 'server', timeout: 40 }, `Dirigir ${a.caminho} no teste`) };
       }
       case 'studio_montar_pronto': {
         const code = kitCode(String(a.peca || '').toLowerCase(), a.x, a.z);
