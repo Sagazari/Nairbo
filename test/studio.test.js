@@ -85,9 +85,9 @@ test('substituição importa e valida o novo modelo antes de apagar o placeholde
   const code = plan.arguments.code;
   assert.match(code, /LoadAsset\(123\)/);
   assert.match(code, /ScaleTo/);
-  assert.match(code, /target:Destroy\(\)/);
-  assert.ok(code.indexOf('LoadAsset') < code.indexOf('target:Destroy()'));
-  assert.ok(code.indexOf('assert(count > 0') < code.indexOf('target:Destroy()'));
+  assert.doesNotMatch(code, /target:Destroy\(\)/);
+  assert.ok(code.indexOf('LoadAsset') < code.indexOf('trash(target)'));
+  assert.ok(code.indexOf('assert(count > 0') < code.indexOf('trash(target)'));
   assert.match(code, /preservado/);
   assert.match(code, /LuaSourceContainer/);
   assert.ok(studio.plan('studio_substituir_modelo', { id: 123 }).erro);
@@ -111,4 +111,26 @@ test('Creator Store ordena primeiro modelos confiáveis, sem scripts e bem avali
     ] }) });
   const out = await studio.searchModels({ busca: 'model', incluir_nao_verificados: true }, { fetchImpl });
   assert.deepEqual(out.modelos.map((m) => m.id), [2, 3, 1]);
+});
+
+test('apagar vai para a lixeira, recusa o jogo inteiro e sempre pergunta', () => {
+  const del = studio.plan('studio_apagar', { caminhos: ['Workspace.PredioAntigo'] });
+  assert.equal(del.tool, 'run_luau');
+  assert.ok(del.always && del.confirm);
+  assert.match(del.arguments.code, /LixeiraDoScup/);
+  assert.match(del.arguments.code, /removing > total \/ 2/);
+  assert.match(del.arguments.code, /target\.Parent ~= game/);
+  assert.ok(studio.plan('studio_apagar', { caminhos: [] }).erro);
+  for (const codigo of ['workspace:ClearAllChildren()', 'for _, v in workspace:GetChildren() do v:Destroy() end', 'x.Parent = nil', 'game:GetService("Debris"):AddItem(x, 0)', 'workspace.Terrain:Clear()']) {
+    assert.ok(studio.plan('studio_rodar_luau', { codigo }).erro, codigo);
+  }
+  assert.ok(!studio.plan('studio_rodar_luau', { codigo: 'table.remove(t) table.clear(t) print(1)' }).erro);
+  for (const nome of ['delete_instances', 'run_luau']) assert.ok(studio.plan('studio_usar_ferramenta', { nome }).erro, nome);
+});
+
+test('provedor alternativo recebe a foto do jogo', () => {
+  const { geminiToMessages } = require('../src/ai-providers');
+  const out = geminiToMessages({ contents: [{ role: 'user', parts: [{ functionResponse: { name: 'studio_foto', id: 'a', response: {} } }, { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } }] }] });
+  assert.deepEqual(out.map((m) => m.role), ['tool', 'user']);
+  assert.equal(out[1].content[1].type, 'image_url');
 });

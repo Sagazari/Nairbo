@@ -24,6 +24,9 @@ function geminiToMessages(body) {
     if (role === 'user') {
       const toolResponses = parts.filter((p) => p.functionResponse);
       if (toolResponses.length) {
+        // As fotos do jogo vêm junto das respostas: vão logo depois, para o modelo enxergar.
+        const shots = parts.filter((p) => p.inlineData && /^image\//i.test(p.inlineData.mimeType || ''))
+          .map((p) => ({ type: 'image_url', image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` } }));
         for (const p of toolResponses) {
           const fr = p.functionResponse;
           messages.push({
@@ -32,6 +35,7 @@ function geminiToMessages(body) {
             content: JSON.stringify(fr.response ?? {})
           });
         }
+        if (shots.length) messages.push({ role: 'user', content: [{ type: 'text', text: 'Imagem devolvida pela ferramenta:' }, ...shots] });
         continue;
       }
     }
@@ -85,7 +89,7 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
     model,
     messages,
     stream: true,
-    temperature: 1,
+    ...(provider === 'Anthropic' ? {} : { temperature: 1 }), // o Claude recusa esse parâmetro
     max_tokens: profile.key === 'fathic' ? 16384 : 8192
   };
   if (tools?.length) {
@@ -94,7 +98,7 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), provider === 'Anthropic' ? 90000 : 15000);
   let response;
   try {
     response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
@@ -154,4 +158,4 @@ async function openCompatibleStream({ provider, key, model, baseUrl, body, signa
   return { ok: true, status: 200, body: streamBody, provider };
 }
 
-module.exports = { openCompatibleStream };
+module.exports = { openCompatibleStream, geminiToMessages };

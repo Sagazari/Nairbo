@@ -1,10 +1,10 @@
-/* Modelos do Scup: escolha entre Atrium 1, Moud 1 e Fathic 0.2. */
+/* Modelos do Scup: escolha entre Atrium 1, Moud 1 e Fathic 0.4. */
 (function () {
   const { h, icon, toast } = UI; const S = window.Store; const L = window.Lib; const P = window.Pages;
   const MODELS = [
     { id: 'atrium', name: 'Atrium 1', color: 'Azul', tag: 'Rápido', line: 'Respostas imediatas para o dia a dia.', speed: 5, depth: 2, best: 'Perguntas rápidas, resumos curtos, mensagens, contas de cabeça e ideias na hora.', cost: 'Ideal para conversar' },
     { id: 'moud', name: 'Moud 1', color: 'Roxo', tag: 'Equilibrado', line: 'Velocidade e capacidade na medida certa.', speed: 4, depth: 3, best: 'Textos de venda, análises de planilhas, planejamento, revisão de textos e tarefas com vários passos.', cost: 'Melhor custo-benefício' },
-    { id: 'fathic', name: 'Fathic 0.2', color: 'Laranja', tag: 'Avançado', line: 'Raciocínio profundo para o que é difícil.', speed: 2, depth: 5, best: 'Programação, matemática, estratégia, documentos longos e problemas que exigem pensar com calma.', cost: 'Mais capaz, mais lento' },
+    { id: 'fathic', name: 'Fathic 0.4', color: 'Laranja', tag: 'Avançado', line: 'Raciocínio profundo para o que é difícil.', speed: 2, depth: 5, best: 'Programação, matemática, estratégia, documentos longos e problemas que exigem pensar com calma.', cost: 'Mais capaz, mais lento' },
   ];
   const dots = (n, max = 5) => h('span', { class: 'mdl-dots', role: 'img', 'aria-label': `${n} de ${max}` }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
   P.modelos = (ctx) => {
@@ -19,7 +19,7 @@
         h('button', { type: 'button', class: 'mdl-btn', disabled: m.id === current ? true : null, onclick: () => pick(m.id) }, m.id === current ? 'Em uso' : 'Usar este modelo', m.id === current ? null : icon('chevron')))));
     const n = h('div', { class: 'page mdl-page' }, L.pageHeader('Modelos', 'Escolha o cérebro do Scup. Você pode trocar a qualquer momento, até no meio da conversa.', [L.btn('Conversar com o Scup', { kind: 'primary', ico: 'spark', onclick: () => ctx.go('ia') })]),
       h('div', { class: 'mdl-grid' }, cards),
-      h('section', { class: 'mdl-note' }, h('h3', { text: 'Como escolher' }), h('p', { class: 'muted', text: 'Comece pelo Atrium 1. Se a resposta pedir mais cuidado, troque para o Moud 1. Para tarefas longas ou difíceis, use o Fathic 0.2, que pensa mais antes de responder e por isso demora um pouco mais.' })));
+      h('section', { class: 'mdl-note' }, h('h3', { text: 'Como escolher' }), h('p', { class: 'muted', text: 'Comece pelo Atrium 1. Se a resposta pedir mais cuidado, troque para o Moud 1. Para tarefas longas ou difíceis, use o Fathic 0.4, que pensa mais antes de responder e por isso demora um pouco mais.' })));
     n.dataset.title = 'Modelos'; return n;
   };
 })();

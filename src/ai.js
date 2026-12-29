@@ -12,7 +12,7 @@ const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
   atrium: { name: 'Atrium 1', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], thinkingLevel: 'MINIMAL', status: 'Raciocínio rápido' },
   moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Analisando' },
-  fathic: { name: 'Fathic 0.2', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
+  fathic: { name: 'Fathic 0.4', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
 });
  // Esforço escolhido na caixa do Scup -> nível Gemini. Modelos podem rejeitar alguns níveis.
 const LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
@@ -29,7 +29,7 @@ const STUDIO_MAX_STEPS = 40; // montar e testar coisas no jogo leva mais passos
 // O Fathic pode pensar em mais etapas e segue um método de trabalho próprio.
 const FATHIC_STEPS = 16, FATHIC_STUDIO_STEPS = 80;
 const FATHIC_PROMPT = [
-  'MODO FATHIC 0.2: você é o modelo mais cuidadoso do Scup. Trabalhe assim:',
+  'MODO FATHIC 0.4: você é o modelo mais cuidadoso do Scup. Trabalhe assim:',
   '- Antes de responder, entenda o objetivo real do pedido, inclusive o que ficou implícito. Só pergunte se um palpite errado custar caro; nos outros casos decida, diga o que assumiu e siga.',
   '- Em tarefas grandes, divida em partes, faça uma por vez e entregue algo que funcione, não um esboço com "complete aqui".',
   '- Confira antes de entregar: refaça as contas, releia o código procurando erros de nome, casos vazios e limites, e verifique se respondeu tudo o que foi pedido.',
@@ -41,13 +41,12 @@ const FATHIC_PROMPT = [
   '- Escreva de forma clara e do tamanho que a pergunta pede, sem linhas separadoras (---).',
 ].join('\n');
 const FATHIC_STUDIO_PROMPT = [
-  'PROTOCOLO FATHIC 0.2 PARA RUSTUDIO — prioridade máxima durante desenvolvimento de jogos:',
-  '- Não entregue blockout como produto final. Não substitua NPCs por blocos, carros por caixas, nem edifícios complexos por cubos quando a solicitação exige assets/modelos reais.',
-  '- Faça inventário, planeje medidas em studs, pesquise assets, insira, meça bounding boxes, avalie mesh_cost, ajuste escala e orientação, substitua placeholders removendo os antigos e confirme na árvore.',
-  '- Para NPCs use rigs R6/R15 válidos com Humanoid, HumanoidRootPart, Animator e Motor6D; para animações use as ferramentas bee_* e registre a execução para inspecionar movimento.',
-  '- Para scripts: leia o código atual, implemente a solução completa, compile com get_bytecode, teste no modo certo, leia Output e corrija. Não trate código gerado como código validado.',
-  '- Para física: verifique assembly, constraints, attachments, Anchored, CanCollide, massa, atrito, network ownership e comportamento no Play. Não use teleporte por frame como física.',
-  '- Não encerre ao produzir uma primeira versão. Continue chamando ferramentas até cumprir o pedido e passar a auditoria visual, estrutural e funcional. Se o limite de etapas impedir, diga exatamente o que ficou sem terminar.',
+  'FATHIC 0.4 NO RUSTUDIO, em ordem de prioridade:',
+  '1. Não estrague o que existe: mude só o que foi pedido e, na dúvida sobre o que apagar ou trocar, pergunte.',
+  '2. Entenda antes de agir: leia árvore, scripts e medidas, e escreva um plano curto com posições e tamanhos em studs.',
+  '3. Um passo por vez: construa, fotografe, compare com o pedido e corrija antes de seguir. Olhe a foto de verdade: algo flutuando, atravessando, torto ou virado errado precisa ser corrigido.',
+  '4. Acabamento real: use peças prontas e modelos da loja em vez de blocos, e cumpra todos os itens pedidos.',
+  '5. Só diga que está pronto para o que foi testado. Liste o que falta.',
 ].join('\n');
 const STUDIO_WAIT = 150_000; // tempo para a pessoa permitir e o aparelho executar
 
@@ -80,7 +79,9 @@ const FILE_TOOL = fn('criar_arquivo', 'Cria um arquivo para a pessoa baixar.', {
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 
-function createAI({ env, dataDir, store, files, social }) {
+function createAI({ env, dataDir, store, files, social, isAdmin = () => false }) {
+  // Motor Claude opcional para o Fathic (pago). Sem ANTHROPIC_USERS=todos, só a conta administradora usa.
+  const claudeKey = String(env.ANTHROPIC_API_KEY || '').trim();
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const zaiKey = String(env.ZAI_API_KEY || '').trim();
   const hfToken = String(env.HF_TOKEN || '').trim();
@@ -205,6 +206,13 @@ function createAI({ env, dataDir, store, files, social }) {
     const startAt = Math.min(goodModel[profile.key] || 0, candidates.length - 1);
     let totalAttempts = 0;
     const maxAttempts = Math.max(2, keys.length) + candidates.length + LEVELS.length + 2;
+    if (profile.claude) {
+      const result = await openCompatibleStream({ provider: 'Anthropic', key: claudeKey, model: env.ANTHROPIC_MODEL || 'claude-sonnet-5-6', baseUrl: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1', body, signal, profile });
+      if (result.ok) return result;
+      if (env.NODE_ENV !== 'test') console.log(JSON.stringify({ level: 'error', event: 'ai_claude', status: result.status, detail: result.detail }));
+      // Sem troca silenciosa: quem configurou o Claude precisa saber que ele falhou.
+      throw Object.assign(new Error(`O Claude não respondeu (HTTP ${result.status}). Confira a chave e o saldo da Anthropic.`), { logs: [{ label: 'Anthropic', detail: result.detail }] });
+    }
     // Se todos estiverem de molho, tenta mesmo assim (a cota pode ter voltado antes do previsto).
     const live = (m) => keys.some((_, i) => !cooling(candidates[m], i));
     const anyLive = candidates.some((_, m) => live(m));
@@ -431,6 +439,11 @@ function createAI({ env, dataDir, store, files, social }) {
     const modelKey = Object.prototype.hasOwnProperty.call(MODEL_PROFILES, b.model) ? b.model : DEFAULT_MODEL;
     const effort = Object.prototype.hasOwnProperty.call(EFFORTS, b.effort) ? b.effort : DEFAULT_EFFORT[modelKey];
     const modelProfile = { key: modelKey, ...MODEL_PROFILES[modelKey], effort, thinkingLevel: EFFORTS[effort] };
+    if (modelKey === 'fathic') {
+      modelProfile.claude = !!claudeKey && (env.ANTHROPIC_USERS === 'todos' || isAdmin(user));
+      // Em jogo, modelo "lite" erra demais: melhor avisar que a cota acabou do que estragar o projeto.
+      if (studioState === 'online') modelProfile.models = modelProfile.models.filter((m) => !m.includes('lite'));
+    }
     const connectorPrefs = b.connectors && typeof b.connectors === 'object' ? b.connectors : {};
     const on = (key) => connectorPrefs[key] !== false;
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);

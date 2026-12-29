@@ -62,7 +62,7 @@
         code ? h('details', {}, h('summary', { text: 'Ver o código' }), h('pre', { text: code.slice(0, 8000) })) : null,
         h('div', { class: 'st-ask-row' },
           h('button', { type: 'button', class: 'st-no', text: 'Negar', onclick: () => done(false) }),
-          h('button', { type: 'button', class: 'st-all', text: 'Permitir tudo nesta resposta', onclick: () => { allowAll(); done(true); } }),
+          allowAll && h('button', { type: 'button', class: 'st-all', text: 'Permitir tudo nesta resposta', onclick: () => { allowAll(); done(true); } }),
           h('button', { type: 'button', class: 'st-yes', text: 'Permitir', onclick: () => done(true) })));
       block.tools.before(card); card.scrollIntoView({ block: 'nearest' });
     });
@@ -91,7 +91,8 @@
           if (!info) throw new Error('Essa ferramenta não existe no Rustudio.');
           if (!info.annotations?.readOnlyHint) question = 'Usar a ferramenta ' + ev.tool + ' ' + JSON.stringify(ev.arguments);
         }
-        if (question && c.confirm !== false && !block.allowStudio && !(await ask(block, question, ev.code, () => { block.allowStudio = true; }))) throw new Error('A pessoa negou a permissão.');
+        // Apagar e restaurar sempre perguntam, mesmo depois de "Permitir tudo".
+        if (question && (ev.always || (c.confirm !== false && !block.allowStudio)) && !(await ask(block, question, ev.code, ev.always ? null : () => { block.allowStudio = true; }))) throw new Error('A pessoa negou a permissão.');
         const out = await rpc(c.url, token, 'tools/call', { name: ev.tool, arguments: ev.arguments }, 120000);
         const content = out?.content || [];
         const text = content.filter((x) => x.type === 'text').map((x) => x.text).join('\n');

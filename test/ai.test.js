@@ -140,3 +140,21 @@ test('IA não percorre outros modelos quando a requisição está mal configurad
   assert.strictEqual(calls, 1);
   assert.ok(events.some((e) => e.t === 'error'));
 });
+
+test('Fathic usa o Claude quando liberado, sem temperature', async (t) => {
+  const seen = [];
+  const claude = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+      seen.push(JSON.parse(b));
+      res.writeHead(200); res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Oi do Claude.' } }] })}\n\n`);
+    });
+  });
+  const url = await listen(claude);
+  const { server, account } = await setup({ GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'c', ANTHROPIC_USERS: 'todos', ANTHROPIC_BASE_URL: url });
+  t.after(() => { server.close(); claude.close(); });
+  const call = await account('Usa Claude');
+  const body = await (await call('/api/ai/chat', 'POST', { text: 'oi', model: 'fathic' })).text();
+  assert.match(body, /Oi do Claude/);
+  assert.equal(seen[0].model, 'claude-sonnet-5-6');
+  assert.equal(seen[0].temperature, undefined);
+});

@@ -132,7 +132,7 @@
   const MODEL_OPTIONS = [
     { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
     { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
-    { id: 'fathic', name: 'Fathic 0.2', description: 'Pensa mais e revisa antes de entregar', level: 'Avançado' },
+    { id: 'fathic', name: 'Fathic 0.4', description: 'Pensa mais e revisa antes de entregar', level: 'Avançado' },
   ];
   const EFFORTS = [
     { id: 'low', name: 'Baixo', hint: 'Respostas rápidas, com pouco raciocínio.' },
