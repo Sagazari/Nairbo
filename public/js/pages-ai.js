@@ -132,7 +132,7 @@
   const MODEL_OPTIONS = [
     { id: 'atrium', name: 'Atrium 1', description: 'Raciocínio rápido para respostas imediatas', level: 'Rápido' },
     { id: 'moud', name: 'Moud 1', description: 'Equilíbrio entre velocidade e capacidade', level: 'Equilibrado' },
-    { id: 'fathic', name: 'Fathic 0.1', description: 'Raciocínio profundo para tarefas complexas', level: 'Avançado' },
+    { id: 'fathic', name: 'Fathic 0.2', description: 'Pensa mais e revisa antes de entregar', level: 'Avançado' },
   ];
   const EFFORTS = [
     { id: 'low', name: 'Baixo', hint: 'Respostas rápidas, com pouco raciocínio.' },
@@ -141,7 +141,7 @@
     { id: 'xhigh', name: 'Extra alto', hint: 'Raciocínio extenso para tarefas difíceis.' },
     { id: 'max', name: 'Máximo', hint: 'O máximo de raciocínio. Pode demorar mais.' },
   ];
-  const DEFAULT_EFFORT = { atrium: 'low', moud: 'medium', fathic: 'high' };
+  const DEFAULT_EFFORT = { atrium: 'low', moud: 'medium', fathic: 'xhigh' };
   const CONNECTORS = [
     { id: 'web', name: 'Busca na web', hint: 'Pesquisa notícias, preços e dados atuais, com as fontes.', ico: 'globe' },
     { id: 'data', name: 'Meus dados na Nairbo', hint: 'Finanças, tarefas, notas e vendas. O Scup pode ler e criar itens.', ico: 'layers' },

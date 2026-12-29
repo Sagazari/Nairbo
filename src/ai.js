@@ -12,12 +12,12 @@ const DEFAULT_MODEL = 'atrium';
 const MODEL_PROFILES = Object.freeze({
   atrium: { name: 'Atrium 1', models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], thinkingLevel: 'MINIMAL', status: 'Raciocínio rápido' },
   moud: { name: 'Moud 1', models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'LOW', status: 'Analisando' },
-  fathic: { name: 'Fathic 0.1', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
+  fathic: { name: 'Fathic 0.2', models: ['gemini-4-carbon', 'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'], thinkingLevel: 'MEDIUM', status: 'Raciocínio profundo' },
 });
  // Esforço escolhido na caixa do Scup -> nível Gemini. Modelos podem rejeitar alguns níveis.
 const LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
 const EFFORTS = Object.freeze({ low: 'MINIMAL', medium: 'LOW', high: 'MEDIUM', xhigh: 'HIGH', max: 'HIGH' });
-const DEFAULT_EFFORT = Object.freeze({ atrium: 'low', moud: 'medium', fathic: 'high' });
+const DEFAULT_EFFORT = Object.freeze({ atrium: 'low', moud: 'medium', fathic: 'xhigh' });
 const levelOrder = (wanted) => {
   const i = Math.max(0, LEVELS.indexOf(wanted));
   return LEVELS.map((level, n) => [level, Math.abs(n - i) + (n < i ? 0.25 : 0)])
@@ -26,6 +26,20 @@ const levelOrder = (wanted) => {
 
 const MAX_STEPS = 8;
 const STUDIO_MAX_STEPS = 40; // montar e testar coisas no jogo leva mais passos
+// O Fathic pode pensar em mais etapas e segue um método de trabalho próprio.
+const FATHIC_STEPS = 16, FATHIC_STUDIO_STEPS = 60;
+const FATHIC_PROMPT = [
+  'MODO FATHIC 0.2: você é o modelo mais cuidadoso do Scup. Trabalhe assim:',
+  '- Antes de responder, entenda o objetivo real do pedido, inclusive o que ficou implícito. Só pergunte se um palpite errado custar caro; nos outros casos decida, diga o que assumiu e siga.',
+  '- Em tarefas grandes, divida em partes, faça uma por vez e entregue algo que funcione, não um esboço com "complete aqui".',
+  '- Confira antes de entregar: refaça as contas, releia o código procurando erros de nome, casos vazios e limites, e verifique se respondeu tudo o que foi pedido.',
+  '- Em código: entregue completo, com os arquivos ou trechos necessários para rodar, e diga o que você não conseguiu testar.',
+  '- Em matemática e decisões: mostre as contas principais e compare as opções antes de recomendar uma.',
+  '- Em negócios e marketing: use só fatos que a pessoa deu, dê exemplos concretos para o caso dela e o próximo passo.',
+  '- Em design e jogos: defina público, objetivo, estilo e medidas antes de construir; prefira pouco e bem acabado.',
+  '- Se não souber ou não tiver certeza, diga. Nunca invente dados, fontes ou resultados de testes.',
+  '- Escreva de forma clara e do tamanho que a pergunta pede, sem linhas separadoras (---).',
+].join('\n');
 const STUDIO_WAIT = 150_000; // tempo para a pessoa permitir e o aparelho executar
 
 const str = (description) => ({ type: 'STRING', description });
@@ -499,6 +513,7 @@ function createAI({ env, dataDir, store, files, social }) {
       contents.push({ role: 'user', parts: [...parts, { text: text || 'Analise o anexo.' }] });
       const tools = [{ functionDeclarations: [...(on('data') ? READ_TOOLS : []), ...(on('web') ? [WEB_SEARCH_TOOL] : []), ...(on('image') ? [IMAGE_TOOL] : []), ...(on('data') && data.prefs.aiWrite !== false ? WRITE_TOOLS : []), FILE_TOOL, ...(job.studio === 'online' ? studio.STUDIO_TOOLS : [])] }];
       const systemInstruction = { parts: [{ text: buildSystemPrompt({ user, data, rooms: social.ai.list(user.id), today: todayIn(data.setup.timezone) }) }] };
+      if (modelProfile.key === 'fathic') systemInstruction.parts.push({ text: FATHIC_PROMPT });
       if (job.studio) systemInstruction.parts.push({ text: job.studio === 'online' ? studio.STUDIO_PROMPT : studio.STUDIO_OFFLINE_PROMPT });
 
       // Pedidos explícitos de pesquisa não dependem da decisão espontânea do modelo:
@@ -524,7 +539,8 @@ function createAI({ env, dataDir, store, files, social }) {
         }
       }
 
-      const maxSteps = job.studio === 'online' ? STUDIO_MAX_STEPS : MAX_STEPS;
+      const deep = modelProfile.key === 'fathic';
+      const maxSteps = job.studio === 'online' ? (deep ? FATHIC_STUDIO_STEPS : STUDIO_MAX_STEPS) : (deep ? FATHIC_STEPS : MAX_STEPS);
       for (let step = 0; step < maxSteps; step++) {
         const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
         const got = [];

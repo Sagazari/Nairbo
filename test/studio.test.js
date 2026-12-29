@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const studio = require('../src/studio');
 
 test('toda ferramenta do Scup para o Rustudio é traduzida', () => {
-  const args = { caminho: 'Workspace.A', caminhos: ['Workspace.A'], id: 5, pai: 'Workspace', classe: 'Part', codigo: 'print(1)', busca: 'tree', nome: 'x', texto: 'a', propriedades_json: '{}' };
+  const args = { caminho: 'Workspace.A', caminhos: ['Workspace.A'], id: 5, pai: 'Workspace', classe: 'Part', codigo: 'print(1)', busca: 'tree', nome: 'x', texto: 'a', propriedades_json: '{}', peca: 'carro' };
   for (const t of studio.STUDIO_TOOLS) {
     if (t.name === 'studio_buscar_modelos') continue;
     assert.ok(!studio.plan(t.name, args).erro, t.name);
@@ -47,4 +47,14 @@ test('teste de carro e revisão de tela viram Luau seguro', () => {
   const ui = studio.plan('studio_revisar_tela', {});
   assert.equal(ui.confirm, undefined);
   assert.match(ui.arguments.code, /UITextSizeConstraint/);
+});
+
+test('peças prontas e revisão do mapa', () => {
+  for (const peca of ['carro', 'entregas']) {
+    const plan = studio.plan('studio_montar_pronto', { peca, x: '1; os.exit()', z: 9 });
+    assert.ok(plan.confirm);
+    assert.doesNotMatch(plan.arguments.code, /os\.exit/);
+  }
+  assert.ok(studio.plan('studio_montar_pronto', { peca: '__proto__' }).erro);
+  assert.equal(studio.plan('studio_revisar_mapa', {}).confirm, undefined);
 });

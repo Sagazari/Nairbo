@@ -113,7 +113,7 @@ test('IA aplica o modelo e o nível de raciocínio selecionados', async (t) => {
   const cases = [
     { model: 'atrium', id: 'gemini-3.5-flash-lite', level: 'MINIMAL', status: 'Raciocínio rápido' },
     { model: 'moud', id: 'gemini-3.8-flash', level: 'LOW', status: 'Analisando' },
-    { model: 'fathic', id: 'gemini-4-carbon', level: 'MEDIUM', status: 'Raciocínio profundo' },
+    { model: 'fathic', id: 'gemini-4-carbon', level: 'HIGH', status: 'Raciocínio profundo' },
   ];
   for (const item of cases) {
     const response = await call('/api/ai/chat', 'POST', { text: 'teste de modelo', model: item.model });
