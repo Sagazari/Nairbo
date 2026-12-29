@@ -11,9 +11,15 @@
     .find((c) => c.kind === 'rustudio' && !/:47831/.test(c.url) && c.enabled !== false);
 
   async function rpc(url, token, method, params, timeout = 15000) {
-    const res = await fetch(url.replace(/\/$/, '') + '/' + encodeURIComponent(token), {
+    // Rustudio remoto usa a URL completa /__mcp/<session> e autentica com Bearer.
+    // Não anexar o Bearer ao caminho: o segmento da URL identifica a sessão.
+    const res = await fetch(url.replace(/\/$/, ''), {
       method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(timeout),
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: 'Bearer ' + token,
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
     });
     if (res.status === 401 || res.status === 403) throw new Error('O Rustudio recusou o token.');
