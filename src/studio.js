@@ -345,6 +345,7 @@ async function searchModels(args, { signal, fetchImpl = fetch, apiKey } = {}) {
     aprovacao: Number.isFinite(r.voting?.upVotePercent) ? r.voting.upVotePercent : null,
     tem_scripts: !!r.asset.hasScripts,
   }));
+  models.sort((a, b) => Number(b.verificado) - Number(a.verificado) || Number(a.tem_scripts) - Number(b.tem_scripts) || (b.aprovacao ?? -1) - (a.aprovacao ?? -1));
   if (models.length) {
     try {
       const t = await get(`https://thumbnails.roblox.com/v1/assets?assetIds=${models.map((m) => m.id).join(',')}&returnPolicy=PlaceHolder&size=150x150&format=Png`);
