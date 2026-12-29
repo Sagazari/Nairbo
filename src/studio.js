@@ -175,7 +175,7 @@ function modelAuditCode(path) {
     'if math.max(boxSize.X, boxSize.Y, boxSize.Z) > 500 then table.insert(warnings, "Dimensão acima de 500 studs; confira escala.") end',
     'if scripts > 0 then table.insert(warnings, "O asset contém scripts; revise antes de permitir execução.") end',
     'return { caminho = target:GetFullName(), classe = target.ClassName, bounding_box_studs = { x = math.round(boxSize.X * 100) / 100, y = math.round(boxSize.Y * 100) / 100, z = math.round(boxSize.Z * 100) / 100 }, centro = { x = boxCFrame.Position.X, y = boxCFrame.Position.Y, z = boxCFrame.Position.Z }, pecas = #parts, mesh_parts = meshParts, unions = unions, scripts = scripts, ancoradas = anchored, sem_colisao = nonCollide, primitivas_cinza = plain, volume_somado_aproximado = math.round(totalVolume * 100) / 100, primary_part = target:IsA("Model") and (target.PrimaryPart and target.PrimaryPart:GetFullName() or nil) or nil, avisos = warnings }',
-  ].join("\\n");
+  ].join("\n");
 }
 function rigAuditCode(path) {
   return findCode(path) + [
@@ -202,7 +202,7 @@ function rigAuditCode(path) {
     'if rigType == "R6" and motors < 6 then table.insert(warnings, "R6 com menos de 6 Motor6D; articulações possivelmente incompletas.") end',
     'if #missing > 0 then table.insert(warnings, "Partes corporais esperadas ausentes.") end',
     'return { caminho = target:GetFullName(), rig_type = rigType, humanoid = humanoid ~= nil, humanoid_root_part = root and root:GetFullName() or nil, animator = animator ~= nil, motor6d = motors, motor6d_quebrados = brokenMotors, partes_ausentes = missing, avisos = warnings }',
-  ].join("\\n");
+  ].join("\n");
 }
 const SCENE_CHECK = [
   'local ws = game:GetService("Workspace")',
@@ -235,7 +235,7 @@ const SCENE_CHECK = [
   'if loose > 0 then issue(tostring(loose) .. " peças não ancoradas sem juntas detectadas; verificar.") end',
   'if badRigs > 0 then issue(tostring(badRigs) .. " NPCs/personagens com rig incompleto.") end',
   'return { base_parts = total, anchored = anchored, unanchored = unanchored, soltas_sem_juntas = loose, mesh_parts = mesh, unions = unions, primitivas_cinza = plain, npcs = npcCount, rigs_incompletos = badRigs, avisos = issues, observacao = "Auditoria heurística; valide exceções intencionais visualmente." }',
-].join("\\n");
+].join("\n");
 function replaceModelCode({ id, substituir, manter_scripts: keep }) {
   return findCode(substituir) + [
     'assert(target:IsA("Model") or target:IsA("BasePart"), "O alvo precisa ser Model ou BasePart.")',
@@ -253,14 +253,15 @@ function replaceModelCode({ id, substituir, manter_scripts: keep }) {
     'replacement.Parent = target.Parent',
     'local boxCFrame, boxSize = replacement:GetBoundingBox()',
     'local ratio = math.min(targetSize.X / math.max(boxSize.X, 0.001), targetSize.Y / math.max(boxSize.Y, 0.001), targetSize.Z / math.max(boxSize.Z, 0.001))',
-    'assert(ratio >= 0.05 and ratio <= 20, "Diferença de escala extrema; original preservado.")',
-    'replacement:ScaleTo(replacement:GetScale() * ratio)',
+    'if ratio < 0.05 or ratio > 20 then replacement:Destroy(); error("Diferença de escala extrema; original preservado.") end',
+    'local scaled, scaleError = pcall(function() replacement:ScaleTo(replacement:GetScale() * ratio) end)',
+    'if not scaled then replacement:Destroy(); error("Falha ao ajustar escala; original preservado: " .. tostring(scaleError)) end',
     'boxCFrame = replacement:GetBoundingBox()',
     'replacement:PivotTo(replacement:GetPivot() + (targetCFrame.Position - boxCFrame.Position))',
     'local finalCFrame, finalSize = replacement:GetBoundingBox()',
     'target:Destroy()',
     'return { substituido = true, antigo_removido = true, novo_modelo = replacement:GetFullName(), dimensoes_finais = { x = finalSize.X, y = finalSize.Y, z = finalSize.Z }, pecas = count, scripts_removidos = removedScripts, ajuste_escala_uniforme = ratio, centro = { x = finalCFrame.Position.X, y = finalCFrame.Position.Y, z = finalCFrame.Position.Z } }',
-  ].join("\\n");
+  ].join("\n");
 }
 
 // Traduz a chamada da IA para uma chamada MCP que o navegador executa.
