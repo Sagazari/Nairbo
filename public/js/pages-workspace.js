@@ -53,7 +53,7 @@
     S.upsert('records', clean({ ...base, type: m.type, ...v })); return true;
   }
   P.m = (ctx) => {
-    const businessModules = new Set(['intelligence','auditoria','membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
+    const businessModules = new Set(['predict','command','sentinel','capacity','intelligence','auditoria','membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
     const enterpriseModules = new Set(['filiais','permissoes','politicas','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
     const currentPlan = ['personal','business','enterprise'].includes(S.user?.plan) ? S.user.plan : 'personal';
     if (businessModules.has(ctx.param) && currentPlan === 'personal') return page('Recurso do Business','Este módulo faz parte do plano Business.',[],L.card('Desbloqueie a gestão empresarial',h('p',{class:'muted',text:'Tenha equipe, projetos, CRM, contratos, agenda, compras, atendimento e operação em um só lugar.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
@@ -80,6 +80,60 @@
   };
 
   const SPECIAL = {
+    command: (ctx) => {
+      const d=S.data, today=F.today(), month=today.slice(0,7), t=S.monthTotals(month);
+      const overdue=d.bills.filter(x=>!x.paid&&x.due<today), pending=d.records.filter(x=>x.type==='aprovacao'&&x.status==='Pendente');
+      const openDeals=d.deals.filter(x=>!['ganho','perdido'].includes(x.stage)), openTasks=d.tasks.filter(x=>!x.done);
+      const lowStock=d.records.filter(x=>x.type==='produto'&&Number.isFinite(x.qty)&&x.qty<=5);
+      const card=(label,value,note,route,tone)=>h('button',{type:'button',class:'metric-card',onclick:()=>ctx.go(route)},h('small',{text:label}),h('strong',{class:tone||'',text:value}),h('span',{class:'muted',text:note}));
+      const items=[
+        ...overdue.map(x=>({tone:'neg',title:'Conta vencida: '+x.name,desc:'Venceu em '+F.fmtDate(x.due),route:'contas'})),
+        ...pending.map(x=>({tone:'warn',title:'Aprovação pendente: '+x.title,desc:'Aguardando decisão da equipe.',route:'m/aprovacoes'})),
+        ...lowStock.map(x=>({tone:'warn',title:'Estoque baixo: '+x.title,desc:(x.qty||0)+' unidade(s) disponíveis.',route:'m/estoque'})),
+        ...openTasks.filter(x=>x.due&&x.due<today).map(x=>({tone:'neg',title:'Tarefa atrasada: '+x.text,desc:'Prazo '+F.fmtDate(x.due),route:'tarefas'}))
+      ];
+      return page('Nairbo Command','Central de comando: pendências reais, decisões e indicadores da operação.',[L.btn('Abrir Intelligence',{ico:'brain-circuit',onclick:()=>ctx.go('m/intelligence')})],
+        h('div',{class:'metric-grid'},card('Resultado do mês',S.money(t.net),'Entradas menos saídas registradas','relatorios',t.net>=0?'pos':'neg'),card('Contas vencidas',String(overdue.length),S.money(overdue.reduce((n,x)=>n+x.cents,0)),'contas',overdue.length?'neg':''),card('Decisões pendentes',String(pending.length),'Aprovações aguardando','m/aprovacoes',pending.length?'warn':''),card('Tarefas abertas',String(openTasks.length),'Atividades não concluídas','tarefas')),
+        L.card('O que exige atenção',items.length?h('ul',{class:'rows'},items.slice(0,12).map(x=>h('li',{class:'row-line'},h('span',{class:'tag '+x.tone,text:x.tone==='neg'?'Atraso':'Atenção'}),h('div',{class:'row-main'},h('b',{text:x.title}),h('span',{class:'muted',text:x.desc})),L.btn('Abrir',{small:true,onclick:()=>ctx.go(x.route)})))):h('p',{class:'muted',text:'Nenhuma pendência crítica encontrada nos registros atuais.'})),
+        L.card('Pipeline comercial',h('div',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:String(openDeals.length)+' oportunidades abertas'}),h('span',{class:'muted',text:'Valor potencial: '+S.money(openDeals.reduce((n,x)=>n+(x.cents||0),0))})),L.btn('Ver funil',{onclick:()=>ctx.go('funil')})))
+      );
+    },
+    predict: (ctx) => {
+      const addDays=(key,n)=>{const d=new Date(key+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
+      const today=F.today(),balance=S.totalBalance(),months=S.lastMonths(3),history=months.map(k=>S.monthTotals(k));
+      const avg=history.reduce((n,x)=>n+x.net,0)/Math.max(1,history.length),bills=S.data.bills.filter(x=>!x.paid&&x.due>=today);
+      const forecast=(days)=>Math.round(balance+avg*(days/30)-bills.filter(x=>x.due<=addDays(today,days)).reduce((n,x)=>n+x.cents,0));
+      const projection=[30,60,90].map(days=>({days,value:forecast(days),ob:bills.filter(x=>x.due<=addDays(today,days)).reduce((n,x)=>n+x.cents,0)}));
+      return page('Nairbo Predict','Projeção gerencial baseada no saldo registrado, média recente e contas futuras cadastradas.',[],
+        h('div',{class:'callout'},'Estimativa, não é saldo bancário nem promessa de receita. Não inclui vendas ainda não recebidas, impostos não cadastrados ou sazonalidade não observada.'),
+        h('div',{class:'metric-grid'},h('div',{class:'metric-card'},h('small',{text:'Saldo registrado agora'}),h('strong',{text:S.money(balance)})),h('div',{class:'metric-card'},h('small',{text:'Média líquida mensal · 3 meses'}),h('strong',{text:S.money(Math.round(avg))})),h('div',{class:'metric-card'},h('small',{text:'Contas futuras cadastradas'}),h('strong',{text:S.money(bills.reduce((n,x)=>n+x.cents,0))}))),
+        L.card('Cenário base',h('ul',{class:'rows'},projection.map(x=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:'Em '+x.days+' dias'}),h('span',{class:'muted',text:'Obrigações cadastradas: '+S.money(x.ob)})),h('strong',{class:x.value<0?'neg':'pos',text:S.money(x.value)}))))),
+        L.card('Dados usados',h('p',{class:'muted',text:'Últimos três meses de lançamentos e contas a pagar com vencimento nos próximos 90 dias. A projeção usa uma média linear simples; ainda não é um modelo preditivo com sazonalidade.'}),L.btn('Revisar contas a pagar',{onclick:()=>ctx.go('contas')}),L.btn('Ver relatórios',{onclick:()=>ctx.go('relatorios')})
+      );
+    },
+    sentinel: (ctx) => {
+      const d=S.data,today=F.today(),alerts=[],seen=new Map();
+      for(const tx of d.transactions){const key=[tx.date,tx.desc.toLowerCase(),tx.cents,tx.type,tx.wallet].join('|');if(seen.has(key))alerts.push({level:'neg',title:'Possível lançamento duplicado',desc:tx.desc+' · '+F.fmtDate(tx.date),route:'lancamentos'});else seen.set(key,tx.id);}
+      for(const b of d.bills.filter(x=>!x.paid&&x.due<today))alerts.push({level:'neg',title:'Conta vencida',desc:b.name+' · '+F.fmtDate(b.due),route:'contas'});
+      for(const r of d.records.filter(x=>x.type==='produto'&&Number.isFinite(x.qty)&&x.qty<=5))alerts.push({level:'warn',title:'Estoque baixo',desc:r.title+' · '+r.qty+' unidade(s)',route:'m/estoque'});
+      for(const b of d.budgets){const spent=S.spentByCat(today.slice(0,7))[b.cat]||0;if(b.limit>0&&spent>=b.limit*.8)alerts.push({level:'warn',title:'Orçamento próximo do limite',desc:b.cat+' · '+Math.round(spent/b.limit*100)+'% utilizado',route:'orcamentos'});}
+      for(const x of d.deals.filter(x=>!['ganho','perdido'].includes(x.stage)&&x.ts&&Date.now()-x.ts>14*86400000))alerts.push({level:'warn',title:'Oportunidade sem atualização recente',desc:x.name+' · mais de 14 dias',route:'funil'});
+      return page('Nairbo Sentinel','Monitoramento explicável de anomalias e riscos encontrados nos seus próprios registros.',[],
+        h('div',{class:'metric-grid'},h('div',{class:'metric-card'},h('small',{text:'Sinais encontrados'}),h('strong',{text:String(alerts.length)})),h('div',{class:'metric-card'},h('small',{text:'Alta atenção'}),h('strong',{text:String(alerts.filter(x=>x.level==='neg').length)})),h('div',{class:'metric-card'},h('small',{text:'Acompanhar'}),h('strong',{text:String(alerts.filter(x=>x.level==='warn').length)}))),
+        L.card('Alertas e evidências',alerts.length?h('ul',{class:'rows'},alerts.slice(0,100).map(x=>h('li',{class:'row-line'},h('span',{class:'tag '+x.level,text:x.level==='neg'?'Revisar':'Atenção'}),h('div',{class:'row-main'},h('b',{text:x.title}),h('span',{class:'muted',text:x.desc})),L.btn('Conferir',{small:true,onclick:()=>ctx.go(x.route)})))):h('p',{class:'muted',text:'Nenhuma anomalia simples foi identificada nos dados atuais.'})),
+        h('p',{class:'hint',text:'Os alertas são heurísticos e podem conter falsos positivos. Revise o lançamento original antes de tomar qualquer decisão.'})
+      );
+    },
+    capacity: (ctx) => {
+      const tasks=S.data.tasks.filter(x=>!x.done),today=F.today(),week=new Date(today+'T12:00:00');week.setDate(week.getDate()+7);const weekKey=week.toISOString().slice(0,10);
+      const overdue=tasks.filter(x=>x.due&&x.due<today),soon=tasks.filter(x=>x.due&&x.due>=today&&x.due<=weekKey),high=tasks.filter(x=>x.prio==='high');
+      const groups=[{label:'Atrasadas',items:overdue},{label:'Próximos 7 dias',items:soon},{label:'Alta prioridade',items:high}];
+      return page('Nairbo Capacity','Visão de carga de trabalho e prazos da equipe a partir das tarefas cadastradas.',[],
+        h('div',{class:'metric-grid'},h('div',{class:'metric-card'},h('small',{text:'Tarefas abertas'}),h('strong',{text:String(tasks.length)})),h('div',{class:'metric-card'},h('small',{text:'Atrasadas'}),h('strong',{class:overdue.length?'neg':'',text:String(overdue.length)})),h('div',{class:'metric-card'},h('small',{text:'Vencem em 7 dias'}),h('strong',{text:String(soon.length)})),h('div',{class:'metric-card'},h('small',{text:'Alta prioridade'}),h('strong',{text:String(high.length)}))),
+        ...groups.map(g=>L.card(g.label,g.items.length?h('ul',{class:'rows'},g.items.slice(0,30).map(x=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:x.text}),h('span',{class:'muted',text:(x.due?'Prazo '+F.fmtDate(x.due):'Sem prazo')+' · '+x.prio})),L.btn('Abrir tarefas',{small:true,onclick:()=>ctx.go('tarefas')})))):h('p',{class:'muted',text:'Nenhuma tarefa nesta categoria.'}))),
+        h('p',{class:'hint',text:'A distribuição por colaborador ainda não está disponível: as tarefas atuais não possuem atribuição individual estruturada. Esta visão mede volume e prazos, não produtividade pessoal.'})
+      );
+    },
     intelligence: (ctx) => {
       const d = S.data, month = F.today().slice(0, 7), t = S.monthTotals(month), months = S.lastMonths(6);
       const pending = d.records.filter((r) => r.type === 'aprovacao' && r.status === 'Pendente');
