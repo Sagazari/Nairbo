@@ -62,3 +62,12 @@ a.cn-row-value:hover{color:var(--orange)}
 .cn-connect-btn .icon{width:17px;height:17px}
 @media(min-width:760px){.cn-page,.cn-detail-page{padding-top:8px}.cn-item{padding:18px 20px}.cn-detail-row{min-height:70px;padding:14px 19px}.cn-bottom-bar{padding-left:max(24px,calc((100vw - 760px)/2));padding-right:max(24px,calc((100vw - 760px)/2))}}
 @media(max-width:600px){.cn-page,.cn-detail-page{min-height:calc(100dvh - 90px)}.cn-header{gap:12px;margin-bottom:19px}.cn-round-btn{width:46px;height:46px}.cn-search-wrap{height:54px;border-radius:17px}.cn-mode-tabs{gap:18px}.cn-item{padding:14px 13px;gap:12px;min-height:91px}.cn-brand{width:40px;height:40px}.cn-item-desc{font-size:12.5px}.cn-provider-head{padding-left:4px;padding-right:4px}.cn-detail-description{font-size:13px}.cn-bottom-bar{padding-left:22px;padding-right:22px}}
+
+/* Aviso explícito: o diretório normal ainda é informativo, não uma conexão ativa. */
+.cn-setup-warning{display:flex;align-items:flex-start;gap:12px;padding:16px 17px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--orange) 35%,var(--line));border-radius:15px;background:color-mix(in srgb,var(--orange) 7%,var(--surface));color:var(--text)}
+.cn-setup-warning-icon{display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--orange)}
+.cn-setup-warning-icon .icon{width:19px;height:19px}
+.cn-setup-warning b{display:block;font-size:13px;font-weight:700;line-height:1.4}
+.cn-setup-warning p{margin-top:5px;color:var(--text-2);font-size:12px;line-height:1.55}
+.cn-setup-warning-detail{padding:14px 15px;border:1px solid color-mix(in srgb,var(--orange) 35%,var(--line));border-radius:13px;background:color-mix(in srgb,var(--orange) 7%,var(--surface));color:var(--text-2)}
+.cn-setup-warning-detail .icon{color:var(--orange)}
