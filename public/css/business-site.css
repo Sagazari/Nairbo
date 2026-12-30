@@ -18,3 +18,11 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bs-reveal{opacity:1;transform:none;transition:none}.bs-btn{transition:none}}
 
 .bs-margin-left-auto{margin-left:auto}.bs-dark-tight{padding-top:0}.bs-progress-half{width:52%!important}.bs-brand-white{color:#fff}
+
+.bs-intel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bs-intel-card{min-height:205px;padding:22px;border:1px solid #e2e8ee;border-radius:10px;background:#fff}
+.bs-intel-card>span{color:#a45a3a;font-size:9px;font-weight:800;letter-spacing:.13em}
+.bs-intel-card h3{margin:24px 0 9px;font-size:18px;letter-spacing:-.04em}
+.bs-intel-card p{margin:0;color:#687685;font-size:12px;line-height:1.75}
+@media(max-width:760px){.bs-intel-grid{grid-template-columns:1fr 1fr;gap:8px}.bs-intel-card{min-height:0;padding:16px}.bs-intel-card h3{margin:17px 0 7px;font-size:15px}.bs-intel-card p{font-size:11px}}
+@media(max-width:390px){.bs-intel-grid{grid-template-columns:1fr}}
