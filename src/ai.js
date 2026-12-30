@@ -441,7 +441,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     if (!w) return sendJson(res, 400, { error: 'Escolha o tipo de texto.' });
     const brief = String(b.brief || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 3000);
     if (brief.length < 3) return sendJson(res, 400, { error: 'Conte o que você quer divulgar.' });
-    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
+    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI, Mistral, Groq ou Hugging Face no servidor.' });
     if (!writerLimiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitos textos em pouco tempo. Aguarde alguns minutos.' });
     const kit = KITS[b.kit] || KITS.empresas; const tone = TONES.includes(b.tone) ? b.tone : 'Profissional';
     const { data } = store.read(user.id); const set = data.setup || {};
@@ -475,7 +475,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     const on = (key) => connectorPrefs[key] !== false;
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
-    if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
+    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
     const premium = Boolean(isPremium(user));
     const currentUsage = usageSnapshot(user.id, premium);
     if (!premium && currentUsage.remaining <= 0) return sendJson(res, 429, { error: `Sua cota de ${FREE_TOKEN_LIMIT.toLocaleString('pt-BR')} tokens foi esgotada. A renovação será em ` + new Date(currentUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.', usage: currentUsage });
@@ -599,7 +599,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
       for (let step = 0; step < maxSteps; step++) {
         const requestBody = { systemInstruction, contents, tools };
         const beforeUsage = usageSnapshot(user.id, Boolean(isPremium(user)));
-        if (!beforeUsage.premium && beforeUsage.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(beforeUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
+        if (!beforeUsage.premium && beforeUsage.remaining <= 0) throw new Error(`Sua cota de ${FREE_TOKEN_LIMIT.toLocaleString('pt-BR')} tokens foi esgotada. A renovação será em ` + new Date(beforeUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
         const promptEstimate = estimateTokens(requestBody);
         if (!beforeUsage.premium) chargeUsage(user.id, Math.min(promptEstimate, beforeUsage.remaining));
         const stream = await openStream(requestBody, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
@@ -619,7 +619,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
         const outputEstimate = estimateTokens(got.filter((p) => p.text && !p.thought).map((p) => p.text).join(''));
         if (!isPremium(user)) {
           const snapshot = usageSnapshot(user.id, false);
-          if (snapshot.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(snapshot.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
+          if (snapshot.remaining <= 0) throw new Error(`Sua cota de ${FREE_TOKEN_LIMIT.toLocaleString('pt-BR')} tokens foi esgotada. A renovação será em ` + new Date(snapshot.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
           const actualTotal = reportedUsage || (promptEstimate + outputEstimate);
           const additional = Math.max(0, actualTotal - promptEstimate);
           chargeUsage(user.id, Math.min(additional, snapshot.remaining));
