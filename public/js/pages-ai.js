@@ -300,7 +300,7 @@
   let live = null; // conversa respondendo agora (sobrevive à troca de tela)
   P.ia = async (ctx) => {
     if (live && (!ctx.param || ctx.param === live.id)) return live.node;
-    let info = { ready: false, chats: [] }, conv = null;
+    let info = { ready: false, chats: [], usage: null }, conv = null;
     try {
       info = await api('GET', '/api/ai/chats');
       // Sem conversa escolhida: reabre a que está respondendo ou a que terminou enquanto a pessoa estava fora.
@@ -314,6 +314,22 @@
     let chatId = conv ? conv.id : '';
     let selectedModel = conv && conv.model ? conv.model : ((S.data.prefs && S.data.prefs.aiModel) || 'atrium');
     const feed = h('div', { class: 'feed', 'aria-live': 'polite' });
+    const quotaLabel = h('span', { class: 'muted', text: '' });
+    const quotaTrack = h('div', { style: 'height:3px;background:var(--line,rgba(255,255,255,.10));border-radius:9px;overflow:hidden;flex:1;min-width:44px;' });
+    const quotaFill = h('i', { style: 'display:block;height:100%;width:0;background:var(--accent,#e88b42);border-radius:9px;transition:width .25s;' });
+    quotaTrack.append(quotaFill);
+    const quotaBar = h('div', { style: 'display:flex;align-items:center;gap:10px;padding:7px 14px;max-width:760px;width:calc(100% - 28px);margin:0 auto;font-size:11px;' }, quotaLabel, quotaTrack);
+    const paintQuota = (usage) => {
+      if (!usage) { quotaBar.hidden = true; return; }
+      quotaBar.hidden = false;
+      if (usage.premium) { quotaLabel.textContent = 'Uso de IA · Premium'; quotaTrack.hidden = true; return; }
+      const used = Math.max(0, Number(usage.used) || 0), limit = Math.max(1, Number(usage.limit) || 150000);
+      quotaLabel.textContent = new Intl.NumberFormat('pt-BR').format(used) + ' / ' + new Intl.NumberFormat('pt-BR').format(limit) + ' tokens';
+      quotaFill.style.width = Math.min(100, used / limit * 100) + '%';
+      quotaTrack.hidden = false;
+      quotaBar.title = 'Renova em ' + new Date(usage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    };
+    paintQuota(info.usage);
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
     node.dataset.title = 'Scup';
     let voiceMode = false, listening = false, recorder = null, micStream = null, currentAudio = null, audioCtx = null, analyser = null, outputAnalyser = null, visualFrame = 0;
@@ -748,7 +764,7 @@
         else if (ev.t === 'image') { if (ev.phase === 'start') { b.imageOutput.replaceChildren(h('div', { class: 'ai-image-pending', role: 'status' }, h('div', { class: 'ai-image-pending-copy' }, h('span', { class: 'ai-sparkdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('b', { class: 'ai-shine-text', text: 'Criando sua imagem' })), h('div', { class: 'ai-aurora', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('span', { class: 'ai-aurora-sweep' }), h('span', { class: 'ai-aurora-grain' })))); } else if (ev.phase === 'done') addGeneratedImage(b, ev.image); else if (ev.phase === 'error') { const pending = b.imageOutput.querySelector('.ai-image-pending'); if (pending) pending.replaceChildren(icon('alert-circle'), h('span', { text: ev.error || 'Não foi possível gerar a imagem.' })); } }
         else if (ev.t === 'studio_call') { setStatus('Trabalhando no Rustudio', 'build'); window.Studio.run(ev, chatId, b).catch(() => {}); }
         else if (ev.t === 'studio_models') window.Studio.models(b, ev.models, (m) => { if (live) { toast('Espere a resposta terminar.'); return; } send(`Insira no meu jogo o modelo "${m.nome}" (ID ${m.id}).`, []); });
-        else if (ev.t === 'changed') changed = true;
+        else if (ev.t === 'usage') paintQuota(ev.usage);\n        else if (ev.t === 'changed') changed = true;
         else if (ev.t === 'websearch') { if (ev.phase === 'start') { b.research.replaceChildren(); b._webResearch = null; const q = String(ev.query || ''); const target = /github/i.test(q) ? 'Pesquisando no GitHub…' : 'Pesquisando na web…'; b.research.append(h('div', { class: 'web-research-pending' }, h('span', { class: 'web-research-pulse' }), h('span', { text: target }))); } else if (ev.phase === 'source' && ev.source) addWebSource(b, ev.source); else if (ev.phase === 'done' && b._webResearch) { b._webResearch.classList.add('complete'); const n = b._webResearch.querySelector('.web-research-favicons')?.children.length || 0; const label = b._webResearch.querySelector('.web-research-count'); if (label) label.textContent = n ? `Pesquisado em ${n} ${n === 1 ? 'site' : 'sites'}` : 'Pesquisa concluída'; } }
         else if (ev.t === 'log') { if (!b._errorLogs) b._errorLogs = []; b._errorLogs.push(ev.entry); if (b.activity) b.activity.append(h('div', { class: 'error-log-entry' }, h('span', { class: 'error-log-dot' }), h('div', { class: 'error-log-content' }, h('b', { text: ev.entry && ev.entry.label || 'Registro' }), ev.entry && ev.entry.detail ? h('pre', { text: String(ev.entry.detail).slice(0, 2000) }) : null))); }
         else if (ev.t === 'error') { b.body.replaceChildren(); showError(b, ev.error, ev.logs || b._errorLogs || []); }
@@ -818,7 +834,7 @@
     };
     const fresh = () => { remember(''); if (location.hash === '#/ia') ctx.rerender(); else ctx.go('ia'); };
     node.append(
-      h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),
+      h('div', { class: 'ai-top' }, h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: history }, icon('list'), 'Conversas'), h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { if (!live) fresh(); } }, icon('plus'), 'Nova')),\n      quotaBar,
       h('div', { class: 'ai-hero' }, window.ChatStage.mark(), h('h1', { text: 'Como posso ajudar hoje?' }), info.ready ? null : h('p', { class: 'callout', text: 'A IA ainda não está ativa: configure as variáveis de API no servidor e reinicie.' })),
       feed,
       h('div', { class: 'ai-dock' }, window.ChatStage.liquid(), box.el, h('p', { class: 'ai-note', text: 'A IA pode errar. Confira informações importantes.' })),
