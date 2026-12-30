@@ -105,16 +105,41 @@
       );
     },
     predict: (ctx) => {
-      const addDays=(key,n)=>{const d=new Date(key+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
-      const today=F.today(),balance=S.totalBalance(),months=S.lastMonths(3),history=months.map(k=>S.monthTotals(k));
-      const avg=history.reduce((n,x)=>n+x.net,0)/Math.max(1,history.length),bills=S.data.bills.filter(x=>!x.paid&&x.due>=today);
-      const forecast=(days)=>Math.round(balance+avg*(days/30)-bills.filter(x=>x.due<=addDays(today,days)).reduce((n,x)=>n+x.cents,0));
-      const projection=[30,60,90].map(days=>({days,value:forecast(days),ob:bills.filter(x=>x.due<=addDays(today,days)).reduce((n,x)=>n+x.cents,0)}));
-      return page('Nairbo Predict','Projeção gerencial baseada no saldo registrado, média recente e contas futuras cadastradas.',[],
-        h('div',{class:'callout'},'Estimativa, não é saldo bancário nem promessa de receita. Não inclui vendas ainda não recebidas, impostos não cadastrados ou sazonalidade não observada.'),
-        h('div',{class:'metric-grid'},h('div',{class:'metric-card'},h('small',{text:'Saldo registrado agora'}),h('strong',{text:S.money(balance)})),h('div',{class:'metric-card'},h('small',{text:'Média líquida mensal · 3 meses'}),h('strong',{text:S.money(Math.round(avg))})),h('div',{class:'metric-card'},h('small',{text:'Contas futuras cadastradas'}),h('strong',{text:S.money(bills.reduce((n,x)=>n+x.cents,0))}))),
-        L.card('Cenário base',h('ul',{class:'rows'},projection.map(x=>h('li',{class:'row-line'},h('div',{class:'row-main'},h('b',{text:'Em '+x.days+' dias'}),h('span',{class:'muted',text:'Obrigações cadastradas: '+S.money(x.ob)})),h('strong',{class:x.value<0?'neg':'pos',text:S.money(x.value)}))))),
-        L.card('Dados usados',h('p',{class:'muted',text:'Últimos três meses de lançamentos e contas a pagar com vencimento nos próximos 90 dias. A projeção usa uma média linear simples; ainda não é um modelo preditivo com sazonalidade.'}),L.btn('Revisar contas a pagar',{onclick:()=>ctx.go('contas')}),L.btn('Ver relatórios',{onclick:()=>ctx.go('relatorios')})
+      const addDays = (key, n) => {
+        const date = new Date(key + 'T12:00:00');
+        date.setDate(date.getDate() + n);
+        return date.toISOString().slice(0, 10);
+      };
+      const today = F.today();
+      const balance = S.totalBalance();
+      const months = S.lastMonths(3);
+      const history = months.map((key) => S.monthTotals(key));
+      const avg = history.reduce((sum, item) => sum + item.net, 0) / Math.max(1, history.length);
+      const bills = S.data.bills.filter((bill) => !bill.paid && bill.due >= today);
+      const projection = [30, 60, 90].map((days) => {
+        const obligations = bills.filter((bill) => bill.due <= addDays(today, days)).reduce((sum, bill) => sum + bill.cents, 0);
+        return { days, obligations, value: Math.round(balance + avg * (days / 30) - obligations) };
+      });
+      const rows = projection.map((item) => h('li', { class: 'row-line' },
+        h('div', { class: 'row-main' },
+          h('b', { text: 'Em ' + item.days + ' dias' }),
+          h('span', { class: 'muted', text: 'Obrigações cadastradas: ' + S.money(item.obligations) })
+        ),
+        h('strong', { class: item.value < 0 ? 'neg' : 'pos', text: S.money(item.value) })
+      ));
+      return page('Nairbo Predict', 'Projeção gerencial baseada no saldo registrado, média recente e contas futuras cadastradas.', [],
+        h('div', { class: 'callout', text: 'Estimativa, não é saldo bancário nem promessa de receita. Não inclui vendas ainda não recebidas, impostos não cadastrados ou sazonalidade não observada.' }),
+        h('div', { class: 'metric-grid' },
+          h('div', { class: 'metric-card' }, h('small', { text: 'Saldo registrado agora' }), h('strong', { text: S.money(balance) })),
+          h('div', { class: 'metric-card' }, h('small', { text: 'Média líquida mensal · 3 meses' }), h('strong', { text: S.money(Math.round(avg)) })),
+          h('div', { class: 'metric-card' }, h('small', { text: 'Contas futuras cadastradas' }), h('strong', { text: S.money(bills.reduce((sum, bill) => sum + bill.cents, 0)) }))
+        ),
+        L.card('Cenário base', h('ul', { class: 'rows' }, rows)),
+        L.card('Dados usados',
+          h('p', { class: 'muted', text: 'Últimos três meses de lançamentos e contas a pagar com vencimento nos próximos 90 dias. A projeção usa uma média linear simples; ainda não é um modelo preditivo com sazonalidade.' }),
+          L.btn('Revisar contas a pagar', { onclick: () => ctx.go('contas') }),
+          L.btn('Ver relatórios', { onclick: () => ctx.go('relatorios') })
+        )
       );
     },
     sentinel: (ctx) => {
