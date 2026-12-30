@@ -23,17 +23,7 @@
     { id:'zapier', name:'Zapier', group:'Automação', logo:'zapier', color:'#FF4A00', desc:'Conecte automações entre serviços e fluxos externos.', vendor:'Zapier', portal:'https://platform.zapier.com/', docs:'https://docs.zapier.com/', scopes:['Conta Zapier','Fluxos selecionados','Permissões definidas na plataforma'], url:'https://platform.zapier.com/', added:'Zapier Platform' },
     { id:'elevenlabs', name:'ElevenLabs', group:'Design e criação', logo:'elevenlabs', color:'#111111', desc:'Integre recursos de voz e áudio para experiências da sua empresa.', vendor:'ElevenLabs', portal:'https://elevenlabs.io/app/settings/api-keys', docs:'https://elevenlabs.io/docs', scopes:['Conta ElevenLabs','Recursos habilitados na conta','Uso conforme plano e permissões'], url:'https://api.elevenlabs.io/', added:'ElevenLabs API' }
   ];
-  providers.push(
-    {id:'claude',name:'Claude',group:'Inteligência artificial',logo:null,color:'#d97757',vendor:'Anthropic',portal:'https://console.anthropic.com/',docs:'https://docs.anthropic.com/',scopes:['Conta Anthropic selecionada','Uso de API conforme credenciais e limites','Permissões e custos administrados na Anthropic'],url:'https://api.anthropic.com/',status:'queued',desc:'Integração planejada para modelos Claude e fluxos de trabalho assistidos.'},
-    {id:'lovable',name:'Lovable',group:'Desenvolvimento',logo:null,color:'#e86b55',vendor:'Lovable',portal:'https://lovable.dev/',docs:'https://docs.lovable.dev/',scopes:['Workspace selecionado','Projetos e repositórios autorizados quando suportados','Acesso sujeito aos recursos oficiais disponíveis'],url:'https://lovable.dev/',status:'queued',desc:'Integração planejada para conectar projetos e fluxos de criação de aplicações.'},
-    {id:'cursor',name:'Cursor',group:'Desenvolvimento',logo:null,color:'#64748b',vendor:'Anysphere',portal:'https://www.cursor.com/',docs:'https://docs.cursor.com/',scopes:['Workspace selecionado','Acesso futuro a projetos e contexto autorizado','Recursos sujeitos à disponibilidade oficial'],url:'https://www.cursor.com/',status:'queued',desc:'Integração planejada para fluxos de desenvolvimento assistido.'},
-    {id:'github',name:'GitHub',group:'Desenvolvimento',logo:null,color:'#24292f',vendor:'GitHub',portal:'https://github.com/apps',docs:'https://docs.github.com/',scopes:['Organizações e repositórios escolhidos','Permissões granulares por repositório','Acesso revogável nas configurações do GitHub'],url:'https://api.github.com/',status:'queued',desc:'Integração planejada para repositórios, tarefas de desenvolvimento e revisão de alterações.'},
-    {id:'figma',name:'Figma',group:'Design e criação',logo:null,color:'#a259ff',vendor:'Figma',portal:'https://www.figma.com/developers/',docs:'https://developers.figma.com/docs/',scopes:['Workspace e arquivos selecionados','Leitura conforme escopos aprovados','Acesso revogável pela conta Figma'],url:'https://api.figma.com/',status:'queued',desc:'Integração planejada para conectar arquivos de design e processos de produto.'},
-    {id:'linear',name:'Linear',group:'Produtividade',logo:null,color:'#5e6ad2',vendor:'Linear',portal:'https://linear.app/settings/api',docs:'https://developers.linear.app/',scopes:['Workspace selecionado','Issues e projetos autorizados','Permissões definidas pelo administrador'],url:'https://api.linear.app/',status:'queued',desc:'Integração planejada para projetos, tarefas, bugs e acompanhamento de entregas.'},
-    {id:'hubspot',name:'HubSpot',group:'CRM e vendas',logo:null,color:'#ff7a59',vendor:'HubSpot',portal:'https://app.hubspot.com/',docs:'https://developers.hubspot.com/',scopes:['Conta HubSpot selecionada','Contatos e negócios autorizados','Escopos definidos no consentimento'],url:'https://api.hubapi.com/',status:'queued',desc:'Integração planejada para sincronizar contatos, empresas e oportunidades comerciais.'},
-    {id:'salesforce',name:'Salesforce',group:'CRM e vendas',logo:null,color:'#00a1e0',vendor:'Salesforce',portal:'https://developer.salesforce.com/',docs:'https://developer.salesforce.com/docs/',scopes:['Organização Salesforce selecionada','Objetos e registros autorizados','Permissões definidas pelo administrador'],url:'https://www.salesforce.com/',status:'queued',desc:'Integração planejada para dados de clientes, pipeline e operação comercial.'}
-  );
-  const categories=['Todos','Comércio e compras','Comunicação','Produtividade','Arquivos','Redes sociais','Design e criação','Vídeo','Automação','Inteligência artificial','Desenvolvimento','CRM e vendas'];
+  const categories=['Todos','Comércio e compras','Comunicação','Produtividade','Arquivos','Redes sociais','Design e criação','Vídeo','Automação'];
   const groupOf=(p)=>p.group==='Comércio'?'Comércio e compras':p.group;
   const find=(id)=>providers.find(p=>p.id===id);
   function brand(p,large=false){
@@ -60,28 +50,28 @@
     const modeTabs=h('div',{class:'cn-mode-tabs'});
     const draw=()=>{
       const q=search.value.trim().toLocaleLowerCase('pt-BR');
-      const matches=providers.filter(p=>(mode==='queue'?p.status==='queued':(active==='Todos'||groupOf(p)===active))&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
-      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['queue','Fila de integrações'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
+      const matches=providers.filter(p=>(active==='Todos'||groupOf(p)===active)&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
+      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
       tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'cn-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
-      tabs.hidden=mode!=='explore';searchWrap.hidden=mode==='manual';
+      tabs.hidden=searchWrap.hidden=mode==='manual';
       if(mode==='manual'){ list.replaceChildren(...window.ManualConnectors.list(brand)); return; }
       list.replaceChildren(
         h('aside',{class:'cn-setup-warning',role:'status'},
           h('span',{class:'cn-setup-warning-icon'},icon('alert-triangle')),
-          h('div',{},h('b',{text:mode==='queue'?'Integrações planejadas para a Nairbo':'Catálogo de integrações e fila de desenvolvimento'}),h('p',{text:mode==='queue'?'Estas integrações estão em fila de implementação. Ainda não é possível autenticar os serviços ou executar ações por meio do Scup.':'Os conectores exibidos ainda não estão conectados à sua conta. Os itens marcados “Em fila” são integrações planejadas; abrir o portal oficial não autentica sua conta nem libera ações para o Scup.'}))
+          h('div',{},h('b',{text:'Conectores normais ainda não estão funcionando'}),h('p',{text:'O catálogo é informativo. As integrações automáticas ainda precisam de implementação, credenciais OAuth e testes no servidor. Adicionar ou abrir um provedor aqui não conecta sua conta nem libera ações para o Scup.'}))
         ),
         ...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
-        brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name}),h('span',{class:'cn-status '+(p.status==='queued'?'queued':'catalog'),text:p.status==='queued'?'Em fila':'Catálogo'})),h('span',{class:'cn-item-desc',text:p.desc})),
+        brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name})),h('span',{class:'cn-item-desc',text:p.desc})),
         icon('chevron-right','cn-chevron')
       )));
       if(!matches.length)list.append(h('div',{class:'cn-empty cn-no-results'},h('h2',{text:'Nenhum conector encontrado'}),h('p',{text:'Tente pesquisar por outro nome ou categoria.'})));
     };
-    root.append(shellHeader(mode==='queue'?'Fila de integrações':mode==='manual'?'Conectores manuais':'Explorar conectores'));
+    root.append(shellHeader('Explorar conectores'));
     const searchWrap=h('div',{class:'cn-search-wrap'},icon('search'),search);
     root.append(searchWrap);
     root.append(modeTabs,tabs,list);
     search.addEventListener('input',draw);draw();
-    root.dataset.title=mode==='queue'?'Fila de integrações':'Conectores';return root;
+    root.dataset.title='Conectores';return root;
   };
   P.conectar=(ctx)=>{
     const id=String(ctx.param||'').split('/')[0];
@@ -93,13 +83,13 @@
     root.append(shellHeader('Detalhes do conector'));
     root.append(h('section',{class:'cn-detail-content'},
       h('div',{class:'cn-provider-head'},brand(p,true),h('div',{class:'cn-provider-title'},h('h2',{text:p.name})),h('p',{class:'cn-provider-desc',text:p.desc})),
-      h('div',{class:'cn-detail-description'},p.status==='queued'?'Esta integração está na fila de desenvolvimento da Nairbo. Ainda não é possível autenticar '+p.name+' nem executar ações por meio do Scup. A página oficial e a documentação ficam disponíveis para consulta.':'Este item está no catálogo informativo da Nairbo. A conexão automática ainda não está disponível; consultar o portal externo não conecta sua conta nem habilita ações no Scup.'),
+      h('div',{class:'cn-detail-description'},'Conecte '+p.name+' à Nairbo para trabalhar com informações e ações permitidas pela sua conta. Você controla as permissões concedidas e pode revogá-las no serviço de origem.'),
       h('h3',{class:'cn-section-title',text:'Detalhes'}),
       h('div',{class:'cn-detail-table'},row('Autor',p.vendor,p.portal),row('Categorias',p.group),row('Login','Obrigatório'),row('URL do conector',p.url),row('Documentação','Abrir documentação',p.docs),row('Portal de desenvolvedor','Abrir portal oficial',p.portal)),
       h('section',{class:'cn-permissions'},h('h3',{text:'Permissões que podem ser solicitadas'}),h('ul',{},p.scopes.map(s=>h('li',{},icon('check'),h('span',{text:s}))))),
-      h('p',{class:'cn-honesty-note cn-setup-warning-detail',role:'status'},icon('clock'),p.status==='queued'?' Status: em fila. A equipe ainda precisa implementar a autenticação, o armazenamento seguro de credenciais, as permissões e as ações suportadas antes de liberar esta conexão.':' Status: catálogo informativo. A conexão com este serviço ainda precisa ser implementada e testada no servidor.')
+      h('p',{class:'cn-honesty-note cn-setup-warning-detail',role:'status'},icon('alert-triangle'),' Ainda não funciona dentro da Nairbo. A integração deste provedor não foi implementada no servidor; OAuth, armazenamento seguro de credenciais, permissões, leitura/escrita e testes ainda precisam ser configurados. Abrir o portal externo não conecta a conta nem habilita o Scup.')
     ));
-    root.append(h('div',{class:'cn-bottom-bar'},h('a',{class:'cn-connect-btn',href:p.portal,target:'_blank',rel:'noopener noreferrer'},p.status==='queued'?'Consultar serviço oficial':'Abrir portal oficial',icon('external-link'))));
+    root.append(h('div',{class:'cn-bottom-bar'},h('button',{class:'cn-connect-btn',type:'button',onclick:()=>window.open(p.portal,'_blank','noopener,noreferrer')},'Abrir portal oficial',icon('external-link'))));
     root.dataset.title='Detalhes · '+p.name;return root;
   };
 })();

@@ -71,12 +71,3 @@ a.cn-row-value:hover{color:var(--orange)}
 .cn-setup-warning p{margin-top:5px;color:var(--text-2);font-size:12px;line-height:1.55}
 .cn-setup-warning-detail{padding:14px 15px;border:1px solid color-mix(in srgb,var(--orange) 35%,var(--line));border-radius:13px;background:color-mix(in srgb,var(--orange) 7%,var(--surface));color:var(--text-2)}
 .cn-setup-warning-detail .icon{color:var(--orange)}
-
-.cn-item-title{flex-wrap:wrap}
-.cn-status{display:inline-flex;align-items:center;padding:3px 7px;border-radius:4px;font-size:9px;font-weight:750;letter-spacing:.04em;white-space:nowrap}
-.cn-status.queued{color:#9b572f;background:rgba(215,115,62,.10);border:1px solid rgba(215,115,62,.22)}
-.cn-status.catalog{color:var(--text-3);background:var(--surface-2);border:1px solid var(--line)}
-.cn-bottom-bar a.cn-connect-btn{text-decoration:none}
-.cn-connect-btn{cursor:pointer}
-.cn-setup-warning{border-radius:10px}
-@media(max-width:600px){.cn-status{font-size:8px;padding:3px 6px}.cn-item-title{gap:6px}}
