@@ -17,6 +17,21 @@ android {
         versionName '2.0.0'
         buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
     }
+    // Dois apps do mesmo código e da mesma conta: a Nairbo inteira e o app só do Scup.
+    flavorDimensions 'app'
+    productFlavors {
+        nairbo {
+            dimension 'app'
+            manifestPlaceholders = [appLabel: 'Nairbo']
+            buildConfigField 'boolean', 'SCUP', 'false'
+        }
+        scup {
+            dimension 'app'
+            applicationId 'com.nairbo.scup'
+            manifestPlaceholders = [appLabel: 'Scup']
+            buildConfigField 'boolean', 'SCUP', 'true'
+        }
+    }
     buildFeatures { buildConfig true }
     sourceSets { main { assets.srcDirs = ['../../public'] } }
     signingConfigs {
@@ -29,6 +44,11 @@ android {
     }
     buildTypes { release { minifyEnabled false; if (keystore) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// O google-services.json só conhece com.nairbo.app; o app do Scup não usa Firebase (sem notificações push).
+tasks.configureEach { task ->
+    if (task.name.startsWith('processScup') && task.name.endsWith('GoogleServices')) task.enabled = false
 }
 
 dependencies {

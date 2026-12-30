@@ -210,21 +210,13 @@
 
   // ---------- Início: workspace minimalista, inspirado em Anthropic / ElevenLabs ----------
   const home = P.home;
-  const SHORTCUTS = [
-    ['lancamentos', 'Finanças', 'wallet', 'green'],
-    ['salas', 'Salas', 'users', 'blue'],
-    ['mensagens', 'Mensagens', 'messages', 'purple'],
-    ['integracoes', 'Conectores', 'plug', 'gold'],
-    ['growth', 'Marketing', 'megaphone', 'teal']
-  ];
-
   P.home = async (ctx) => {
     const base = await home(ctx);
     base.classList.add('nairbo-home');
     const send = (text, files) => { window.__aiDraft = { text, files }; ctx.go('ia'); };
     const box = AI.composer({ placeholder: 'Mensagem para o Scup', onSend: send });
     const hero = h('section', { class: 'cs-stage' },
-      h('div', { class: 'cs-mid' }, window.ChatStage.mark(), h('h1', { text: 'Como posso ajudar hoje?' })),
+      h('div', { class: 'cs-mid' }, window.ChatStage.mark(), h('p', { class: 'home-greet', text: window.Welcome.greeting() }), h('h1', { text: 'Como posso ajudar hoje?' })),
       h('div', { class: 'cs-dock' }, window.ChatStage.liquid(), box.el)
     );
 
@@ -255,14 +247,6 @@
       )
     );
 
-    const shortcuts = h('nav', { class: 'shortcuts nb-home-shortcuts', 'aria-label': 'Acesso rápido' },
-      SHORTCUTS.map(([route, label, ic, color]) => {
-        const mark = h('span', { class: 'shortcut-ico' }, ic === 'spark' ? AI.spark() : icon(ic));
-        mark.style.setProperty('--tone', S.COLORS[color] || S.COLORS.orange);
-        return h('a', { class: 'shortcut rip-host', href: '#/' + route }, mark, h('span', { text: label }));
-      })
-    );
-
     const R = window.Rooms;
     const recent = h('section', { class: 'studio-sec home-rooms' },
       h('div', { class: 'sec-head' },
@@ -291,7 +275,7 @@
           icon('chevron'))
       : null;
     const setup = !S.data.setup.done
-      ? h('a', { class: 'setup-banner nb-home-banner', href: '#/setup' },
+      ? h('a', { class: 'setup-banner nb-home-banner', href: '#/boas-vindas' },
           icon('settings'),
           h('span', {}, h('b', { text: 'Personalize seu espaço' }), h('br'), 'Configure a Nairbo para a sua rotina.'),
           icon('chevron'))
@@ -331,7 +315,7 @@
       h('div', {}, h('span', { class: 'home-section-kicker', text: 'SEU DINHEIRO' }), h('h2', { text: 'Resumo financeiro' }))
     );
 
-    base.replaceChildren(...[hero, metrics, shortcuts, invites, setup, recent, startCard, financeHeading].filter(Boolean));
+    base.replaceChildren(...[hero, window.Welcome.news(), window.Welcome.tools(), invites, setup, window.Welcome.recent(), recent, startCard, financeHeading, metrics].filter(Boolean));
     base.dataset.title = 'Início';
     return base;
   };

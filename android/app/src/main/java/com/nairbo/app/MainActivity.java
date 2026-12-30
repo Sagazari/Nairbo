@@ -129,6 +129,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        // As telas usam esta marca para mostrar só o Scup no app dele.
+        if (BuildConfig.SCUP) s.setUserAgentString(s.getUserAgentString() + " ScupApp");
         CookieManager.getInstance().setAcceptCookie(true);
 
         web.setWebViewClient(new WebViewClient() {
@@ -229,9 +231,11 @@ public class MainActivity extends Activity {
             });
         }
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + "/app");
-        setupNotificationChannel();
-        requestNotificationPermissionIfNeeded();
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.API_URL + (BuildConfig.SCUP ? "/app#/ia" : "/app"));
+        if (!BuildConfig.SCUP) {
+            setupNotificationChannel();
+            requestNotificationPermissionIfNeeded();
+        }
         } catch (Exception error) {
             showStartupError(error);
         }
@@ -240,7 +244,7 @@ public class MainActivity extends Activity {
     private void showStartupError(Exception error) {
         String detail = error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
         TextView message = new TextView(this);
-        message.setText("Não foi possível iniciar a Nairbo.\\n\\n" + detail + "\\n\\nAtualize o Android System WebView e tente novamente.");
+        message.setText("Não foi possível iniciar o " + (BuildConfig.SCUP ? "Scup" : "app") + ".\\n\\n" + detail + "\\n\\nAtualize o Android System WebView e tente novamente.");
         message.setTextSize(16);
         message.setPadding(40, 60, 40, 40);
         message.setTextColor(Color.WHITE);
@@ -249,6 +253,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncFcmToken() {
+        if (BuildConfig.SCUP) return; // sem Firebase no app do Scup
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
             if (token == null || token.isEmpty()) return;
             String js = "(function(){let attempts=0;const send=()=>fetch('/api/push/token',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:" + JSONObject.quote(token) + "})}).then(r=>{if(!r.ok && attempts++<24)setTimeout(send,5000)}).catch(()=>{if(attempts++<24)setTimeout(send,5000)});send()})();";
@@ -300,7 +305,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (Build.VERSION.SDK_INT >= 34 && !fullScreenPermissionPromptShown
+        if (!BuildConfig.SCUP && Build.VERSION.SDK_INT >= 34 && !fullScreenPermissionPromptShown
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null && !manager.canUseFullScreenIntent()) {
@@ -430,6 +435,7 @@ public class MainActivity extends Activity {
             case "js": mime = "text/javascript"; break;
             case "png": mime = "image/png"; break;
             case "svg": mime = "image/svg+xml"; break;
+            case "webp": mime = "image/webp"; break;
             default: return null;
         }
         try {
@@ -437,7 +443,7 @@ public class MainActivity extends Activity {
             headers.put("Cache-Control", "no-cache");
             headers.put("X-Content-Type-Options", "nosniff");
             if ("html".equals(ext)) headers.put("Content-Security-Policy", CSP);
-            return new WebResourceResponse(mime, mime.startsWith("image/png") ? null : "utf-8", 200, "OK", headers, getAssets().open(file));
+            return new WebResourceResponse(mime, mime.startsWith("image/") && !"svg".equals(ext) ? null : "utf-8", 200, "OK", headers, getAssets().open(file));
         } catch (IOException e) {
             return null;
         }

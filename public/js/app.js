@@ -29,7 +29,11 @@
   const saveOpen = () => { try { localStorage.setItem('nb.menu', JSON.stringify(openState)); } catch { /* sem armazenamento */ } };
   const main = document.getElementById('main'); const nav = document.getElementById('nav'); const tabbar = document.getElementById('tabbar'); const drawer = document.getElementById('drawer'); const scrim = document.getElementById('scrim');
 
-  const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const parts = raw.split('/'); let name = parts.shift() || 'home'; if (name === 'm' && parts[0] === 'api-keys') { name = 'api-keys'; parts.shift(); } const key = P[name] ? name : 'home'; return { key, param: parts.join('/') || '' }; };
+  // App só do Scup (APK próprio): a mesma conta, só com a IA e o que ela usa.
+  const SCUP = /\bScupApp\b/.test(navigator.userAgent);
+  const SCUP_PAGES = ['ia', 'integracoes', 'conectar', 'modelos', 'imagens', 'config', 'suporte', 'planos'];
+  if (SCUP) document.body.classList.add('scup-app');
+  const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const parts = raw.split('/'); let name = parts.shift() || 'home'; if (SCUP && !SCUP_PAGES.includes(name)) { name = 'ia'; parts.length = 0; } if (name === 'm' && parts[0] === 'api-keys') { name = 'api-keys'; parts.shift(); } const key = P[name] ? name : 'home'; return { key, param: parts.join('/') || '' }; };
   const go = (r) => { location.hash = '#/' + r; };
   let seq = 0;
   async function render() {
@@ -92,7 +96,7 @@
       folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))),
       END().map(main), themeItem));
     nav.replaceChildren(
-      h('div', { class: 'nav-block' }, MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more),
+      h('div', { class: 'nav-block' }, SCUP ? [main(['integracoes', 'Conectores', 'plug']), main(['modelos', 'Modelos', 'layers']), main(['imagens', 'Criar imagem', 'camera']), main(['config', 'Configurações', 'settings']), themeItem] : [MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more]),
       history,
       h('button', { type: 'button', class: 'side-pill', onclick: newChat }, 'Nova conversa'),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
@@ -190,6 +194,7 @@
       setInterval(() => { if (!document.hidden) UI.api('POST', '/api/presence', { status: localStorage.getItem('nb.presence') || 'online' }).catch(() => {}); }, 45000);
     } catch { /* presença é opcional; o app continua funcionando */ }
     buildNav(); buildTop(); await render(); hideSplash();
+    if (SCUP) { const brand = document.querySelector('.side-brand span'); if (brand) brand.textContent = 'Scup'; }
     if ('serviceWorker' in navigator) { /* sem modo offline completo nesta versão */ }
   })();
 })();

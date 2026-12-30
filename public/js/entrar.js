@@ -2,6 +2,9 @@
 (function () {
   const { h, icon, loader, busy, api, passwordField, themeButton, hideSplash, native, nativeCall } = UI;
   const $ = (id) => document.getElementById(id);
+  // App só do Scup: mesma conta da Nairbo.
+  const scup = /\bScupApp\b/.test(navigator.userAgent);
+  if (scup) { document.title = 'Entrar no Scup'; const t = document.querySelector('.en-title'); if (t) t.after(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Scup: use a mesma conta da Nairbo.' })); }
   document.getElementById('splash-loader').replaceWith(loader('lg'));
   document.querySelectorAll('[data-icon]').forEach((s) => s.replaceWith(icon(s.dataset.icon)));
   $('theme-slot').replaceWith(themeButton());
@@ -54,7 +57,7 @@
           if (!me || !me.ok) return say('O Google confirmou sua conta, mas a sessão não foi reconhecida pelo servidor. Tente novamente; seu acesso não foi alterado.');
           const accountData = await api('GET', '/api/data');
           const firstSetup = !accountData.data?.setup?.done;
-          location.replace(firstSetup ? '/app#/setup' : '/app');
+          location.replace(firstSetup && !scup ? '/app#/boas-vindas' : '/app');
           await new Promise(() => {});
         } catch (err) { if (err.code === 'account_banned') return goBanned(err.ban); say(err.message); }
       });
@@ -65,7 +68,7 @@
 
   async function enter(path, body, btn) {
     await busy(btn, async () => {
-      try { await api('POST', path, body); location.href = '/app'; await new Promise(() => {}); }
+      try { await api('POST', path, body); location.href = path.includes('register') && !scup ? '/app#/boas-vindas' : '/app'; await new Promise(() => {}); }
       catch (err) { if (err.code === 'account_banned') return goBanned(err.ban); if (err.status === 401 && path.includes('login')) say('Nome ou senha incorretos.'); else say(err.message); }
     });
   }
