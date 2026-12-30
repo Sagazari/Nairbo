@@ -85,7 +85,10 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
   // Motor Claude opcional para o Fathic (pago). Sem ANTHROPIC_USERS=todos, só a conta administradora usa.
   const claudeKey = String(env.ANTHROPIC_API_KEY || '').trim();
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
-  const zaiKey = String(env.ZAI_API_KEY || '').trim();
+  const zaiKeys = [env.ZAI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`ZAI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+  const mistralKeys = [env.MISTRAL_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`MISTRAL_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+  const groqKeys = [env.GROQ_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GROQ_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
+  const zaiKey = zaiKeys[0] || '';
   const hfToken = String(env.HF_TOKEN || '').trim();
   const hfModel = String(env.HF_MODEL || '').trim();
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
@@ -93,7 +96,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
   const chatFile = (uid) => path.join(dir, `${uid}.json`);
   // Cota compartilhada entre todos os chats de cada conta. Estado persistido no disco do servidor.
-  const FREE_TOKEN_LIMIT = Math.max(1, Number(env.SCUP_FREE_TOKEN_LIMIT) || 150000);
+  const FREE_TOKEN_LIMIT = Math.max(1, Number(env.SCUP_FREE_TOKEN_LIMIT) || 500000);
   const USAGE_WINDOW_MS = Math.max(60000, Number(env.SCUP_USAGE_WINDOW_MS) || 5 * 60 * 60_000);
   const usageFile = (uid) => path.join(dir, `usage-${uid}.json`);
   const readUsage = (uid) => {
@@ -309,12 +312,9 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     }
     // Provedores OpenAI-compatible entram como fallback após as tentativas Gemini.
     const alternatives = [];
-    if (zaiKey) alternatives.push({
-      provider: 'Z.AI',
-      key: zaiKey,
-      model: env.ZAI_MODEL || 'glm-4.7-flash',
-      baseUrl: env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4'
-    });
+    for (let i = 0; i < zaiKeys.length; i++) alternatives.push({ provider: 'Z.AI', key: zaiKeys[i], slot: i + 1, model: env.ZAI_MODEL || 'glm-4.7-flash', baseUrl: env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4' });
+    for (let i = 0; i < mistralKeys.length; i++) alternatives.push({ provider: 'Mistral', key: mistralKeys[i], slot: i + 1, model: env.MISTRAL_MODEL || 'mistral-small-latest', baseUrl: env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1' });
+    for (let i = 0; i < groqKeys.length; i++) alternatives.push({ provider: 'Groq', key: groqKeys[i], slot: i + 1, model: env.GROQ_MODEL || 'llama-3.3-70b-versatile', baseUrl: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1' });
     if (hfToken && hfModel) alternatives.push({
       provider: 'Hugging Face',
       key: hfToken,
@@ -324,7 +324,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     for (const alternative of alternatives) {
       if (signal.aborted) throw new Error('Geração cancelada.');
       onRetry(`Alternando para ${alternative.provider}`);
-      logs.push({ label: `Trying ${alternative.provider}`, detail: `Model: ${alternative.model}` });
+      logs.push({ label: `Trying ${alternative.provider}`, detail: `Model: ${alternative.model} · API key slot ${alternative.slot || 1}` });
       try {
         const result = await openCompatibleStream({ ...alternative, body, signal, profile });
         if (result.ok) {
@@ -441,7 +441,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     if (!w) return sendJson(res, 400, { error: 'Escolha o tipo de texto.' });
     const brief = String(b.brief || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 3000);
     if (brief.length < 3) return sendJson(res, 400, { error: 'Conte o que você quer divulgar.' });
-    if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
+    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
     if (!writerLimiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitos textos em pouco tempo. Aguarde alguns minutos.' });
     const kit = KITS[b.kit] || KITS.empresas; const tone = TONES.includes(b.tone) ? b.tone : 'Profissional';
     const { data } = store.read(user.id); const set = data.setup || {};
@@ -478,7 +478,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
     const premium = Boolean(isPremium(user));
     const currentUsage = usageSnapshot(user.id, premium);
-    if (!premium && currentUsage.remaining <= 0) return sendJson(res, 429, { error: 'Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(currentUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.', usage: currentUsage });
+    if (!premium && currentUsage.remaining <= 0) return sendJson(res, 429, { error: `Sua cota de ${FREE_TOKEN_LIMIT.toLocaleString('pt-BR')} tokens foi esgotada. A renovação será em ` + new Date(currentUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.', usage: currentUsage });
     if (jobs.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
 
@@ -690,7 +690,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
       if (pathname === '/api/ai/writer' && m === 'POST') return writer(req, res, user);
-      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', usage: usageSnapshot(user.id, Boolean(isPremium(user))), chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || zaiKeys.length > 0 || mistralKeys.length > 0 || groqKeys.length > 0 || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', usage: usageSnapshot(user.id, Boolean(isPremium(user))), chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
       const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop|studio)$/);
       if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
       if (act && act[2] === 'studio' && m === 'POST') return studioReply(req, res, user.id, act[1]);
