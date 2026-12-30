@@ -76,12 +76,12 @@
       )));
       if(!matches.length)list.append(h('div',{class:'cn-empty cn-no-results'},h('h2',{text:'Nenhum conector encontrado'}),h('p',{text:'Tente pesquisar por outro nome ou categoria.'})));
     };
-    root.append(shellHeader('Explorar conectores'));
+    root.append(shellHeader(mode==='queue'?'Fila de integrações':mode==='manual'?'Conectores manuais':'Explorar conectores'));
     const searchWrap=h('div',{class:'cn-search-wrap'},icon('search'),search);
     root.append(searchWrap);
     root.append(modeTabs,tabs,list);
     search.addEventListener('input',draw);draw();
-    root.dataset.title='Conectores';return root;
+    root.dataset.title=mode==='queue'?'Fila de integrações':'Conectores';return root;
   };
   P.conectar=(ctx)=>{
     const id=String(ctx.param||'').split('/')[0];
