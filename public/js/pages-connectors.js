@@ -60,15 +60,15 @@
     const modeTabs=h('div',{class:'cn-mode-tabs'});
     const draw=()=>{
       const q=search.value.trim().toLocaleLowerCase('pt-BR');
-      const matches=providers.filter(p=>(active==='Todos'||groupOf(p)===active)&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
-      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
+      const matches=providers.filter(p=>(mode==='queue'?p.status==='queued':(active==='Todos'||groupOf(p)===active))&&(!q||(p.name+' '+p.group+' '+p.desc+' '+p.vendor).toLocaleLowerCase('pt-BR').includes(q)));
+      modeTabs.replaceChildren(...[['explore','Explorar conectores'],['queue','Fila de integrações'],['manual','Conectores manuais']].map(([id,label])=>h('button',{type:'button',class:'cn-mode'+(mode===id?' active':''),text:label,onclick:()=>{mode=id;draw();}})));
       tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'cn-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
-      tabs.hidden=searchWrap.hidden=mode==='manual';
+      tabs.hidden=mode!=='explore';searchWrap.hidden=mode==='manual';
       if(mode==='manual'){ list.replaceChildren(...window.ManualConnectors.list(brand)); return; }
       list.replaceChildren(
         h('aside',{class:'cn-setup-warning',role:'status'},
           h('span',{class:'cn-setup-warning-icon'},icon('alert-triangle')),
-          h('div',{},h('b',{text:'Catálogo de integrações e fila de desenvolvimento'}),h('p',{text:'Os conectores exibidos ainda não estão conectados à sua conta. Os itens marcados “Em fila” são integrações planejadas; abrir o portal oficial não autentica sua conta nem libera ações para o Scup.'}))
+          h('div',{},h('b',{text:mode==='queue'?'Integrações planejadas para a Nairbo':'Catálogo de integrações e fila de desenvolvimento'}),h('p',{text:mode==='queue'?'Estas integrações estão em fila de implementação. Ainda não é possível autenticar os serviços ou executar ações por meio do Scup.':'Os conectores exibidos ainda não estão conectados à sua conta. Os itens marcados “Em fila” são integrações planejadas; abrir o portal oficial não autentica sua conta nem libera ações para o Scup.'}))
         ),
         ...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
         brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name}),h('span',{class:'cn-status '+(p.status==='queued'?'queued':'catalog'),text:p.status==='queued'?'Em fila':'Catálogo'})),h('span',{class:'cn-item-desc',text:p.desc})),
