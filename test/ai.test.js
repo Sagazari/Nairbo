@@ -166,14 +166,14 @@ test('Mistral alterna para a segunda chave quando a primeira recebe limite 429',
       seen.push({ key: req.headers.authorization, path: req.url, body: JSON.parse(body) });
       if (req.headers.authorization === 'Bearer mistral-um') { res.writeHead(429); return res.end('rate limit'); }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Resposta pela segunda chave Mistral.' } }] })}\\n\\ndata: [DONE]\\n\\n`);
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Resposta pela segunda chave Mistral.' } }] })}\n\ndata: [DONE]\n\n`);
     });
   });
   const url = await listen(mistral);
   const { server, account } = await setup({ MISTRAL_API_KEY: 'mistral-um', MISTRAL_API_KEY_2: 'mistral-dois', MISTRAL_BASE_URL: url });
   t.after(() => { server.close(); mistral.close(); });
   const call = await account('Mistral fallback');
-  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste', model: 'moud' })).text()).trim().split('\\n').map(JSON.parse);
+  const events = (await (await call('/api/ai/chat', 'POST', { text: 'teste', model: 'moud' })).text()).trim().split('\n').map(JSON.parse);
   assert.ok(events.some((e) => e.t === 'text' && e.v.includes('segunda chave Mistral')));
   assert.deepStrictEqual(seen.map((x) => x.key), ['Bearer mistral-um', 'Bearer mistral-dois']);
   assert.ok(seen.every((x) => x.path === '/chat/completions'));
