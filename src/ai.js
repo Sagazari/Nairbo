@@ -59,9 +59,11 @@ const channelSchema = { type: 'OBJECT', properties: { nome: str('Nome do canal')
 const WEB_SEARCH_TOOL = fn('pesquisar_web', 'Pesquisa informações atuais na internet. Use para notícias, acontecimentos recentes, clima, preços, dados atuais e perguntas que dependem de fontes recentes. Informe uma consulta objetiva e escolha news para notícias.', { consulta: str('O que pesquisar na internet'), topico: pick(['general', 'news', 'finance'], 'Tipo de pesquisa'), periodo: pick(['day', 'week', 'month', 'year'], 'Período máximo, quando relevante') }, ['consulta']);
 const IMAGE_TOOL = fn('gerar_imagem', 'Cria uma imagem original diretamente na conversa. Se o pedido contiver palavras, nomes, marcas, números ou frases para aparecer na imagem, copie cada caractere exatamente como o usuário escreveu, preserve acentos e pontuação, não traduza nem parafraseie e coloque o texto solicitado entre aspas no prompt.', { prompt: str('Descrição visual detalhada da imagem a criar') }, ['prompt']);
 
+const READ_COLLECTIONS = ['rooms', 'channels', 'posts', 'records', 'catalog', 'deals', 'quotes', 'audit', 'wallets', 'transactions', 'budgets', 'goals', 'bills', 'tasks', 'notes', 'habits', 'shopping'];
+const FINANCIAL_COLLECTIONS = ['wallets', 'transactions', 'budgets', 'goals', 'bills'];
 const READ_TOOLS = [
   fn('resumo_financeiro', 'Saldos, receitas, despesas por categoria, orçamentos, metas e contas em aberto.', { mes: str('AAAA-MM; vazio = mês atual') }),
-  fn('listar', 'Lista itens da conta.', { colecao: pick(['rooms', 'channels', 'posts', 'records', 'tasks', 'goals', 'bills', 'transactions', 'habits', 'shopping', 'notes'], 'Coleção'), filtro: str('Texto opcional para filtrar') }, ['colecao']),
+  fn('listar', 'Consulta os dados existentes da conta: salas, tarefas, equipe e registros, catálogo, clientes e oportunidades, propostas, auditoria, carteiras, lançamentos, orçamentos, metas, contas, hábitos, compras e notas (respeitando as permissões da conta).', { colecao: pick(READ_COLLECTIONS, 'Coleção'), filtro: str('Texto opcional para filtrar') }, ['colecao']),
 ];
 const WRITE_TOOLS = [
   fn('criar_sala', 'Cria uma sala com seus canais.', { nome: str('Nome'), descricao: str('Descrição'), canais: { type: 'ARRAY', items: channelSchema } }, ['nome', 'canais']),
@@ -155,9 +157,9 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
     }
     if (name === 'listar') {
       const c = a.colecao;
-      if (!READ_TOOLS[1].parameters.properties.colecao.enum.includes(c)) return { erro: 'Coleção inválida.' };
+      if (!READ_COLLECTIONS.includes(c)) return { erro: 'Coleção inválida.' };
       if (c === 'notes' && p.aiNotes !== true) return { erro: 'A pessoa não liberou as notas pessoais para a IA.' };
-      if (['transactions', 'goals', 'bills'].includes(c) && p.aiFinance === false) return { erro: 'A pessoa desativou o acesso da IA às finanças.' };
+      if (FINANCIAL_COLLECTIONS.includes(c) && p.aiFinance === false) return { erro: 'A pessoa desativou o acesso da IA às finanças.' };
       const f = norm(a.filtro);
       const mine = ['rooms', 'channels', 'posts'].includes(c) ? social.ai.list(uid) : null;
       const source = c === 'rooms' ? mine.map((r) => ({ id: r.id, name: r.name, desc: r.desc })) : c === 'channels' ? mine.flatMap((r) => r.channels.map((x) => ({ id: x.id, sala: r.name, name: x.name, kind: x.kind, topic: x.topic }))) : c === 'posts' ? mine.flatMap((r) => r.posts.map((x) => ({ sala: r.name, canal: r.channels.find((y) => y.id === x.channel)?.name, autor: x.bot ? 'Nairbo IA' : x.name, text: x.text, ts: x.ts, done: x.done }))) : data[c];
