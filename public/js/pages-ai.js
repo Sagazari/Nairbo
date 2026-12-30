@@ -327,7 +327,7 @@
       quotaLabel.textContent = new Intl.NumberFormat('pt-BR').format(used) + ' / ' + new Intl.NumberFormat('pt-BR').format(limit) + ' tokens';
       quotaFill.style.width = Math.min(100, used / limit * 100) + '%';
       quotaTrack.hidden = false;
-      quotaBar.title = 'Renova em ' + new Date(usage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      quotaBar.title = 'Renova em ' + new Date(usage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); quotaLabel.textContent += ' · renova às ' + new Date(usage.resetAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     };
     paintQuota(info.usage);
     const node = h('div', { class: 'page ai-page' + (conv ? '' : ' ai-empty') });
