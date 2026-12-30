@@ -674,7 +674,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
 
   // Texto curto e de uma vez só, para telas que não são o chat (ex.: estrutura de servidor).
   async function complete(systemText, prompt) {
-    if (!keys.length && !zaiKey && !(hfToken && hfModel)) throw Object.assign(new Error('A IA ainda não foi ativada no servidor.'), { status: 503 });
+    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) throw Object.assign(new Error('A IA ainda não foi ativada no servidor.'), { status: 503 });
     const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), 90_000);
     try {
       const stream = await openStream({ systemInstruction: { parts: [{ text: systemText }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] }, abort.signal, () => {}, { key: 'moud', ...MODEL_PROFILES.moud });
