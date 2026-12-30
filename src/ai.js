@@ -81,7 +81,7 @@ const FILE_TOOL = fn('criar_arquivo', 'Cria um arquivo para a pessoa baixar.', {
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const todayIn = (tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/Sao_Paulo' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 
-function createAI({ env, dataDir, store, files, social, isAdmin = () => false }) {
+function createAI({ env, dataDir, store, files, social, isAdmin = () => false, isPremium = () => false }) {
   // Motor Claude opcional para o Fathic (pago). Sem ANTHROPIC_USERS=todos, só a conta administradora usa.
   const claudeKey = String(env.ANTHROPIC_API_KEY || '').trim();
   const keys = [env.GEMINI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GEMINI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
@@ -92,6 +92,31 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
   const modelList = (profile) => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : profile.models;
   const dir = path.join(dataDir, 'ai'); ensureDir(dir);
   const chatFile = (uid) => path.join(dir, `${uid}.json`);
+  // Cota compartilhada entre todos os chats de cada conta. Estado persistido no disco do servidor.
+  const FREE_TOKEN_LIMIT = Math.max(1, Number(env.SCUP_FREE_TOKEN_LIMIT) || 150000);
+  const USAGE_WINDOW_MS = Math.max(60000, Number(env.SCUP_USAGE_WINDOW_MS) || 5 * 60 * 60_000);
+  const usageFile = (uid) => path.join(dir, `usage-${uid}.json`);
+  const readUsage = (uid) => {
+    const now = Date.now();
+    let state = readJsonFile(usageFile(uid), null);
+    if (!state || !Number.isFinite(state.windowStartedAt) || now >= state.windowStartedAt + USAGE_WINDOW_MS) {
+      state = { windowStartedAt: now, tokens: 0 };
+      writeJsonAtomic(usageFile(uid), state);
+    }
+    return state;
+  };
+  const usageSnapshot = (uid, premium = false) => {
+    const state = readUsage(uid);
+    return { premium, limit: premium ? null : FREE_TOKEN_LIMIT, used: state.tokens, remaining: premium ? null : Math.max(0, FREE_TOKEN_LIMIT - state.tokens), resetAt: state.windowStartedAt + USAGE_WINDOW_MS, windowMs: USAGE_WINDOW_MS };
+  };
+  const chargeUsage = (uid, amount) => {
+    const state = readUsage(uid);
+    state.tokens = Math.max(0, Math.floor(state.tokens || 0)) + Math.max(0, Math.ceil(amount || 0));
+    writeJsonAtomic(usageFile(uid), state);
+    return state;
+  };
+  const estimateTokens = (value) => Math.max(1, Math.ceil(Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value || ''), 'utf8') / 4));
+
   const readChats = (uid) => readJsonFile(chatFile(uid), []);
   const writeChats = (uid, c) => writeJsonAtomic(chatFile(uid), c.slice(0, 40));
   const limiter = createLimiter({ max: 30, windowMs: 10 * 60_000 });
@@ -451,6 +476,9 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
     if (!keys.length && !zaiKey && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
+    const premium = Boolean(isPremium(user));
+    const currentUsage = usageSnapshot(user.id, premium);
+    if (!premium && currentUsage.remaining <= 0) return sendJson(res, 429, { error: 'Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(currentUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.', usage: currentUsage });
     if (jobs.has(user.id)) return sendJson(res, 429, { error: 'Aguarde a resposta atual terminar.' });
     if (!limiter.take(user.id).ok) return sendJson(res, 429, { error: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.' });
 
@@ -569,14 +597,31 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
       const deep = modelProfile.key === 'fathic';
       const maxSteps = job.studio === 'online' ? (deep ? FATHIC_STUDIO_STEPS : STUDIO_MAX_STEPS) : (deep ? FATHIC_STEPS : MAX_STEPS);
       for (let step = 0; step < maxSteps; step++) {
-        const stream = await openStream({ systemInstruction, contents, tools }, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
+        const requestBody = { systemInstruction, contents, tools };
+        const beforeUsage = usageSnapshot(user.id, Boolean(isPremium(user)));
+        if (!beforeUsage.premium && beforeUsage.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(beforeUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
+        const promptEstimate = estimateTokens(requestBody);
+        const stream = await openStream(requestBody, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
         const got = [];
+        let reportedUsage = 0;
         for await (const chunk of sse(stream)) {
+          const meta = chunk.usageMetadata || chunk.usage || {};
+          const total = Number(meta.totalTokenCount || meta.total_tokens || 0);
+          const input = Number(meta.promptTokenCount || meta.prompt_tokens || 0);
+          const output = Number(meta.candidatesTokenCount || meta.completion_tokens || 0);
+          reportedUsage = Math.max(reportedUsage, total || (input + output));
           for (const part of chunk.candidates?.[0]?.content?.parts || []) {
             got.push(part); // preserva thoughtSignature para chamadas de ferramentas
             if (part.text && !part.thought) { reply.text += part.text; send({ t: 'text', v: part.text }); }
           }
         }
+        const outputEstimate = estimateTokens(got.filter((p) => p.text && !p.thought).map((p) => p.text).join(''));
+        if (!isPremium(user)) {
+          const snapshot = usageSnapshot(user.id, false);
+          if (snapshot.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(snapshot.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
+          chargeUsage(user.id, Math.min(reportedUsage || (promptEstimate + outputEstimate), snapshot.remaining));
+        }
+        send({ t: 'usage', usage: usageSnapshot(user.id, Boolean(isPremium(user))) });
         const calls = got.filter((p) => p.functionCall);
         if (!calls.length) break;
         contents.push({ role: 'model', parts: got });
@@ -642,7 +687,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);
       if (pathname === '/api/ai/writer' && m === 'POST') return writer(req, res, user);
-      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
+      if (pathname === '/api/ai/chats' && m === 'GET') return sendJson(res, 200, { ready: keys.length > 0 || !!zaiKey || (!!hfToken && !!hfModel), keys: keys.length, running: jobs.get(user.id)?.chatId || '', usage: usageSnapshot(user.id, Boolean(isPremium(user))), chats: readChats(user.id).map(({ id, title, updated }) => ({ id, title, updated })) });
       const act = pathname.match(/^\/api\/ai\/chats\/([a-f0-9]{16})\/(stream|stop|studio)$/);
       if (act && act[2] === 'stream' && m === 'GET') { const job = jobs.get(user.id); return job && job.chatId === act[1] ? follow(res, job) : sendJson(res, 404, { error: 'Nenhuma resposta em andamento.' }); }
       if (act && act[2] === 'studio' && m === 'POST') return studioReply(req, res, user.id, act[1]);
