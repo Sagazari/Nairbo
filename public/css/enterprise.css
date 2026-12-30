@@ -1,0 +1,19 @@
+/* Direção sóbria: papel quente, tinta, um só destaque terracota, títulos com serifa, cantos discretos. Carregado por último. */
+:root[data-theme="light"] { --bg: #faf9f5; --surface: #fffefb; --surface-2: #f3f1ea; --surface-3: #eae7de; --text: #191917; --text-2: #52514c; --text-3: #83817a; --line: rgba(25,25,23,.11); --line-strong: rgba(25,25,23,.2); --shadow: none; --orange: #bd5d3a; --orange-soft: rgba(189,93,58,.09); --menu-bg: #f0eee6; }
+:root[data-theme="dark"] { --bg: #191917; --surface: #20201e; --surface-2: #272724; --surface-3: #2f2f2b; --text: #f2f0e9; --text-2: #c2c0b7; --text-3: #94928a; --line: rgba(242,240,233,.11); --line-strong: rgba(242,240,233,.2); --shadow: none; --orange: #d4795a; --orange-soft: rgba(212,121,90,.13); --menu-bg: #141413; }
+body.app-body::before, body.app-body .bg-fx { display: none; }
+body.app-body .page h1, body.app-body .page h2, body.app-body .cs-mid h1, body.app-body .ai-hero h1 { font-family: "Serif Nb", Georgia, serif; font-weight: 500; letter-spacing: -.015em; }
+body.app-body .shortcut, body.app-body .metric-card, body.app-body .panel, body.app-body .card, body.app-body .nb-home-metric, body.app-body .start-card, body.app-body .setup-banner, body.app-body .room-card, body.app-body .cn-item, body.app-body .wl-news, body.app-body .wl-row, body.app-body .wl-empty, body.app-body .wl-option { border-radius: 12px; box-shadow: none; backdrop-filter: none; }
+body.app-body .wl-cta, body.app-body .side-pill, body.app-body .btn { border-radius: 9px; }
+body.app-body .side-pill { min-height: 46px; height: 46px; }
+.wl-tools { grid-template-columns: 1fr !important; gap: 0 !important; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.wl-tool { display: flex !important; align-items: center; gap: 14px; padding: 14px 16px; border: 0 !important; border-radius: 0 !important; background: none !important; }
+.wl-tool + .wl-tool { border-top: 1px solid var(--line) !important; }
+.wl-tool > .icon { flex: none; width: 20px; height: 20px; color: var(--text-2); stroke-width: 1.6; }
+.wl-tool span { display: grid; flex: 1; padding: 0 !important; background: none !important; }
+.wl-tool b { font-weight: 550; font-size: 14.5px; }
+.wl-tool > .icon:last-child { width: 16px; height: 16px; color: var(--text-3); }
+@media (min-width: 900px) { .wl-tools { grid-template-columns: 1fr 1fr !important; } }
+.wl-news small { color: var(--orange); }
+.scup-mark { object-fit: contain; }
+body.app-body .cs-dock::before, body.app-body .ai-page .ai-dock::before, body.app-body .ai-page.ai-empty .ai-dock::before { display: none !important; }

@@ -15,6 +15,7 @@ const { sanitize, createDataStore } = require('./data');
 const { createFileStore } = require('./files');
 const { createVitrine } = require('./vitrine');
 const { createAI } = require('./ai');
+const { createDiscord } = require('./discord');
 const { createSocial } = require('./social');
 const { createGoogleVerifier } = require('./google-token');
 const { createAdminStore, SUPER_ADMIN_EMAIL } = require('./admin');
@@ -149,6 +150,7 @@ function createServer(cfg) {
   const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u), sendCallPush });
   const presenceCache = new Map();
   const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social, isAdmin: (u) => admin.isAdmin(u) });
+  const discord = createDiscord({ env: cfg.env, dataDir: cfg.dataDir, secret, complete: ai.complete });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
   const L = { login: createLimiter({ max: 8, windowMs: 15 * 60_000 }), loginIp: createLimiter({ max: 30, windowMs: 15 * 60_000 }), register: createLimiter({ max: 8, windowMs: 3_600_000 }), forgot: createLimiter({ max: 5, windowMs: 3_600_000 }), email: createLimiter({ max: 5, windowMs: 3_600_000 }), voice: createLimiter({ max: 20, windowMs: 60_000 }), speech: createLimiter({ max: 120, windowMs: 60_000 }), image: createLimiter({ max: 4, windowMs: 10 * 60_000 }), api: createLimiter({ max: 120, windowMs: 60_000 }), apiKey: createLimiter({ max: 60, windowMs: 60_000 }) };
@@ -466,6 +468,19 @@ function createServer(cfg) {
     if (pathname === '/api/auth/logout' && m === 'POST') { clearSession(req, res); return sendJson(res, 200, { ok: true }); }
 
     // Google: fluxo de código no servidor
+    // Ligar um servidor ao bot da Nairbo: só quem está logado neste navegador conclui.
+    if ((pathname === '/auth/discord' || pathname === '/auth/discord/callback') && m === 'GET') {
+      const me = currentUser(req, res);
+      const back = (note) => { res.writeHead(302, { Location: '/app#/discord/' + note, 'Cache-Control': 'no-store' }); res.end(); };
+      if (!me) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nairbo</title><p>Para ligar o Discord, <a href="/entrar">entre na sua conta Nairbo</a> neste navegador e depois toque em Conectar em Servidores Discord.</p>'); }
+      if (!discord.ready) return back('indisponivel');
+      const redirect = baseUrl(req) + '/auth/discord/callback';
+      if (pathname === '/auth/discord') { res.writeHead(302, { Location: discord.authorizeUrl(me.id, redirect), 'Cache-Control': 'no-store' }); return res.end(); }
+      const q = new URL(req.url, baseUrl(req)).searchParams;
+      try { await discord.link(me.id, { code: q.get('code'), state: q.get('state'), redirect }); return back('ligado'); }
+      catch (e) { log({ level: 'warn', event: 'discord_link_failed', message: String(e.message).slice(0, 120) }); return back('falhou'); }
+    }
+
     if (pathname === '/auth/google' && m === 'GET') {
       if (!googleOn) { res.writeHead(302, { Location: '/entrar?erro=google_off' }); return res.end(); }
       const nonce = newId(16);
@@ -700,7 +715,7 @@ function createServer(cfg) {
       if (age < 18) { user.underage = true; users.save(user); return sendJson(res, 403, { error: 'A Nairbo é para maiores de 18 anos.', code: 'underage' }); }
       user.adultAt = Date.now(); users.save(user); return sendJson(res, 200, { ok: true });
     }
-    if (pathname.startsWith('/api/ai/') && m !== 'GET' && !user.adultAt) return sendJson(res, 403, { error: 'Confirme a sua idade para usar a IA. Atualize o app se o pedido não aparecer.', code: 'age_required' });
+    if ((pathname.startsWith('/api/ai/') || pathname.startsWith('/api/discord/')) && m !== 'GET' && !user.adultAt) return sendJson(res, 403, { error: 'Confirme a sua idade para usar a IA. Atualize o app se o pedido não aparecer.', code: 'age_required' });
     if (pathname === '/api/stats' && m === 'GET') return admin.isAdmin(user) ? sendJson(res, 200, stats.summary(users.all())) : sendJson(res, 403, { error: 'Acesso restrito.' });
     if (pathname === '/api/me' && m === 'GET') return sendJson(res, 200, { user: { ...publicUser(user), ...admin.planInfo(user), verified: admin.isVerified(user), premium: admin.isPremium(user), admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) }, mail: mailer.enabled, google: googleOn, admin: admin.isAdmin(user), superAdmin: admin.isSuper(user) });
 
@@ -941,6 +956,7 @@ function createServer(cfg) {
     }
 
     if (pathname.startsWith('/api/ai/')) return ai.handle(req, res, pathname, m, user);
+    if (pathname.startsWith('/api/discord/')) return discord.handle(req, res, pathname, m, user);
 
     if (social.matches(pathname)) return social.handle(req, res, pathname, m, user, url);
 

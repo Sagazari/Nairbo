@@ -1,0 +1,31 @@
+.dc-page { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+.dc-head h1 { margin: 0 0 6px; }
+.dc-head p, .dc-note { margin: 0; color: var(--text-3); font-size: 13.5px; line-height: 1.55; }
+.dc-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; }
+.dc-tabs button { flex: 1; min-height: 36px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font: 500 13.5px inherit; cursor: pointer; }
+.dc-tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); }
+.dc-card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.dc-card header { display: flex; align-items: baseline; gap: 10px; }
+.dc-card h2 { margin: 0; font-size: 19px; }
+.dc-step { color: var(--text-3); font: 500 12px ui-monospace, monospace; }
+.dc-card .textarea { min-height: 96px; }
+.dc-card .input, .dc-card .textarea { width: 100%; }
+.dc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.dc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px; background: none; color: var(--text); font: 500 14px inherit; text-decoration: none; cursor: pointer; }
+.dc-btn.solid { background: var(--text); border-color: var(--text); color: var(--bg); }
+.dc-btn.quiet { border-color: transparent; color: var(--text-3); }
+.dc-btn:disabled { opacity: .5; cursor: wait; }
+.dc-label { margin: 4px 0 0; color: var(--text-3); font-size: 12px; }
+.dc-roles, .dc-cat ul, .dc-backups, .dc-log { margin: 0; padding: 0; list-style: none; }
+.dc-roles li, .dc-cat li { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 14px; }
+.dc-roles i { width: 8px; height: 8px; border-radius: 50%; }
+.dc-roles small, .dc-cat small { margin-left: auto; color: var(--text-3); font-size: 11.5px; }
+.dc-cat { border-top: 1px solid var(--line); padding-top: 10px; }
+.dc-cat b { font-size: 13px; }
+.dc-hash { width: 12px; color: var(--text-3); font-family: ui-monospace, monospace; }
+.dc-backups li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dc-backups small { display: block; color: var(--text-3); font-size: 12px; }
+.dc-progress:empty { display: none; }
+.dc-progress { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.dc-progress progress { width: 100%; height: 6px; accent-color: #c15f3c; }
+.dc-log { color: var(--text-3); font-size: 12.5px; }

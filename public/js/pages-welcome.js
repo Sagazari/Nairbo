@@ -38,14 +38,13 @@
   };
 
   const TOOLS = [
-    ['ia', 'Scup', 'Pergunte e crie', 'scup'], ['integracoes', 'Rustudio', 'Jogos com o Scup', 'rus'], ['salas', 'Salas', 'Equipe e chamadas', 'salas'],
-    ['lancamentos', 'Finanças', 'Entradas e saídas', 'fin'], ['imagens', 'Criar imagem', 'A partir de um texto', 'linhas'], ['tarefas', 'Rotina', 'Tarefas do dia', 'rot']
+    ['ia', 'Scup', 'Assistente para perguntas e criação', 'message-circle'], ['integracoes', 'Conectores', 'Rustudio e outros sistemas', 'plug'], ['discord', 'Servidores Discord', 'Estrutura montada por IA', 'network'],
+    ['salas', 'Salas', 'Equipe e chamadas', 'users'], ['lancamentos', 'Finanças', 'Entradas, saídas e contas', 'wallet'], ['tarefas', 'Tarefas', 'Prazos e prioridades', 'tasks']
   ];
   const tools = () => h('section', { class: 'wl-sec', 'aria-label': 'Ferramentas' },
     h('h2', { text: 'Ferramentas' }),
-    h('div', { class: 'wl-tools' }, TOOLS.map(([route, title, sub, art]) => h('a', { class: 'wl-tool rip-host', href: '#/' + route },
-      h('img', { src: '/assets/art/' + art + '.webp', alt: '', loading: 'lazy' }),
-      h('span', {}, h('b', { text: title }), h('small', { text: sub }))))));
+    h('div', { class: 'wl-tools' }, TOOLS.map(([route, title, sub, ic]) => h('a', { class: 'wl-tool rip-host', href: '#/' + route },
+      icon(ic), h('span', {}, h('b', { text: title }), h('small', { text: sub })), icon('chevron')))));
 
   function recent() {
     const list = h('div', { class: 'wl-recent' });
@@ -58,12 +57,11 @@
     return h('section', { class: 'wl-sec', 'aria-label': 'Recentes' }, h('h2', { text: 'Recentes' }), list);
   }
 
-  const NEWS_KEY = 'nb.news.lixeira';
+  const NEWS_KEY = 'nb.news.discord';
   function news() {
     try { if (localStorage.getItem(NEWS_KEY)) return null; } catch { /* sem armazenamento */ }
     const card = h('section', { class: 'wl-news', 'aria-label': 'Novidade' },
-      h('img', { src: '/assets/art/rus.webp', alt: '' }),
-      h('div', {}, h('small', { text: 'NOVIDADE' }), h('b', { text: 'Scup no Rustudio com lixeira' }), h('p', { text: 'O que ele apagar agora pode ser restaurado.' })),
+      h('div', {}, h('small', { text: 'NOVIDADE' }), h('b', { text: 'Servidores Discord' }), h('p', {}, 'Descreva e monte um servidor com um bot. ', h('a', { href: '#/discord', text: 'Abrir' }))),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fechar novidade', onclick: () => { try { localStorage.setItem(NEWS_KEY, '1'); } catch { /* ok */ } card.remove(); } }, icon('x')));
     return card;
   }

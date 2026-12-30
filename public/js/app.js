@@ -2,7 +2,7 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['growth', 'Marketing e presença', 'megaphone'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['growth', 'Marketing e presença', 'megaphone'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['discord', 'Servidores Discord', 'network'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
@@ -13,7 +13,7 @@
     const p = plan(), biz = p !== 'personal', ent = p === 'enterprise';
     return [
       { id: 'fin', title: 'Finanças', ico: 'wallet', items: F_('lancamentos', 'importar', 'carteiras', 'orcamentos', 'metas', 'contas', 'relatorios') },
-      { id: 'criar', title: 'Criar e explorar', ico: 'sparkles', items: F_('modelos', 'imagens', 'growth', 'ferramentas', 'bots') },
+      { id: 'criar', title: 'Criar e explorar', ico: 'sparkles', items: F_('discord', 'modelos', 'imagens', 'growth', 'ferramentas', 'bots') },
       { id: 'rot', title: 'Rotina', ico: 'tasks', items: F_('tarefas', 'notas', 'habitos', 'compras', 'foco') },
       biz && { id: 'educacao', title: 'Educação e membros', ico: 'graduation-cap', items: [mod('cursos', 'Cursos e produtos digitais', 'graduation-cap'), mod('alunos', 'Alunos e membros', 'users'), mod('turmas', 'Turmas e trilhas', 'layers'), mod('mentorias', 'Mentorias e sessões', 'calendar-check'), mod('eventos', 'Eventos e ingressos', 'ticket'), mod('certificados', 'Certificados', 'award')] },
       biz && { id: 'equipe', title: 'Equipe', ico: 'users', items: [mod('command', 'Nairbo Command', 'layout-dashboard'), mod('predict', 'Nairbo Predict', 'trending-up'), mod('sentinel', 'Nairbo Sentinel', 'shield-alert'), mod('capacity', 'Nairbo Capacity', 'gauge'), mod('intelligence', 'Nairbo Intelligence', 'brain-circuit'), mod('membros', 'Membros', 'users'), mod('departamentos', 'Departamentos', 'network'), mod('projetos', 'Projetos', 'briefcase'), mod('calendario', 'Calendário', 'calendar'), mod('aprovacoes', 'Aprovações', 'clipboard'), mod('auditoria', 'Auditoria', 'history')] },
@@ -32,7 +32,7 @@
 
   // App só do Scup (APK próprio): a mesma conta, só com a IA e o que ela usa.
   const SCUP = /\bScupApp\b/.test(navigator.userAgent);
-  const SCUP_PAGES = ['ia', 'integracoes', 'conectar', 'modelos', 'imagens', 'config', 'suporte', 'planos'];
+  const SCUP_PAGES = ['ia', 'discord', 'integracoes', 'conectar', 'modelos', 'imagens', 'config', 'suporte', 'planos'];
   if (SCUP) document.body.classList.add('scup-app');
   const route = () => { const raw = location.hash.replace(/^#\/?/, ''); const parts = raw.split('/'); let name = parts.shift() || 'home'; if (SCUP && !SCUP_PAGES.includes(name)) { name = 'ia'; parts.length = 0; } if (name === 'm' && parts[0] === 'api-keys') { name = 'api-keys'; parts.shift(); } const key = P[name] ? name : 'home'; return { key, param: parts.join('/') || '' }; };
   const go = (r) => { location.hash = '#/' + r; };
@@ -97,7 +97,7 @@
       folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))),
       END().map(main), themeItem));
     nav.replaceChildren(
-      h('div', { class: 'nav-block' }, SCUP ? [main(['integracoes', 'Conectores', 'plug']), main(['modelos', 'Modelos', 'layers']), main(['imagens', 'Criar imagem', 'camera']), main(['config', 'Configurações', 'settings']), themeItem] : [MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more]),
+      h('div', { class: 'nav-block' }, SCUP ? [main(['integracoes', 'Conectores', 'plug']), main(['modelos', 'Modelos', 'layers']), main(['imagens', 'Criar imagem', 'camera']), main(['discord', 'Discord', 'network']), main(['config', 'Configurações', 'settings']), themeItem] : [MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more]),
       history,
       h('button', { type: 'button', class: 'side-pill', onclick: newChat }, 'Nova conversa'),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');

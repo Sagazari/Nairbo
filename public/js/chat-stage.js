@@ -25,10 +25,10 @@
       if (cv.clientWidth !== w || cv.clientHeight !== h) { const d = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * d; cv.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); }
       g.clearRect(0, 0, w, h);
       const grad = g.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#2f6bff'); grad.addColorStop(0.45, '#7b55f0'); grad.addColorStop(0.75, '#ec5003'); grad.addColorStop(1, '#ffad33');
+      grad.addColorStop(0, '#8a877d'); grad.addColorStop(0.6, '#bd5d3a'); grad.addColorStop(1, '#8a877d');
       g.strokeStyle = grad; g.lineWidth = 1.2;
       for (let i = 0; i < 26; i++) {
-        g.globalAlpha = 0.12 + 0.45 * Math.sin((i / 25) * Math.PI);
+        g.globalAlpha = 0.05 + 0.2 * Math.sin((i / 25) * Math.PI);
         g.beginPath();
         for (let x = -10; x <= w + 10; x += 10) {
           const k = x / (w || 1);

@@ -1,2 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/scup_cat_icon" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="2000" android:viewportHeight="2000">
+    <group
+        android:scaleX="0.67"
+        android:scaleY="0.67"
+        android:pivotX="1000"
+        android:pivotY="1000">
+        <path android:fillColor="#F2F0E9" android:pathData="M1592,399 L1579,391 L1567,388 L1544,391 L1531,399 L384,1555 L374,1573 L372,1594 L377,1610 L387,1623 L413,1635 L428,1634 L446,1626 L1596,467 L1606,449 L1607,424 L1602,411 Z" />
+        <path android:fillColor="#F2F0E9" android:pathData="M1298,451 L1282,439 L1268,435 L1253,436 L1231,447 L414,1256 L406,1269 L403,1281 L406,1304 L414,1318 L424,1326 L444,1333 L464,1331 L482,1321 L1297,514 L1306,499 L1309,487 L1306,464 Z" />
+        <path android:fillColor="#F2F0E9" android:pathData="M1017,476 L997,463 L967,463 L949,473 L464,953 L454,969 L451,981 L454,1004 L462,1017 L473,1026 L492,1033 L511,1031 L529,1021 L1017,538 L1025,525 L1028,513 L1026,493 Z" />
+        <path android:fillColor="#F2F0E9" android:pathData="M1559,688 L1540,679 L1520,679 L1498,690 L688,1518 L678,1537 L678,1561 L692,1584 L710,1594 L733,1595 L756,1583 L1565,756 L1575,738 L1577,720 L1570,700 Z" />
+        <path android:fillColor="#F2F0E9" android:pathData="M1524,972 L1498,960 L1483,961 L1467,968 L1370,1065 L971,1475 L959,1501 L960,1516 L971,1538 L981,1546 L1001,1553 L1012,1553 L1031,1546 L1167,1410 L1528,1038 L1538,1020 L1539,1001 L1533,983 Z" />
+    </group>
+</vector>

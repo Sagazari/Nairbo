@@ -624,7 +624,20 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false })
     return true;
   }
 
+  // Texto curto e de uma vez só, para telas que não são o chat (ex.: estrutura de servidor).
+  async function complete(systemText, prompt) {
+    if (!keys.length && !zaiKey && !(hfToken && hfModel)) throw Object.assign(new Error('A IA ainda não foi ativada no servidor.'), { status: 503 });
+    const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), 90_000);
+    try {
+      const stream = await openStream({ systemInstruction: { parts: [{ text: systemText }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] }, abort.signal, () => {}, { key: 'moud', ...MODEL_PROFILES.moud });
+      let out = '';
+      for await (const chunk of sse(stream)) for (const part of chunk.candidates?.[0]?.content?.parts || []) if (part.text && !part.thought) out += part.text;
+      return out;
+    } finally { clearTimeout(timer); }
+  }
+
   return {
+    complete,
     removeAll(uid) { cancel(uid, '', true); try { require('node:fs').unlinkSync(chatFile(uid)); } catch { /* nada */ } },
     async handle(req, res, pathname, m, user) {
       if (pathname === '/api/ai/chat' && m === 'POST') return chat(req, res, user);

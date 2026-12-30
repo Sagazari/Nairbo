@@ -4,7 +4,7 @@
 
   // Mascote animado da Scup, compartilhado entre chat e voz.
   function spark(cls) {
-    return h('img', { class: 'scup-mark ' + (cls || ''), src: '/assets/scup-cat.svg', alt: 'Scup', draggable: 'false' });
+    return h('img', { class: 'scup-mark ' + (cls || ''), src: '/assets/mark.svg', alt: 'Scup', draggable: 'false' });
   }
 
   // ---------- Markdown seguro: só cria elementos, nunca interpreta HTML ----------
