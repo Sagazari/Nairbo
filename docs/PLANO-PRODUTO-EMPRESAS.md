@@ -185,6 +185,13 @@ Para cada provedor: OAuth ou autenticação segura, criptografia de tokens, refr
 - Política de retenção para dados de RH, financeiros e documentos.
 - Testes de segurança, dependências, abuso e carga.
 
+
+### Primeira camada implementada para educação e creators
+
+A primeira camada administrativa adiciona cadastros persistentes para cursos/produtos digitais, alunos/membros, turmas/trilhas, mentorias/sessões, eventos/ingressos e certificados. Esses registros ficam no armazenamento da conta e aparecem nos módulos de equipe/negócio.
+
+Limites explícitos desta entrega: ainda não existe portal de aluno autenticado, controle de acesso a aulas, streaming de vídeo, emissão criptográfica de certificados, check-in por QR, checkout de infoproduto, gestão de pagamento de alunos ou publicação de aplicativo white-label. Os cadastros não devem ser anunciados como uma plataforma de cursos completa até esses serviços serem implementados e testados.
+
 ## Benchmark competitivo: TheMembers
 
 A TheMembers posiciona-se como ecossistema para infoprodutores: área de membros white-label, aplicativo próprio, comunidade, checkout com múltiplos adquirentes, parcelamento, pagamentos internacionais, gestão de mentorias, ingressos, CRM, recuperação de vendas, hospedagem de vídeo, gamificação, copiloto de IA, upsell e suporte/implantação.
