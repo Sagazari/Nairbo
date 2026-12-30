@@ -88,7 +88,6 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
   const zaiKeys = [env.ZAI_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`ZAI_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const mistralKeys = [env.MISTRAL_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`MISTRAL_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
   const groqKeys = [env.GROQ_API_KEY, ...Array.from({ length: 6 }, (_, i) => env[`GROQ_API_KEY_${i + 2}`])].filter((key) => typeof key === 'string' && key.trim()).map((key) => key.trim());
-  const zaiKey = zaiKeys[0] || '';
   const hfToken = String(env.HF_TOKEN || '').trim();
   const hfModel = String(env.HF_MODEL || '').trim();
   const base = (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
@@ -475,7 +474,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
     const on = (key) => connectorPrefs[key] !== false;
     const attached = (Array.isArray(b.files) ? b.files : []).slice(0, 4).map((id) => files.get(user.id, String(id))).filter(Boolean);
     if (!text && !attached.length) return sendJson(res, 400, { error: 'Escreva uma mensagem.' });
-    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI ou Hugging Face no servidor.' });
+    if (!keys.length && !zaiKeys.length && !mistralKeys.length && !groqKeys.length && !(hfToken && hfModel)) return sendJson(res, 503, { error: 'A IA ainda não foi ativada: configure uma chave Gemini, Z.AI, Mistral, Groq ou Hugging Face no servidor.' });
     const premium = Boolean(isPremium(user));
     const currentUsage = usageSnapshot(user.id, premium);
     if (!premium && currentUsage.remaining <= 0) return sendJson(res, 429, { error: `Sua cota de ${FREE_TOKEN_LIMIT.toLocaleString('pt-BR')} tokens foi esgotada. A renovação será em ` + new Date(currentUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.', usage: currentUsage });
