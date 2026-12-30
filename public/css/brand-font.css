@@ -1,0 +1,20 @@
+/* Tipografia oficial da Nairbo — Ganmaire Medium. Arquivo local para não depender de fontes externas. */
+@font-face {
+  font-family: "Ganmaire";
+  src: url("/fonts/Ganmaire-Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --font: "Ganmaire", system-ui, sans-serif;
+  --font-head: "Ganmaire", system-ui, sans-serif;
+  --serif: "Ganmaire", system-ui, sans-serif;
+}
+/* Unifica setup, app, autenticação e componentes que ainda declaravam fontes editoriais. */
+*:not(code):not(pre):not(kbd):not(samp) {
+  font-family: "Ganmaire", system-ui, sans-serif !important;
+}
+code, pre, kbd, samp {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important;
+}
