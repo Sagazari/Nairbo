@@ -55,7 +55,12 @@
       tabs.replaceChildren(...categories.map(c=>h('button',{type:'button',class:'cn-filter'+(active===c?' active':''),text:c,onclick:()=>{active=c;draw();}})));
       tabs.hidden=searchWrap.hidden=mode==='manual';
       if(mode==='manual'){ list.replaceChildren(...window.ManualConnectors.list(brand)); return; }
-      list.replaceChildren(...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
+      list.replaceChildren(
+        h('aside',{class:'cn-setup-warning',role:'status'},
+          h('span',{class:'cn-setup-warning-icon'},icon('alert-triangle')),
+          h('div',{},h('b',{text:'Conectores normais ainda não estão funcionando'}),h('p',{text:'O catálogo é informativo. As integrações automáticas ainda precisam de implementação, credenciais OAuth e testes no servidor. Adicionar ou abrir um provedor aqui não conecta sua conta nem libera ações para o Scup.'}))
+        ),
+        ...matches.map(p=>h('a',{class:'cn-item',href:'#/conectar/'+p.id},
         brand(p),h('span',{class:'cn-item-main'},h('span',{class:'cn-item-title'},h('b',{text:p.name})),h('span',{class:'cn-item-desc',text:p.desc})),
         icon('chevron-right','cn-chevron')
       )));
@@ -82,9 +87,9 @@
       h('h3',{class:'cn-section-title',text:'Detalhes'}),
       h('div',{class:'cn-detail-table'},row('Autor',p.vendor,p.portal),row('Categorias',p.group),row('Login','Obrigatório'),row('URL do conector',p.url),row('Documentação','Abrir documentação',p.docs),row('Portal de desenvolvedor','Abrir portal oficial',p.portal)),
       h('section',{class:'cn-permissions'},h('h3',{text:'Permissões que podem ser solicitadas'}),h('ul',{},p.scopes.map(s=>h('li',{},icon('check'),h('span',{text:s}))))),
-      h('p',{class:'cn-honesty-note'},icon('shield-check'),' A conexão automática ainda depende da configuração OAuth e das credenciais seguras deste provedor na Nairbo. Esta tela não concede acesso por si só.')
+      h('p',{class:'cn-honesty-note cn-setup-warning-detail',role:'status'},icon('alert-triangle'),' Ainda não funciona dentro da Nairbo. A integração deste provedor não foi implementada no servidor; OAuth, armazenamento seguro de credenciais, permissões, leitura/escrita e testes ainda precisam ser configurados. Abrir o portal externo não conecta a conta nem habilita o Scup.')
     ));
-    root.append(h('div',{class:'cn-bottom-bar'},h('button',{class:'cn-connect-btn',type:'button',onclick:()=>window.open(p.portal,'_blank','noopener,noreferrer')},'Configurar conexão',icon('external-link'))));
+    root.append(h('div',{class:'cn-bottom-bar'},h('button',{class:'cn-connect-btn',type:'button',onclick:()=>window.open(p.portal,'_blank','noopener,noreferrer')},'Abrir portal oficial',icon('external-link'))));
     root.dataset.title='Detalhes · '+p.name;return root;
   };
 })();
