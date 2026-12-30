@@ -54,7 +54,7 @@ test('Discord: monta só o que falta e não apaga nada', async () => {
 });
 
 test('Discord: bot compartilhado só age em servidor ligado à conta', async () => {
-  const f = fake(); const service = make(f, { DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: 's', DISCORD_BOT_TOKEN: TOKEN });
+  const f = fake(); const service = make(f, { DISCORD_CLIENT_ID: '222222222222222222', DISCORD_CLIENT_SECRET: 's', DISCORD_BOT_TOKEN: TOKEN });
   const r = await run(service, { guildId: GUILD, structure });
   assert.equal(r.status, 403);
   assert.ok(!f.calls.some((c) => c.method === 'POST'));
