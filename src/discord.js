@@ -37,7 +37,12 @@ function normalize(raw) {
 
 function createDiscord({ env, dataDir, secret, complete, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const API = String(env.DISCORD_API_URL || 'https://discord.com/api/v10').replace(/\/$/, '');
-  const clientId = String(env.DISCORD_CLIENT_ID || '').trim(), clientSecret = String(env.DISCORD_CLIENT_SECRET || '').trim(), botToken = String(env.DISCORD_BOT_TOKEN || '').trim();
+  // Valores colados no painel costumam vir com aspas, espaços ou "Bot " na frente.
+  const clean = (v) => String(v || '').trim().replace(/^["']+|["']+$/g, '').replace(/^Bot\s+/i, '').trim();
+  const clientSecret = clean(env.DISCORD_CLIENT_SECRET), botToken = clean(env.DISCORD_BOT_TOKEN);
+  // O começo do token é o próprio ID do bot: se o CLIENT_ID vier errado (o Discord responde "formulário inválido"), usamos ele.
+  const fromToken = TOKEN.test(botToken) ? Buffer.from(botToken.split('.')[0], 'base64').toString() : '';
+  const clientId = [clean(env.DISCORD_CLIENT_ID), fromToken].find((v) => ID.test(v)) || '';
   const ready = Boolean(clientId && clientSecret && botToken);
   const dir = path.join(dataDir, 'discord'); ensureDir(dir);
   const file = (uid) => path.join(dir, `${String(uid).replace(/[^a-z0-9_-]/gi, '')}.json`);
@@ -158,7 +163,7 @@ function createDiscord({ env, dataDir, secret, complete, fetchImpl = fetch, slee
   async function handle(req, res, pathname, m, user) {
     const uid = user.id; const route = pathname.slice('/api/discord/'.length);
     try {
-      if (route === 'status' && m === 'GET') { const d = read(uid); return sendJson(res, 200, { nairboBot: ready, guilds: d.guilds.map(({ id, name }) => ({ id, name })), backups: d.backups, job: jobs.get(uid) || null }); }
+      if (route === 'status' && m === 'GET') { const d = read(uid); return sendJson(res, 200, { nairboBot: ready, clientId: ready ? clientId : '', guilds: d.guilds.map(({ id, name }) => ({ id, name })), backups: d.backups, job: jobs.get(uid) || null }); }
       if (m !== 'POST') return sendJson(res, 404, { error: 'Não encontrado.' });
       if (!limiter.take(uid).ok) return sendJson(res, 429, { error: 'Muitos pedidos em pouco tempo. Aguarde alguns minutos.' });
       const b = await readJson(req, res, 96 * 1024); if (!b) return;

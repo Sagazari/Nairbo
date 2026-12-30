@@ -70,3 +70,11 @@ test('Discord: estrutura da IA é filtrada e webhook só aceita o Discord', asyn
   assert.ok(!WEBHOOK.test('https://evil.com/api/webhooks/123456789012345678/' + 'a'.repeat(60)));
   assert.equal((await run(service, { url: 'http://127.0.0.1/x', content: 'oi' }, 'webhook')).status, 400);
 });
+
+test('Discord: CLIENT_ID errado é trocado pelo ID que está no token', () => {
+  const token = Buffer.from('111111111111111111').toString('base64') + '.abcdef.' + 'b'.repeat(30);
+  const service = make(fake(), { DISCORD_CLIENT_ID: 'segredo-colado-errado', DISCORD_CLIENT_SECRET: '"s"', DISCORD_BOT_TOKEN: `Bot ${token} ` });
+  const url = service.authorizeUrl('u1', 'https://x.test/auth/discord/callback');
+  assert.match(url, /client_id=111111111111111111&/);
+  assert.ok(!url.includes('segredo'));
+});

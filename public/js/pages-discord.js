@@ -29,7 +29,10 @@
       connection = card('1', 'Servidor',
         info.nairboBot ? note('Adicione o bot da Nairbo a um servidor que você administra. Crie o servidor vazio no Discord antes, se ainda não existir.') : note('O bot da Nairbo ainda não foi configurado neste site. Use a aba “Meu bot”.'),
         guilds.length ? select() : null,
-        info.nairboBot ? h('a', { class: 'dc-btn', href: '/auth/discord', target: '_blank', rel: 'noopener' }, 'Conectar um servidor') : null);
+        info.nairboBot ? h('a', { class: 'dc-btn', href: '/auth/discord', target: '_blank', rel: 'noopener' }, 'Conectar um servidor') : null,
+        info.nairboBot ? h('details', { class: 'dc-help' }, h('summary', { text: 'O Discord deu erro?' }),
+          note('No Discord Developer Portal, confira se o Application ID é ' + info.clientId + ' e se em OAuth2 › Redirects existe exatamente: ' + location.origin + '/auth/discord/callback'),
+          note('Se o erro aparecer dentro do app do Discord, abra o site da Nairbo no computador ou em uma aba anônima do navegador e conecte por lá.')) : null);
     } else if (state.mode === 'own') {
       const input = h('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder: 'Token do bot', 'aria-label': 'Token do bot' }); input.value = getToken();
       connection = card('1', 'Seu bot',

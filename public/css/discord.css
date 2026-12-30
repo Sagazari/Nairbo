@@ -29,3 +29,5 @@
 .dc-progress { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; }
 .dc-progress progress { width: 100%; height: 6px; accent-color: #c15f3c; }
 .dc-log { color: var(--text-3); font-size: 12.5px; }
+.dc-help summary { cursor: pointer; color: var(--text-3); font-size: 13px; }
+.dc-help p { margin-top: 8px; overflow-wrap: anywhere; user-select: text; }
