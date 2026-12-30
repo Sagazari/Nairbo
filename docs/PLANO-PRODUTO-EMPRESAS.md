@@ -185,6 +185,32 @@ Para cada provedor: OAuth ou autenticação segura, criptografia de tokens, refr
 - Política de retenção para dados de RH, financeiros e documentos.
 - Testes de segurança, dependências, abuso e carga.
 
+## Benchmark competitivo: TheMembers
+
+A TheMembers posiciona-se como ecossistema para infoprodutores: área de membros white-label, aplicativo próprio, comunidade, checkout com múltiplos adquirentes, parcelamento, pagamentos internacionais, gestão de mentorias, ingressos, CRM, recuperação de vendas, hospedagem de vídeo, gamificação, copiloto de IA, upsell e suporte/implantação.
+
+A Nairbo não deve tentar clonar esse produto. Deve oferecer uma camada empresarial mais ampla e, para competir nesse segmento, desenvolver um produto vertical de educação e creator economy conectado ao núcleo empresarial.
+
+### Lacunas para competir em educação digital
+
+- Área de membros white-label com cursos, módulos, aulas, trilhas, progresso e certificados.
+- Aplicativo do cliente com marca própria, notificações e consumo offline (depende de publicação e manutenção nas lojas).
+- Comunidade vinculada a cursos, turmas e eventos, com moderação e notificações.
+- Checkout com ofertas, order bump, upsell/downsell, cupons, parcelamento e recuperação de pagamentos; exige adquirentes contratados e homologados.
+- CRM de alunos e compradores ligado ao histórico de compra, acesso, suporte e renovação.
+- Mentorias com agenda, disponibilidade, reservas, tarefas e registro de sessões.
+- Eventos com lotes, capacidade, QR code e check-in.
+- Player de vídeo com proteção, transcodificação, streaming e controles de acesso; não simular hospedagem própria.
+- Gamificação com pontos, progresso, conquistas e ranking configurável.
+- Agentes Scup de vendas e suporte treinados no conteúdo autorizado, com métricas de resolução e conversão.
+- Migração assistida, onboarding, playbooks, modelos e suporte humano.
+
+### Diferenciação proposta
+
+A TheMembers concentra-se em vender e entregar conhecimento digital. A Nairbo deve conectar esse fluxo ao financeiro, contratos, equipe, folha assistida, compras, estoque, projetos, atendimento, indicadores e governança. Para creators e escolas, o mesmo cliente/aluno deve existir uma única vez e alimentar CRM, checkout, comunidade, suporte e relatórios.
+
+Nenhuma taxa, aprovação, economia, aumento de conversão ou resultado comercial deve ser anunciado sem medição própria e dados verificáveis.
+
 ## Plano de entrega sugerido
 
 ### Fase 0 — Fundamentos
