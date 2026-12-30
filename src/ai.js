@@ -601,6 +601,7 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
         const beforeUsage = usageSnapshot(user.id, Boolean(isPremium(user)));
         if (!beforeUsage.premium && beforeUsage.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(beforeUsage.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
         const promptEstimate = estimateTokens(requestBody);
+        if (!beforeUsage.premium) chargeUsage(user.id, Math.min(promptEstimate, beforeUsage.remaining));
         const stream = await openStream(requestBody, abort.signal, (reason) => send({ t: 'log', entry: { label: 'Trying another API key or model', detail: reason } }), modelProfile);
         const got = [];
         let reportedUsage = 0;
@@ -619,7 +620,9 @@ function createAI({ env, dataDir, store, files, social, isAdmin = () => false, i
         if (!isPremium(user)) {
           const snapshot = usageSnapshot(user.id, false);
           if (snapshot.remaining <= 0) throw new Error('Sua cota de 150.000 tokens foi esgotada. A renovação será em ' + new Date(snapshot.resetAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }) + '.');
-          chargeUsage(user.id, Math.min(reportedUsage || (promptEstimate + outputEstimate), snapshot.remaining));
+          const actualTotal = reportedUsage || (promptEstimate + outputEstimate);
+          const additional = Math.max(0, actualTotal - promptEstimate);
+          chargeUsage(user.id, Math.min(additional, snapshot.remaining));
         }
         send({ t: 'usage', usage: usageSnapshot(user.id, Boolean(isPremium(user))) });
         const calls = got.filter((p) => p.functionCall);
