@@ -323,7 +323,7 @@
       if (!usage) { quotaBar.hidden = true; return; }
       quotaBar.hidden = false;
       if (usage.premium) { quotaLabel.textContent = 'Uso de IA · Premium'; quotaTrack.hidden = true; return; }
-      const used = Math.max(0, Number(usage.used) || 0), limit = Math.max(1, Number(usage.limit) || 150000);
+      const used = Math.max(0, Number(usage.used) || 0), limit = Math.max(1, Number(usage.limit) || 500000);
       quotaLabel.textContent = new Intl.NumberFormat('pt-BR').format(used) + ' / ' + new Intl.NumberFormat('pt-BR').format(limit) + ' tokens';
       quotaFill.style.width = Math.min(100, used / limit * 100) + '%';
       quotaTrack.hidden = false;
