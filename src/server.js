@@ -149,7 +149,7 @@ function createServer(cfg) {
   const sendCallPush = createFirebaseCallPush(cfg.env, users);
   const social = createSocial({ dataDir: cfg.dataDir, users, files, store, mailer, env: cfg.env, isVerified: (u) => admin.isVerified(u), isPremium: (u) => admin.isPremium(u), sendCallPush });
   const presenceCache = new Map();
-  const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social, isAdmin: (u) => admin.isAdmin(u) });
+  const ai = createAI({ env: cfg.env, dataDir: cfg.dataDir, store, files, social, isAdmin: (u) => admin.isAdmin(u), isPremium: (u) => admin.isPremium(u) });
   const discord = createDiscord({ env: cfg.env, dataDir: cfg.dataDir, secret, complete: ai.complete });
   const googleOn = Boolean(cfg.google.id && cfg.google.secret);
   const verifyGoogle = createGoogleVerifier({ clientId: cfg.google.id, jwksUrl: cfg.google.jwksUrl });
