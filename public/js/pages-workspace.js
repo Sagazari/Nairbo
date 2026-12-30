@@ -10,6 +10,12 @@
 
   // ---------- Módulos de equipe e negócio ----------
   const MODULES = {
+    cursos: { type: 'curso', title: 'Cursos e produtos digitais', icon: 'graduation-cap', sub: 'Catálogo de cursos, programas e produtos educacionais.', one: 'curso', status: ['Rascunho','Publicado','Arquivado'], info: 'Descrição, conteúdo, instrutor e materiais', money: 'Preço' },
+    alunos: { type: 'aluno', title: 'Alunos e membros', icon: 'users', sub: 'Cadastro e acompanhamento administrativo de alunos.', one: 'aluno', status: ['Lead','Ativo','Inadimplente','Concluído','Cancelado'], info: 'E-mail, curso, origem e observações', date: 'Data de matrícula' },
+    turmas: { type: 'turma', title: 'Turmas e trilhas', icon: 'layers', sub: 'Organize turmas, grupos, calendário e responsáveis.', one: 'turma', status: ['Planejada','Inscrições abertas','Em andamento','Concluída','Cancelada'], info: 'Curso, instrutor, alunos e calendário', date: 'Início' },
+    mentorias: { type: 'mentoria', title: 'Mentorias e sessões', icon: 'calendar-check', sub: 'Acompanhamento administrativo de mentorias e encontros.', one: 'mentoria', status: ['Solicitada','Agendada','Realizada','Faltou','Cancelada'], info: 'Mentor, mentorado, pauta e link da sessão', date: 'Data da sessão' },
+    eventos: { type: 'evento_educacional', title: 'Eventos e ingressos', icon: 'ticket', sub: 'Planeje eventos, lotes, capacidade e check-in administrativo.', one: 'evento', status: ['Planejado','Vendas abertas','Esgotado','Realizado','Cancelado'], info: 'Local, lote, capacidade e instruções', money: 'Preço do ingresso', date: 'Data do evento' },
+    certificados: { type: 'certificado', title: 'Certificados', icon: 'award', sub: 'Controle de emissão e validação administrativa de certificados.', one: 'certificado', status: ['Preparação','Elegível','Emitido','Revogado'], info: 'Aluno, curso, carga horária e código de validação', date: 'Data de emissão' },
     membros: { type: 'membro', title: 'Equipe', icon: 'users', sub: 'Pessoas, cargos e situação.', one: 'membro', status: ['Ativo', 'Em férias', 'Inativo'], info: 'Cargo e contato', note: 'É um cadastro interno. Para convidar contas, abra uma sala e use Convidar.' },
     departamentos: { type: 'departamento', title: 'Departamentos', icon: 'network', sub: 'Áreas da organização e seus responsáveis.', one: 'departamento', info: 'Responsável e atribuições', money: 'Orçamento' },
     projetos: { type: 'projeto', title: 'Projetos', icon: 'briefcase', sub: 'Do planejamento à entrega.', one: 'projeto', status: ['Planejado', 'Em andamento', 'Pausado', 'Concluído'], info: 'Escopo', money: 'Orçamento', date: 'Prazo' },
@@ -53,7 +59,7 @@
     S.upsert('records', clean({ ...base, type: m.type, ...v })); return true;
   }
   P.m = (ctx) => {
-    const businessModules = new Set(['predict','command','sentinel','capacity','intelligence','auditoria','membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
+    const businessModules = new Set(['cursos','alunos','turmas','mentorias','eventos','certificados','predict','command','sentinel','capacity','intelligence','auditoria','membros','departamentos','projetos','aprovacoes','crm','fornecedores','estoque','automacoes','webhooks','agenda','contratos','chamados','compras','assinaturas','comissoes','campanhas','ativos','conhecimento','analises']);
     const enterpriseModules = new Set(['filiais','permissoes','politicas','seguranca','riscos','conformidade','portfolio','custos','fornecedoresScore']);
     const currentPlan = ['personal','business','enterprise'].includes(S.user?.plan) ? S.user.plan : 'personal';
     if (businessModules.has(ctx.param) && currentPlan === 'personal') return page('Recurso do Business','Este módulo faz parte do plano Business.',[],L.card('Desbloqueie a gestão empresarial',h('p',{class:'muted',text:'Tenha equipe, projetos, CRM, contratos, agenda, compras, atendimento e operação em um só lugar.'}),L.btn('Conhecer planos',{kind:'primary',onclick:()=>ctx.go('planos')})));
