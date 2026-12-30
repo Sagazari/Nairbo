@@ -1,11 +1,11 @@
 /* Nairbo: base visual. Laranja da marca, preto e branco, tema claro e escuro. */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+/* Fontes carregadas localmente em brand-font.css. */
 
 :root {
   --orange: #e34400; --orange-600: #c43b00; --orange-soft: rgba(227, 68, 0, .10);
   --ink: #0e0e0c; --paper: #f6f4ef;
-  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-head: "Manrope", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font: "Ganmaire", system-ui, sans-serif;
+  --font-head: "Ganmaire", system-ui, sans-serif;
   --r-sm: 10px; --r: 14px; --r-lg: 20px;
   --ease: cubic-bezier(.22, .61, .36, 1);
   --header-h: 64px;
