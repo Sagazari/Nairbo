@@ -117,3 +117,133 @@ main#main > section, main#main > .page { padding: 24px 28px 40px; }
   .search-pill span, .search-pill kbd { display: none; }
   .topbar { padding: 0 12px !important; }
 }
+
+/* ===== Rodada financeira: visual sóbrio de empresa, sem decoração ===== */
+:root {
+  --cs-bg: #f6f7f9;
+  --cs-side: #ffffff;
+  --cs-card: #ffffff;
+  --cs-ink: #0a0d12;
+  --cs-mut: #5b6472;
+  --cs-line: #e3e6eb;
+  --cs-hover: #f1f3f6;
+  --cs-active: #eef1f5;
+  --cs-pos: #067647;
+  --cs-neg: #b42318;
+}
+:root[data-theme="dark"] {
+  --cs-bg: #0b0d11;
+  --cs-side: #0f1217;
+  --cs-card: #13171e;
+  --cs-ink: #eef1f5;
+  --cs-mut: #98a2b3;
+  --cs-line: #232a35;
+  --cs-hover: #181d25;
+  --cs-active: #1d232d;
+  --cs-pos: #4ade80;
+  --cs-neg: #f87171;
+}
+
+body.app-body, .content { background: var(--cs-bg) !important; }
+.sidebar { background: var(--cs-side) !important; border-right: 1px solid var(--cs-line) !important; box-shadow: none !important; }
+.nav-link.active { background: var(--cs-active) !important; box-shadow: none !important; }
+.topbar { background: var(--cs-bg) !important; border-bottom: 1px solid var(--cs-line) !important; }
+
+/* Área de conteúdo com margens de verdade */
+.page, main#main > section, main#main > .page { max-width: 1200px; margin: 0 auto; padding: 28px 40px 72px !important; }
+
+/* Cabeçalho de página */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head h1 { font-size: 24px !important; font-weight: 600 !important; letter-spacing: -.02em; margin: 0; color: var(--cs-ink); }
+.page-head .muted { font-size: 14px; margin: 4px 0 0; color: var(--cs-mut); }
+.page-act { display: flex; gap: 8px; align-items: center; }
+
+/* Botões: tamanho único, cantos discretos */
+.btn { height: 36px !important; padding: 0 14px !important; border-radius: 8px !important; font-size: 14px !important; font-weight: 500 !important; box-shadow: none !important; }
+.btn:hover { transform: none !important; }
+.btn:active { transform: none !important; }
+
+/* Campos de formulário e filtros */
+.select, .input, select, input[type="search"], input[type="text"] {
+  height: 36px; border-radius: 8px !important; border: 1px solid var(--cs-line) !important;
+  background-color: var(--cs-card) !important; color: var(--cs-ink); font-size: 14px !important; box-shadow: none !important;
+}
+select {
+  -webkit-appearance: none; appearance: none; padding: 0 32px 0 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b6472' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 10px center !important;
+}
+.select:focus, .input:focus, select:focus, input:focus { outline: 2px solid color-mix(in srgb, var(--cs-ink) 18%, transparent); outline-offset: 0; border-color: var(--cs-ink) !important; }
+.filters { gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+
+/* Abas de seção: linha inferior, sem pílulas */
+.subnav, .tabs-row, .sec-tabs, .chips { gap: 20px !important; border-bottom: 1px solid var(--cs-line); margin-bottom: 20px; }
+.subnav button, .tabs-row button, .sec-tabs button, .chips button {
+  background: none !important; border: 0 !important; border-radius: 0 !important; padding: 10px 0 !important;
+  color: var(--cs-mut) !important; font-size: 14px; box-shadow: none !important; position: relative;
+}
+.subnav button[aria-selected="true"], .subnav button.active, .tabs-row button.active, .sec-tabs button.active, .chips button.active {
+  color: var(--cs-ink) !important; font-weight: 600;
+}
+.subnav button[aria-selected="true"]::after, .subnav button.active::after, .tabs-row button.active::after, .sec-tabs button.active::after, .chips button.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--cs-ink); border-radius: 2px;
+}
+
+/* Cards de resumo: números sóbrios, sem cor forte */
+.stat-grid { gap: 16px !important; margin-bottom: 20px; }
+.panel, .panel.stat, .panel.flush { background: var(--cs-card) !important; border: 1px solid var(--cs-line) !important; border-radius: 10px !important; box-shadow: none !important; }
+.panel.stat { padding: 18px 20px !important; }
+.panel.stat .muted, .panel.stat > span:first-child, .panel.stat small { font-size: 13px; color: var(--cs-mut); font-weight: 500; }
+.money { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.panel.stat .money { font-size: 26px; font-weight: 600; color: var(--cs-ink); margin-top: 8px; }
+.money.pos, .pos.money { color: var(--cs-pos) !important; }
+.money.neg, .neg.money { color: var(--cs-neg) !important; }
+
+/* Lista de lançamentos: linhas com filete, sem caixas */
+.rows .tx, .tx { border-bottom: 1px solid var(--cs-line); padding: 14px 4px !important; background: transparent !important; border-radius: 0 !important; }
+.rows .tx:last-child, .tx:last-child { border-bottom: 0; }
+.tx-ico { border-radius: 8px !important; background: var(--cs-hover) !important; color: var(--cs-mut) !important; }
+
+/* Estado vazio: texto e uma ação, sem ícone colorido */
+.empty-state .icon, .empty-state > div:first-child:not(h3):not(p) { background: var(--cs-hover) !important; color: var(--cs-mut) !important; border-radius: 12px; }
+.empty-state h3 { font-size: 18px !important; font-weight: 600 !important; }
+
+/* Mobile: sem margens mortas nos cantos */
+@media (max-width: 900px) {
+  .page, main#main > section, main#main > .page { padding: 20px 16px 56px !important; }
+  .stat-grid { grid-template-columns: 1fr !important; }
+}
+
+/* Correções da rodada financeira: abas e filtros */
+.subnav { border-bottom: 1px solid var(--cs-line) !important; gap: 20px !important; margin-bottom: 24px; padding: 0 !important; background: none !important; }
+.subnav-link {
+  background: none !important; border: 0 !important; border-radius: 0 !important; padding: 10px 0 !important;
+  color: var(--cs-mut) !important; font-size: 14px !important; box-shadow: none !important; position: relative; white-space: nowrap;
+}
+.subnav-link:hover { color: var(--cs-ink) !important; }
+.subnav-link[aria-current="page"], .subnav-link.active {
+  color: var(--cs-ink) !important; font-weight: 600;
+}
+.subnav-link[aria-current="page"]::after, .subnav-link.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--cs-ink); border-radius: 2px;
+}
+
+.filters select.select, .filters .select, .filters .input {
+  background: var(--cs-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b6472' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center !important;
+  -webkit-appearance: none; appearance: none; padding: 0 32px 0 12px; height: 36px; min-width: 160px;
+  border: 1px solid var(--cs-line) !important; border-radius: 8px !important; color: var(--cs-ink) !important; font-size: 14px !important;
+}
+.filters input.input, .filters input[type="search"], .filters .search-field {
+  background: var(--cs-card) !important; border: 1px solid var(--cs-line) !important; border-radius: 8px !important; padding: 0 12px; height: 36px; font-size: 14px; color: var(--cs-ink);
+}
+.filters .month-picker { height: 36px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* Filtros: vencer a regra de menu.css no escopo do app (body.app-body #main) */
+body.app-body #main .filters select.select,
+body.app-body #main .filters .select,
+body.app-body #main .filters .input {
+  background: var(--cs-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b6472' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center !important;
+  border: 1px solid var(--cs-line) !important; color: var(--cs-ink) !important;
+}
+body.app-body #main .filters input.input { background: var(--cs-card) !important; border: 1px solid var(--cs-line) !important; color: var(--cs-ink) !important; }
+body.app-body #main .subnav .subnav-link[aria-current="page"], body.app-body #main .subnav .subnav-link.active { background: transparent !important; }
