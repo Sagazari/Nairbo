@@ -1,0 +1,119 @@
+/* Console Nairbo: layout de painel com menu lateral agrupado, barra superior enxuta e telas vazias centralizadas. Carregada por último em app.html. */
+
+:root {
+  --cs-bg: #fbfaf8;
+  --cs-side: #f4f3ef;
+  --cs-card: #ffffff;
+  --cs-ink: #0b0b0d;
+  --cs-mut: #6b6b73;
+  --cs-line: rgba(11, 11, 13, .08);
+  --cs-hover: rgba(11, 11, 13, .05);
+  --cs-active: #ffffff;
+  --cs-or: #e8632b;
+}
+:root[data-theme="dark"] {
+  --cs-bg: #0b0b0d;
+  --cs-side: #101013;
+  --cs-card: #151519;
+  --cs-ink: #f5f4f1;
+  --cs-mut: #9a9aa3;
+  --cs-line: rgba(255, 255, 255, .08);
+  --cs-hover: rgba(255, 255, 255, .05);
+  --cs-active: #1d1d22;
+  --cs-or: #ff7a45;
+}
+
+body.app-body { background: var(--cs-bg) !important; color: var(--cs-ink); font-family: Geist, system-ui, sans-serif; }
+
+/* Menu lateral */
+.sidebar {
+  background: var(--cs-side) !important;
+  border-right: 1px solid var(--cs-line) !important;
+  padding: 14px 10px 12px !important;
+  display: flex; flex-direction: column;
+}
+.side-logo { padding: 6px 8px 14px !important; }
+.side-brand { font-weight: 600; letter-spacing: -.02em; color: var(--cs-ink); }
+.side-brand svg { stroke: var(--cs-or); }
+#nav { flex: 1; overflow-y: auto; }
+.nav-title, .nav-group > summary, .nav-block > p {
+  font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em !important;
+  text-transform: uppercase; color: var(--cs-mut) !important; padding: 16px 10px 6px !important; margin: 0 !important;
+}
+.nav-link {
+  display: flex; align-items: center; gap: 10px;
+  height: 34px; padding: 0 10px !important; border-radius: 8px;
+  font-size: 14px !important; color: var(--cs-ink) !important; font-weight: 450;
+  transition: background-color .15s, color .15s;
+}
+.nav-link .icon { width: 16px; height: 16px; color: var(--cs-mut); }
+.nav-link:hover { background: var(--cs-hover) !important; }
+.nav-link.active {
+  background: var(--cs-active) !important; font-weight: 600;
+  box-shadow: 0 0 0 1px var(--cs-line), 0 1px 2px rgba(0, 0, 0, .05);
+}
+.nav-link.active .icon { color: var(--cs-ink); }
+.side-foot { font-size: 11px !important; color: var(--cs-mut) !important; padding: 10px 8px 0 !important; }
+.nav-profile { border-top: 1px solid var(--cs-line); margin-top: 8px; padding-top: 10px; }
+
+/* Barra superior */
+.content { background: var(--cs-bg); }
+.topbar {
+  height: 56px; display: flex; align-items: center; gap: 12px;
+  padding: 0 20px !important;
+  background: var(--cs-bg) !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  position: sticky; top: 0; z-index: 20;
+}
+.page-title { font-size: 15px !important; font-weight: 600 !important; letter-spacing: -.01em; color: var(--cs-ink); }
+.search-pill {
+  height: 34px; border-radius: 10px !important;
+  background: var(--cs-card) !important; border: 1px solid var(--cs-line) !important;
+  color: var(--cs-mut) !important; font-size: 13px;
+  min-width: 240px; justify-content: space-between;
+  transition: border-color .2s, box-shadow .2s;
+}
+.search-pill:hover { border-color: color-mix(in srgb, var(--cs-ink) 25%, transparent) !important; }
+.search-pill kbd { border-radius: 6px; font-size: 11px; background: var(--cs-hover); color: var(--cs-mut); border: 1px solid var(--cs-line); }
+.top-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+/* Botões */
+.btn, button.primary, .primary-btn {
+  border-radius: 10px;
+  transition: transform .15s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, box-shadow .2s;
+}
+.btn:active, button.primary:active, .primary-btn:active { transform: scale(.97); }
+.btn-primary, .btn.dk, button.primary, .primary-btn {
+  background: var(--cs-ink) !important; color: var(--cs-bg) !important;
+  border: 1px solid var(--cs-ink) !important; box-shadow: none;
+}
+.btn-primary:hover, .btn.dk:hover, button.primary:hover, .primary-btn:hover {
+  background: color-mix(in srgb, var(--cs-ink) 85%, transparent) !important; color: var(--cs-bg) !important;
+}
+.btn-ghost, .btn.gh {
+  background: var(--cs-card) !important; color: var(--cs-ink) !important; border: 1px solid var(--cs-line) !important;
+}
+
+/* Telas vazias: centralizadas, com uma ação principal */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 10px; min-height: 52vh; padding: 48px 24px;
+}
+.empty-state h3 { font-size: 22px !important; font-weight: 600 !important; letter-spacing: -.02em; color: var(--cs-ink); margin: 0; }
+.empty-state p { color: var(--cs-mut); max-width: 420px; margin: 0; font-size: 14px; }
+.empty-state .btn { margin-top: 10px; }
+
+/* Cartões e listas de conteúdo */
+.card, .panel, .tile, .list-card, .table-wrap {
+  background: var(--cs-card) !important; border: 1px solid var(--cs-line) !important;
+  border-radius: 14px !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .03) !important;
+}
+main#main { padding: 0 !important; }
+main#main > section, main#main > .page { padding: 24px 28px 40px; }
+
+/* Celular */
+@media (max-width: 900px) {
+  .search-pill { min-width: 0; }
+  .search-pill span, .search-pill kbd { display: none; }
+  .topbar { padding: 0 12px !important; }
+}
