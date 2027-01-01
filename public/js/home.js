@@ -1,4 +1,4 @@
-/* Página inicial: vitrine do produto, menu, contato e tema de Natal. */
+/* Página inicial: vitrine do produto, menu e contato. */
 (function () {
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,16 +44,6 @@
   });
   new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; bar.classList.toggle('auto', auto && onScreen); }, { threshold: 0.3 }).observe($('#scene'));
   bar.addEventListener('animationend', () => { if (auto && onScreen) show((current + 1) % tabs.length); });
-
-  // Natal: de 1º de dezembro até o Dia de Reis (6 de janeiro).
-  const now = new Date();
-  if (now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6)) {
-    const colors = ['#ff3b30', '#ffcc00', '#34c759', '#2f9bff', '#ff7a1a'];
-    const box = $('#natal');
-    const hang = () => box.replaceChildren(...Array.from({ length: Math.ceil(innerWidth / 48) }, (_, i) => { const b = document.createElement('span'); b.style.setProperty('--c', colors[i % colors.length]); b.style.setProperty('--d', -(i % 3) * 0.53 + 's'); return b; }));
-    hang(); addEventListener('resize', hang);
-    box.hidden = false; $('#selo').textContent = 'Feliz Natal'; document.body.classList.add('has-natal');
-  }
 
   // Blocos aparecem ao rolar.
   const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.15 });
