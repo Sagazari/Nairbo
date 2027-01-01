@@ -26,7 +26,7 @@ const { createStats } = require('./stats');
 const { verifyKiwifySignature, planFromCheckout, eventKind } = require('./kiwify');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const PAGES = { '/financas': 'financas.html', '/gestao-empresarial': 'gestao-empresarial.html', '/inteligencia-artificial': 'inteligencia-artificial.html', '/precos': 'precos.html', '/avaliacoes': 'avaliacoes.html',  '/': 'index.html', '/sobre': 'sobre.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html', '/banido': 'banido.html' };
+const PAGES = { '/financas': 'financas.html', '/gestao-empresarial': 'gestao-empresarial.html', '/inteligencia-artificial': 'inteligencia-artificial.html', '/precos': 'precos.html', '/avaliacoes': 'avaliacoes.html',  '/': 'index.html', '/sobre': 'sobre.html', '/contato': 'contato.html', '/apresentacao': 'apresentacao.html', '/produtos': 'produtos.html', '/produtos/nairbo': 'produtos/nairbo.html', '/produtos/siart-ai': 'produtos/siart-ai.html', '/entrar': 'entrar.html', '/app': 'app.html', '/termos': 'termos.html', '/privacidade': 'privacidade.html', '/cookies': 'cookies.html', '/docs': 'docs.html', '/banido': 'banido.html' };
 
 function loadConfig(env = process.env) {
   return {
