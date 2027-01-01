@@ -1,0 +1,152 @@
+/* Nairbo v4: visual atualizado das páginas públicas. Carregada por último, sobrescreve home.css e afins. */
+
+:root {
+  --v4-ink: #0b0b0d;
+  --v4-bg: #fbfaf8;
+  --v4-card: #ffffff;
+  --v4-mut: #5f5f66;
+  --v4-line: rgba(11, 11, 13, .09);
+  --v4-or: #e8632b;
+  --v4-or-soft: #ffd9c4;
+  --v4-shadow: 0 1px 2px rgba(11, 11, 13, .04), 0 18px 40px -22px rgba(11, 11, 13, .22);
+  --v4-radius: 20px;
+}
+:root[data-theme="dark"] {
+  --v4-ink: #f5f4f1;
+  --v4-bg: #0b0b0d;
+  --v4-card: #141418;
+  --v4-mut: #a3a3ad;
+  --v4-line: rgba(255, 255, 255, .09);
+  --v4-or-soft: #3a1d0f;
+  --v4-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 22px 50px -24px rgba(0, 0, 0, .7);
+}
+
+body {
+  background: var(--v4-bg);
+  color: var(--v4-ink);
+  font: 400 16px/1.6 Geist, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cabeçalho fixo com vidro */
+.top {
+  position: sticky; top: 0; z-index: 50;
+  background: color-mix(in srgb, var(--v4-bg) 78%, transparent) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--v4-line);
+}
+.top .wrap { height: 64px; }
+.top .links a { font-size: 14px; color: var(--v4-mut); transition: color .2s; }
+.top .links a:hover { color: var(--v4-ink); }
+
+/* Títulos */
+h1, h2, h3 { letter-spacing: -.04em; }
+h1 { font-size: clamp(44px, 8vw, 84px) !important; line-height: 1.02 !important; font-weight: 600 !important; }
+h2 { font-size: clamp(30px, 4.6vw, 52px) !important; }
+
+/* Hero com fundo em gradiente suave, sem imagem */
+.hero {
+  position: relative;
+  padding-top: clamp(56px, 10vw, 120px) !important;
+  padding-bottom: clamp(48px, 7vw, 88px) !important;
+  text-align: center;
+  isolation: isolate;
+}
+.hero::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: -120px;
+  width: min(1100px, 140vw); height: 620px; transform: translateX(-50%);
+  background:
+    radial-gradient(closest-side at 30% 40%, rgba(232, 99, 43, .38), transparent 70%),
+    radial-gradient(closest-side at 70% 30%, rgba(255, 190, 140, .42), transparent 72%),
+    radial-gradient(closest-side at 55% 70%, rgba(120, 90, 255, .18), transparent 72%);
+  filter: blur(40px);
+  animation: v4-drift 14s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .hero::before {
+  background:
+    radial-gradient(closest-side at 30% 40%, rgba(232, 99, 43, .3), transparent 70%),
+    radial-gradient(closest-side at 70% 30%, rgba(255, 140, 90, .22), transparent 72%),
+    radial-gradient(closest-side at 55% 70%, rgba(120, 90, 255, .16), transparent 72%);
+}
+@keyframes v4-drift {
+  from { transform: translateX(-52%) translateY(0) scale(1); }
+  to   { transform: translateX(-48%) translateY(24px) scale(1.06); }
+}
+.hero .sub { max-width: 620px; margin: 22px auto 0; font-size: clamp(17px, 2vw, 20px); color: var(--v4-mut); }
+.hero .acts { justify-content: center; margin-top: 34px; gap: 12px; }
+
+/* Selo do topo */
+.news-pill {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 14px 6px 6px; border-radius: 999px;
+  background: var(--v4-card); border: 1px solid var(--v4-line);
+  box-shadow: var(--v4-shadow); font-size: 14px; color: var(--v4-ink);
+  transition: transform .2s, box-shadow .2s;
+}
+.news-pill:hover { transform: translateY(-1px); }
+.news-pill b {
+  padding: 3px 9px; border-radius: 999px; background: var(--v4-or); color: #fff; font-weight: 600; font-size: 12px;
+}
+.news-pill .i { width: 16px; height: 16px; color: var(--v4-mut); }
+
+/* Botões */
+.btn {
+  height: 46px; padding: 0 22px; border-radius: 999px;
+  font: 500 15px Geist, system-ui, sans-serif;
+  transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, box-shadow .25s, color .2s, border-color .2s;
+}
+.btn.lg { height: 52px; padding: 0 28px; font-size: 16px; }
+.btn.sm { height: 38px; padding: 0 16px; font-size: 14px; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: scale(.97); }
+.btn.dk {
+  background: var(--v4-ink); color: var(--v4-bg); border-color: var(--v4-ink);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--v4-ink) 70%, transparent);
+}
+.btn.dk:hover { box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--v4-or) 70%, transparent); background: var(--v4-or); border-color: var(--v4-or); color: #fff; }
+.btn.gh {
+  background: color-mix(in srgb, var(--v4-card) 80%, transparent); color: var(--v4-ink);
+  border: 1px solid var(--v4-line);
+}
+.btn.gh:hover { border-color: var(--v4-ink); }
+
+/* Seções e cards */
+.sec, .show, .plans, .cards { padding-block: clamp(64px, 9vw, 112px) !important; }
+.card, .mcard, .feat, .plan, .step, .panel, .price, .ph {
+  background: var(--v4-card) !important;
+  border: 1px solid var(--v4-line) !important;
+  border-radius: var(--v4-radius) !important;
+  box-shadow: var(--v4-shadow);
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, border-color .3s;
+}
+.card:hover, .mcard:hover, .feat:hover, .plan:hover, .step:hover, .price:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--v4-or) 35%, var(--v4-line)) !important;
+}
+.tabs button { border-radius: 999px; transition: background-color .2s, color .2s; }
+.tabs button[aria-selected="true"] { background: var(--v4-ink); color: var(--v4-bg); }
+
+/* Rodapé */
+.end { border-top: 1px solid var(--v4-line); padding-block: 56px 40px; background: var(--v4-bg); }
+.end .cols { gap: 32px; }
+.end .cols b { font-size: 13px; letter-spacing: .02em; color: var(--v4-ink); }
+.end .cols a { color: var(--v4-mut); transition: color .2s; }
+.end .cols a:hover { color: var(--v4-ink); }
+
+/* Páginas de texto (termos, privacidade, cookies, docs) */
+.doc, main.doc, .legal-page, .wrap.text { max-width: 760px; }
+
+/* Movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .hero::before { animation: none; }
+  .btn, .card, .mcard, .feat, .plan, .step, .price { transition: none; }
+}
+
+/* Celular */
+@media (max-width: 720px) {
+  .hero .acts { flex-direction: column; align-items: stretch; }
+  .hero .acts .btn { width: 100%; }
+  .top .links { display: none; }
+}
