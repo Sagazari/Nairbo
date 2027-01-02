@@ -51,7 +51,7 @@ O endpoint valida o HMAC-SHA1 do corpo bruto com o token do webhook antes de pro
 
 ## 4. Como a compra é vinculada à conta
 
-A liberação procura uma conta Nairbo pelo e-mail enviado no payload da compra. Antes de liberar vendas ao público, confirme que o fluxo de cadastro/login guarda o e-mail do comprador e que ele coincide com o e-mail usado no checkout. Se a compra chegar com e-mail sem conta correspondente, a Kiwify receberá uma resposta de erro e o plano não será ativado automaticamente.
+A liberação procura uma conta Nairbo pelo e-mail enviado no payload da compra. O cadastro com nome e senha não exige e-mail. Portanto, antes de comprar, o cliente precisa entrar na Nairbo, abrir Configurações, cadastrar e confirmar um e-mail. Depois, deve usar exatamente esse mesmo endereço no checkout da Kiwify. Se a compra chegar com e-mail sem conta correspondente, a Kiwify receberá uma resposta de erro e o plano não será ativado automaticamente.
 
 ## 5. Testar antes de divulgar
 
