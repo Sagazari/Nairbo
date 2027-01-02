@@ -32,7 +32,7 @@ a{color:inherit;text-decoration:none}
 .plan-card ul{display:grid;gap:12px;list-style:none;margin:22px 0 28px;padding:0;color:#55514c;font-size:12.5px}
 .plan-card li{position:relative;padding-left:18px}
 .plan-card li:before{content:"";position:absolute;left:0;top:.53em;width:6px;height:6px;border-radius:50%;background:#a7a29b}
-.plan-button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:auto;padding:13px 15px;border:0;border-radius:8px;background:#171717;color:#fff;font:600 13px inherit;cursor:pointer;transition:background .18s,transform .18s}
+.plan-button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:auto;padding:13px 15px;border:0;border-radius:8px;background:#171717;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .18s,transform .18s}
 .plan-button:hover{background:#383838;transform:translateY(-1px)}
 .plan-button:disabled{opacity:.6;cursor:wait;transform:none}
 .plan-button span,.setup-foot a span{font-size:16px}
