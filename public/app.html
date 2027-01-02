@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=brand20261225">
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/base.css?v=4.2.1">
-  <link rel="stylesheet" href="/css/app.css?v=3.2.4">
+  <link rel="stylesheet" href="/css/app.css?v=3.2.5">
   <link rel="stylesheet" href="/css/nova.css?v=3.3.2">
   <link rel="stylesheet" href="/css/interactive.css?v=3.0.0">
   <link rel="stylesheet" href="/css/studio.css?v=3.0.1">
@@ -47,14 +47,15 @@
   <link rel="stylesheet" href="/css/discord.css?v=1.1.0">
   <link rel="stylesheet" href="/css/enterprise.css?v=1.0.0">
   <link rel="stylesheet" href="/css/brand-font.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/console.css?v=1">
 </head>
-<body class="app-body">
+<body class="app-body cons">
   <div class="bg-fx" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="splash" aria-live="polite"><span id="splash-loader"></span></div>
   <a class="skip" href="#main">Pular para o conteúdo</a>
   <div class="shell">
     <aside class="sidebar" id="drawer" aria-label="Menu">
-      <div class="side-logo"><a class="side-brand" href="#/" aria-label="Nairbo, início"><svg viewBox="289 289 1418 1418" aria-hidden="true"><path d="M444 977L989 438"/><path d="M390 1315L1305 409"/><path d="M355 1654L1641 356"/><path d="M698 1610L1606 683"/><path d="M1016 1562L1564 1000"/></svg><span>Nairbo</span></a><button class="side-bell" id="side-bell" type="button" aria-label="Avisos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16v-5a6 6 0 10-12 0v5l-2 2h16z M10 21h4"/></svg></button></div>
+      <div class="side-logo"><button class="side-brand" id="troca" type="button" aria-haspopup="true" aria-expanded="false"><i><svg viewBox="289 289 1418 1418" aria-hidden="true"><path d="M444 977L989 438"/><path d="M390 1315L1305 409"/><path d="M355 1654L1641 356"/><path d="M698 1610L1606 683"/><path d="M1016 1562L1564 1000"/></svg></i><span>Nairbo</span><b aria-hidden="true"></b></button><button class="side-ico" id="side-search" type="button" aria-label="Buscar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3"/></svg></button><button class="side-bell" id="side-bell" type="button" aria-label="Avisos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16v-5a6 6 0 10-12 0v5l-2 2h16z M10 21h4"/></svg></button><div class="troca-menu" id="troca-menu" hidden></div></div>
       <nav id="nav" aria-label="Principal"></nav>
       <p class="side-foot">Não somos banco nem instituição financeira.</p>
     </aside>
@@ -62,7 +63,7 @@
     <div class="content">
       <header class="topbar">
         <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Abrir menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-        <h2 class="page-title" id="page-title">Nairbo</h2>
+        <h2 class="page-title" id="page-title">Nairbo</h2><p class="trilha" id="trilha"></p>
         <button class="search-pill" id="search-pill" type="button" aria-label="Buscar telas, salas e ações (Ctrl+K)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3"/></svg><span>Buscar na Nairbo</span><kbd>Ctrl K</kbd></button>
         <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
         <div class="top-actions" id="top-actions"></div>
@@ -109,7 +110,8 @@
   <script src="/js/pages-growth.js?v=1.0.0"></script>
   <script src="/js/pages-welcome.js?v=1.2.0"></script>
   <script src="/js/pages-discord.js?v=1.1.0"></script>
-  <script src="/js/app.js?v=7.4.0"></script>
+  <script src="/js/pages-comece.js?v=1"></script>
+  <script src="/js/app.js?v=8.0.0"></script>
   <script src="/js/microinteractions.js?v=1.0.0"></script>
   <script defer src="/js/experience-system.js?v=1.0.0"></script>
 </body>
