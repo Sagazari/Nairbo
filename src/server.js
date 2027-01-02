@@ -554,6 +554,20 @@ function createServer(cfg) {
       return sendJson(res, 200, { ok: true });
     }
 
+    // Links de checkout são públicos, mas sempre resolvidos a partir de variáveis confiáveis do servidor.
+    if (pathname === '/api/kiwify/checkout' && m === 'GET') {
+      const plan = url.searchParams.get('plan');
+      const keys = { personal: 'PLANO_PERSONAL', business: 'PLANO_BUSINESS', enterprise: 'PLANO_ENTERPRISE' };
+      if (!Object.hasOwn(keys, plan)) return sendJson(res, 400, { error: 'Plano inválido.' });
+      let checkout;
+      try { checkout = new URL(String(cfg.env[keys[plan]] || '').trim()); } catch { /* não configurado */ }
+      if (!checkout || checkout.protocol !== 'https:' || checkout.username || checkout.password ||
+          !(checkout.hostname === 'pay.kiwify.com.br' || checkout.hostname === 'kiwify.app')) {
+        return sendJson(res, 503, { error: 'Checkout ainda não configurado para este plano.' });
+      }
+      return sendJson(res, 200, { url: checkout.href });
+    }
+
     // ---------- com login ----------
     const user = currentUser(req, res);
     if (!user) { const ban = banFromSession(req); if (ban) return sendJson(res, 403, { error: 'Esta conta está suspensa.', code: 'account_banned', ban }); return sendJson(res, 401, { error: 'Entre na sua conta.', code: 'auth_required' }); }
@@ -651,20 +665,6 @@ function createServer(cfg) {
         } catch (error) { return sendJson(res, 504, { error:'O bot não respondeu a tempo. Verifique o serviço externo.', detail:String(error.message || '').slice(0,160) }); }
       }
     }
-    // Links de checkout configurados no servidor; nunca aceitar URLs do navegador.
-    if (pathname === '/api/kiwify/checkout' && m === 'GET') {
-      const plan = url.searchParams.get('plan');
-      const keys = { personal: 'PLANO_PERSONAL', business: 'PLANO_BUSINESS', enterprise: 'PLANO_ENTERPRISE' };
-      if (!Object.hasOwn(keys, plan)) return sendJson(res, 400, { error: 'Plano inválido.' });
-      let checkout;
-      try { checkout = new URL(String(cfg.env[keys[plan]] || '').trim()); } catch { /* não configurado */ }
-      if (!checkout || checkout.protocol !== 'https:' || checkout.username || checkout.password ||
-          !(checkout.hostname === 'pay.kiwify.com.br' || checkout.hostname === 'kiwify.app')) {
-        return sendJson(res, 503, { error: 'Checkout ainda não configurado para este plano.' });
-      }
-      return sendJson(res, 200, { url: checkout.href });
-    }
-
     // Chamadas LiveKit. Só membros da sala entram; a chave secreta nunca sai do servidor.
     const livekitEnv = () => ({ url: String(cfg.env.LIVEKIT_URL || '').trim(), key: String(cfg.env.LIVEKIT_API_KEY || '').trim(), secret: String(cfg.env.LIVEKIT_API_SECRET || '').trim() });
     if (pathname === '/api/calls/token' && m === 'POST') {
