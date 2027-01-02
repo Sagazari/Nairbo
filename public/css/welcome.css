@@ -41,3 +41,25 @@ body[data-page="boas-vindas"] .topbar, body[data-page="boas-vindas"] .tabbar, bo
 
 /* App só do Scup */
 body.scup-app .tabbar, body.scup-app .search-pill, body.scup-app .top-actions > :not(:last-child), body.scup-app .side-bell, body.scup-app .side-foot { display: none !important; }
+
+/* Onboarding: superfície clara e editorial, inspirada no painel de referência enviado. */
+body[data-page="boas-vindas"]{background:#fff!important;color:#171717!important}
+body[data-page="boas-vindas"] .shell,body[data-page="boas-vindas"] .content,body[data-page="boas-vindas"] #main{background:#fff!important}
+body[data-page="boas-vindas"] #main{min-height:100dvh;padding:28px clamp(20px,5vw,64px)!important}
+body[data-page="boas-vindas"] .welcome{max-width:760px;min-height:calc(100dvh - 56px);margin:0 auto;gap:0;color:#171717}
+body[data-page="boas-vindas"] .wl-top{align-items:center;margin-bottom:34px}
+body[data-page="boas-vindas"] .wl-link{color:#77736e;font-size:13px}
+body[data-page="boas-vindas"] .wl-link:hover{color:#171717}
+body[data-page="boas-vindas"] .wl-bar{max-width:180px;gap:5px;margin-bottom:36px}
+body[data-page="boas-vindas"] .wl-bar i{height:3px;background:#eceae7}
+body[data-page="boas-vindas"] .wl-bar i.on{background:#171717}
+body[data-page="boas-vindas"] .welcome h1{max-width:620px;margin:0 0 10px;font-size:clamp(30px,4vw,42px);font-weight:620;letter-spacing:-.055em;line-height:1.12}
+body[data-page="boas-vindas"] .welcome:before{content:"Nairbo  /  Configuração inicial";display:block;margin-bottom:34px;color:#99948e;font-size:12px;letter-spacing:.01em}
+body[data-page="boas-vindas"] .wl-options{max-width:650px;gap:0;margin-top:26px;border-top:1px solid #eceae7}
+body[data-page="boas-vindas"] .wl-option{min-height:70px;padding:0 12px;border:0;border-bottom:1px solid #eceae7;border-radius:0;background:#fff;color:#171717;animation:none}
+body[data-page="boas-vindas"] .wl-option:hover{background:#faf9f8}
+body[data-page="boas-vindas"] .wl-option b{font-size:14px;font-weight:550}
+body[data-page="boas-vindas"] .wl-option>.icon{color:#aaa49d}
+body[data-page="boas-vindas"] .wl-ico{width:34px;height:34px;border-radius:8px;background:#f3f2f0;color:#55514c}
+body[data-page="boas-vindas"] .wl-ico .icon{width:17px;height:17px}
+@media(max-width:600px){body[data-page="boas-vindas"] #main{padding:20px 18px!important}body[data-page="boas-vindas"] .welcome{min-height:calc(100dvh - 40px)}body[data-page="boas-vindas"] .wl-top{margin-bottom:26px}body[data-page="boas-vindas"] .wl-bar{margin-bottom:30px}body[data-page="boas-vindas"] .welcome:before{margin-bottom:28px}body[data-page="boas-vindas"] .wl-option{min-height:64px}}
