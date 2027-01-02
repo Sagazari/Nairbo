@@ -1,0 +1,68 @@
+/* Console da Nairbo: menu claro em seções, trilha no topo, telas vazias ilustradas. Carregado por último. */
+:root { --cons-menu: #f7f6f1; --cons-on: #ebeae3; --cons-line: #e6e4dc; --cons-mut: #8a867d; }
+:root[data-theme="dark"] { --cons-menu: #141412; --cons-on: #262622; --cons-line: #2a2a26; --cons-mut: #908c83; }
+:root:not([data-theme="dark"]) body.app-body.cons { --bg: #fbfaf7; --surface: #ffffff; --surface-2: #f5f4ef; --text: #1d1c1a; --line: #e6e4dc; --menu-bg: #f7f6f1; --menu-pill: #1d1c1a; --menu-pill-ink: #ffffff; }
+
+body.app-body.cons { background: var(--bg); }
+body.app-body.cons .bg-fx, body.app-body.cons .tabbar, body.app-body.cons .search-pill { display: none !important; }
+body.app-body.cons .sidebar { background: var(--cons-menu) !important; border-right: 1px solid var(--cons-line) !important; }
+body.app-body.cons .sidebar .side-logo { position: relative; gap: 4px; padding: 0 0 10px; }
+body.app-body.cons .side-brand { margin-right: auto; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 18px; cursor: pointer; }
+body.app-body.cons .side-brand:hover { background: var(--cons-on); }
+body.app-body.cons .side-brand i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #e4570f; }
+body.app-body.cons .side-brand i svg { width: 17px; height: 17px; stroke: #fff; stroke-width: 130; }
+body.app-body.cons .side-brand b { width: 7px; height: 7px; border: solid var(--cons-mut); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+body.app-body.cons .side-ico, body.app-body.cons .side-bell { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--cons-mut); cursor: pointer; }
+.troca-menu { position: absolute; z-index: 20; top: 46px; left: 0; right: 0; background: var(--surface); border: 1px solid var(--cons-line); border-radius: 12px; box-shadow: 0 18px 40px -16px rgba(0,0,0,.28); padding: 6px; display: grid; }
+.troca-menu[hidden] { display: none; }
+.troca-menu :is(a, button) { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
+.troca-menu :is(a:hover, button:hover, a.on) { background: var(--cons-on); }
+
+body.app-body.cons #nav { gap: 14px; }
+body.app-body.cons #nav .nav-block { display: flex; flex-direction: column; gap: 1px; padding: 0; border: 0; }
+body.app-body.cons #nav .nav-title { margin: 0 10px 4px; font-size: 12.5px; color: var(--cons-mut); text-transform: none; letter-spacing: 0; }
+body.app-body.cons #nav .nav-link { min-height: 36px; padding: 7px 10px; gap: 12px; border-radius: 8px !important; font-size: 14.5px; }
+body.app-body.cons #nav .nav-link .icon { width: 17px; height: 17px; }
+body.app-body.cons #nav .nav-link:hover, body.app-body.cons #nav .nav-link.active { background: var(--cons-on); }
+body.app-body.cons #nav .nav-sub { margin: 2px 0 2px 18px; padding-left: 10px; border-left: 1px solid var(--cons-line); }
+body.app-body.cons #nav .nav-sub .nav-link.active { box-shadow: inset 2px 0 0 #e4570f !important; }
+body.app-body.cons #nav .nav-sub .nav-link .icon { display: none; }
+body.app-body.cons #nav .nav-hist { padding: 0; }
+body.app-body.cons .cons-pe { position: sticky; bottom: -16px; margin: auto -4px 0; padding: 10px 4px 16px; background: var(--cons-menu); border-top: 1px solid var(--cons-line); }
+.cons-plano { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--surface); border: 1px solid var(--cons-line); border-radius: 10px; color: var(--text); text-decoration: none; font-size: 14.5px; }
+.cons-plano i { display: flex; } .cons-plano b { width: 9px; height: 16px; background: #ffad33; } .cons-plano b:nth-child(2) { background: #f0700f; } .cons-plano b:nth-child(3) { background: #c93b08; }
+
+body.app-body.cons .topbar { background: var(--bg) !important; }
+body.app-body.cons .topbar .menu-btn { border: 1px solid var(--cons-line) !important; border-radius: 10px !important; background: var(--surface) !important; }
+.trilha { display: flex; gap: 10px; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.trilha span { color: var(--cons-mut); } .trilha span::after { content: "/"; margin-left: 10px; } .trilha b { font-weight: 500; }
+
+body.app-body.cons #main .btn { border-radius: 8px !important; }
+body.app-body.cons #main :is(.panel, .card, .stat, .metric, .kpi, .setup-body) { border: 1px solid var(--cons-line) !important; border-radius: 12px !important; background: var(--surface) !important; }
+body.app-body.cons #main :is(.input, .select, textarea.input) { border: 1px solid var(--cons-line) !important; border-radius: 8px !important; background: var(--surface) !important; }
+body.app-body.cons #main .subnav > * { border-radius: 8px !important; }
+body.app-body.cons #main .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 40px 20px; border: 0 !important; background: transparent !important; }
+body.app-body.cons #main .empty::before { content: ""; width: 150px; height: 120px; background: url(/assets/obj/vazio.webp) center / contain no-repeat; }
+
+body.app-body.cons .comece { max-width: 760px; }
+body.app-body.cons .comece h1 { font-size: clamp(34px, 7vw, 52px); line-height: 1.08; margin-bottom: 14px; }
+.comece-sub { color: var(--cons-mut); max-width: 30em; margin-bottom: 20px; font-size: 16px; }
+body.app-body.cons .comece h2 { margin-top: 40px; font-size: 20px; }
+.comece-dica { color: var(--cons-mut); margin-bottom: 18px; }
+.blocos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.bloco { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bloco-arte { align-self: stretch; height: 190px; display: grid; place-items: center; background: var(--surface-2); border-radius: 12px; margin-bottom: 6px; }
+.bloco-arte img { max-width: 62%; max-height: 74%; }
+.bloco p { color: var(--cons-mut); margin-bottom: 6px; }
+
+@media (min-width: 901px) { body.app-body.cons .sidebar { width: 268px; } }
+@media (max-width: 900px) {
+  body.app-body.cons { background: var(--cons-menu); }
+  body.app-body.cons .content { background: var(--bg); }
+  body.app-body.cons.drawer-open .content { border-radius: 0; box-shadow: -1px 0 0 var(--cons-line); opacity: .55; }
+}
+body.app-body.cons #nav .nav-title { font-family: inherit !important; }
+body.app-body.cons #main .comece > .btn { align-self: flex-start; width: auto; justify-self: start; display: inline-flex; }
+body.app-body.cons #main .empty-state:not(.small) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+body.app-body.cons #main .empty-state:not(.small) .empty-ico { width: 160px; height: 130px; border-radius: 0; background: url(/assets/obj/vazio.webp) center / contain no-repeat; }
+body.app-body.cons #main .empty-state:not(.small) .empty-ico .icon { display: none; }

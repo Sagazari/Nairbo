@@ -35,7 +35,7 @@ h1 { font-size: clamp(46px, 12.5vw, 92px); line-height: 1; letter-spacing: -.015
 .sub { margin: 20px 0 28px; font-size: clamp(18px, 2.4vw, 22px); max-width: 24em; }
 .preco { margin-top: 14px; font-size: 15px; }
 .tela { margin-top: 52px; }
-.tela img { width: 100%; max-width: 340px; margin-inline: auto; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 40px 80px -30px rgba(60, 24, 6, .45); }
+.tela picture img { width: 100%; max-width: 340px; margin-inline: auto; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 40px 80px -30px rgba(60, 24, 6, .45); }
 .tela figcaption { font-size: 13px; color: var(--mut); text-align: center; margin-top: 14px; }
 
 .sec { padding-top: 104px; }
@@ -83,7 +83,7 @@ footer p { color: var(--mut); }
 @media (min-width: 701px) {
   .btn { display: inline-flex; }
   .drawer .btn { display: flex; }
-  .tela img { max-width: 100%; border-radius: 14px; }
+  .tela picture img { max-width: 100%; border-radius: 14px; }
   .linhas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
   .planos a { grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 24px; } .planos b { text-align: right; }
   footer nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
@@ -105,3 +105,26 @@ summary { list-style: none; display: flex; justify-content: space-between; gap: 
 summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; color: var(--cor); font-size: 22px; line-height: 1; }
 details[open] summary::after { transform: rotate(45deg); }
+
+/* Objetos abstratos em 3D, renderizados para a Nairbo. */
+.obj { pointer-events: none; user-select: none; animation: boia 7s ease-in-out infinite alternate; filter: drop-shadow(0 24px 24px rgba(60, 24, 6, .22)); }
+@keyframes boia { from { translate: 0 -10px; rotate: -4deg; } to { translate: 0 12px; rotate: 5deg; } }
+.o-anel { position: absolute; z-index: -1; right: -34px; top: -18px; width: 124px; }
+.tela { position: relative; }
+.o-esfera, .o-capsula { position: absolute; z-index: 1; }
+.o-esfera { width: 82px; left: -18px; top: 34%; animation-delay: -2s; }
+.o-capsula { width: 92px; right: -20px; top: -38px; animation-delay: -4s; }
+.o-moedas, .o-blocos, .o-preco { display: block; width: 150px; margin: 0 0 28px; }
+.o-preco { width: 100px; }
+.conversa { position: relative; }
+.o-no { width: 130px; align-self: center; margin-bottom: 8px; animation-delay: -3s; }
+@media (min-width: 901px) {
+  .o-anel { right: 7%; top: 90px; width: 250px; }
+  .o-esfera { width: 150px; left: -76px; } .o-capsula { width: 170px; right: -70px; top: -80px; }
+  .sec { position: relative; }
+  .o-moedas, .o-blocos, .o-preco { position: absolute; right: 0; top: 130px; width: 250px; }
+  .o-preco { width: 150px; right: 40px; }
+  .o-no { position: absolute; width: 150px; right: -20px; top: -185px; }
+}
+@media (prefers-reduced-motion: reduce) { .obj { animation: none; } }
+html { overflow-x: clip; }

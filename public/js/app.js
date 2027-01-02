@@ -2,11 +2,11 @@
 (function () {
   const { h, icon, loader, hideSplash } = UI; const F = NB; const S = window.Store; const P = window.Pages;
   const mod = (k, t, ic) => ['m/' + k, t, ic];
-  const FIXED = [['ia', 'Scup', 'spark'], ['growth', 'Marketing e presença', 'megaphone'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['discord', 'Servidores Discord', 'network'], ['', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
+  const FIXED = [['ia', 'Scup', 'spark'], ['growth', 'Marketing e presença', 'megaphone'], ['modelos', 'Modelos', 'layers'], ['imagens', 'Criar imagem', 'camera'], ['discord', 'Servidores Discord', 'network'], ['', 'Comece agora', 'home'], ['resumo', 'Resumo do mês', 'chart'], ['lancamentos', 'Lançamentos', 'list'], ['importar', 'Importar extrato', 'file'], ['carteiras', 'Carteiras', 'wallet'], ['orcamentos', 'Orçamentos', 'pie'], ['metas', 'Metas', 'target'], ['contas', 'Contas a pagar', 'calendar'], ['relatorios', 'Relatórios', 'chart'], ['tarefas', 'Tarefas', 'tasks'], ['notas', 'Notas', 'note'], ['habitos', 'Hábitos', 'habit'], ['compras', 'Compras', 'cart'], ['foco', 'Foco', 'timer'], ['ferramentas', 'Ferramentas', 'tools'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['bots', 'Bots externos', 'bot'], ['suporte', 'Suporte', 'help'], ['planos', 'Planos', 'layers'], ['setup', 'Setup', 'flag'], ['config', 'Configurações', 'settings'], ['integracoes', 'Conectores', 'plug']];
   const F_ = (...ids) => ids.map((id) => FIXED.find((x) => x[0] === id));
   const plan = () => S.user && ['personal','business','enterprise'].includes(S.user.plan) ? S.user.plan : (S.user && S.user.plan === 'free' ? 'personal' : (S.data.prefs.plan || 'personal'));
   // Menu: atalhos principais sempre à vista, salas com ícone próprio e o resto em áreas recolhíveis.
-  const MAIN = () => F_('', 'ia', 'salas', 'mensagens', 'integracoes');
+  const MAIN = () => F_('', 'resumo', 'ia', 'salas', 'mensagens', 'integracoes');
   const MORE = () => [...F_('planos', 'suporte', 'setup'), ...(S.user && S.user.admin ? [['admin', 'Setup Admin', 'shield']] : [])];
   const END = () => [...F_('config')];
   function groups() {
@@ -43,7 +43,8 @@
     try { node = P[key](ctx); if (node && node.then) node = await node; } catch (e) { console.error(e); node = h('div', { class: 'page' }, h('div', { class: 'panel' }, h('h2', { text: 'Algo deu errado' }), h('p', { class: 'muted', text: 'Não consegui abrir esta tela. Tente de novo.' }))); }
     if (my !== seq) return;
     const item = allItems().find(([r]) => (r || 'home') === full) || allItems().find(([r]) => (r || 'home') === key);
-    const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title; document.title = (window.I18n ? window.I18n.t(title) : title) + ' | Nairbo';
+    const title = node.dataset.title || (item && item[1]) || 'Nairbo'; document.getElementById('page-title').textContent = title;
+    const area = (groups().find((x) => x.items.some(([r]) => r === key)) || {}).title; document.getElementById('trilha').replaceChildren(...(key === 'home' ? [] : [h('span', { text: area || 'Nairbo' }), h('b', { text: title })])); document.title = (window.I18n ? window.I18n.t(title) : title) + ' | Nairbo';
     try { const g = groups().find((x) => (x.id === 'fin' || x.id === 'rot' || x.id === 'vendas') && x.items.some(([r]) => r === key)); if (g && node.classList && node.classList.contains('page') && !node.querySelector(':scope > .subnav')) node.prepend(h('nav', { class: 'subnav', 'aria-label': g.title }, g.items.map(([r, t]) => h('a', { class: 'subnav-link' + (r === key ? ' on' : ''), href: '#/' + r, 'aria-current': r === key ? 'page' : null, text: t })))); } catch { /* sem subnav */ }
     const same = document.body.dataset.last === full; main.replaceChildren(node); if (!same) node.classList.add('enter'); document.body.dataset.page = key; document.body.classList.remove('pop-open'); buildNav(); window.scrollTo(0, same ? scroll : 0); document.body.dataset.last = full; if (!same) { closeDrawer(); main.focus({ preventScroll: true }); }
   }
@@ -96,12 +97,48 @@
       }),
       folder('mais', MORE().some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon('layers'), h('span', { class: 'grow', text: 'Conta e ajuda' }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, MORE().map((i) => link(i)))),
       END().map(main), themeItem));
+    if (!SCUP) { paintConsole(cur, main, rooms); paintTabs(cur); return; }
     nav.replaceChildren(
       h('div', { class: 'nav-block' }, SCUP ? [main(['integracoes', 'Conectores', 'plug']), main(['modelos', 'Modelos', 'layers']), main(['imagens', 'Criar imagem', 'camera']), main(['discord', 'Discord', 'network']), main(['config', 'Configurações', 'settings']), themeItem] : [MAIN().filter(([r]) => r === 'salas' || r === 'mensagens').map(main), main(['lancamentos', 'Finanças', 'wallet']), main(['integracoes', 'Conectores', 'plug']), more]),
       history,
       h('button', { type: 'button', class: 'side-pill', onclick: newChat }, 'Nova conversa'),
       S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Ver perfil' }))) : '');
     paintHistory();
+    paintTabs(cur);
+  }
+  // Menu no formato de console: seções com título, itens que abrem e rodapé com plano e conta.
+  function paintConsole(cur, main, rooms) {
+    const all = groups(), by = (id) => all.find((g) => g.id === id);
+    const item = (r, t, ic) => main(F_(r)[0] || [r, t, ic]);
+    const sub = (id, title, ico, items) => folder('c-' + id, items.some(([r]) => r === cur), h('summary', { class: 'nav-link' }, icon(ico), h('span', { class: 'grow', text: title }), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, items.map((i) => link(i))));
+    const sec = (title, ...kids) => h('div', { class: 'nav-block' }, title ? h('p', { class: 'nav-title', text: title }) : null, ...kids);
+    const sales = by('vendas'), extra = all.filter((g) => !['fin', 'criar', 'rot', 'vendas'].includes(g.id));
+    nav.replaceChildren(
+      sec('', item(''), item('resumo')),
+      sec('Dinheiro', item('lancamentos'), item('importar'), item('carteiras'), sub('plan', 'Planejamento', 'target', F_('orcamentos', 'metas', 'contas')), item('relatorios')),
+      sec('Criar', item('ia'), sub('estudio', 'Estúdio', 'camera', F_('imagens', 'modelos', 'growth')), sub('rotina', 'Rotina', 'tasks', by('rot').items), item('ferramentas'), sales ? sub('vendas', sales.title, sales.ico, sales.items) : null),
+      sec('Pessoas', folder('c-salas', cur.startsWith('sala'), h('summary', { class: 'nav-link' }, icon('users'), h('span', { class: 'grow', text: 'Salas' }), badge(R.invites.length), icon('chevron', 'turn')), h('div', { class: 'nav-sub' }, link(['salas', 'Todas as salas', 'users']), rooms, h('button', { type: 'button', class: 'nav-link', onclick: () => { closeDrawer(); R.create(go); } }, icon('plus'), h('span', { text: 'Nova sala' })))), item('mensagens')),
+      sec('Contexto', item('integracoes'), item('discord'), item('bots')),
+      extra.length ? sec('Empresa', extra.map((g) => sub(g.id, g.title, g.ico, g.items))) : '',
+      sec('', history),
+      h('div', { class: 'cons-pe' },
+        h('a', { class: 'cons-plano', href: '#/planos', onclick: closeDrawer }, icon('layers'), h('span', { class: 'grow', text: 'Ver planos' }), h('i', { 'aria-hidden': 'true' }, h('b'), h('b'), h('b'))),
+        S.user ? h('a', { class: 'nav-profile', href: '#/config/perfil', onclick: closeDrawer }, avatar(S.user, 'sm'), h('span', { class: 'grow' }, h('b', { text: S.user.name }), h('small', { class: 'muted', text: 'Minha conta' }))) : ''));
+    paintHistory();
+  }
+  // Seletor no topo do menu.
+  const troca = document.getElementById('troca'), trocaMenu = document.getElementById('troca-menu');
+  const setTroca = (open) => { trocaMenu.hidden = !open; troca.setAttribute('aria-expanded', String(open)); };
+  troca.addEventListener('click', (e) => {
+    e.stopPropagation(); if (!trocaMenu.hidden) { setTroca(false); return; }
+    const row = (t, ic, href, extraClass) => h('a', { class: extraClass || '', href, onclick: () => { setTroca(false); closeDrawer(); } }, icon(ic), h('span', { text: t }));
+    trocaMenu.replaceChildren(row('Nairbo', 'home', '#/', 'on'), row('Scup', 'spark', '#/ia'), row('Documentação e API', 'file', '/docs'), row('Configurações', 'settings', '#/config'), row('Suporte', 'help', '#/suporte'), row('Setup', 'flag', '#/setup'), S.user && S.user.admin ? row('Setup Admin', 'shield', '#/admin') : '',
+      h('button', { type: 'button', onclick: () => { setTroca(false); UI.setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); } }, icon('moon'), h('span', { text: 'Trocar tema' })));
+    setTroca(true);
+  });
+  document.addEventListener('click', () => setTroca(false));
+  document.getElementById('side-search').addEventListener('click', () => { closeDrawer(); palette(); });
+  function paintTabs(cur) {
     const tabs = [['', 'Início', 'home'], ['ia', 'IA', 'spark'], ['salas', 'Salas', 'users'], ['mensagens', 'Mensagens', 'messages'], ['lancamentos', 'Finanças', 'wallet']];
     tabbar.replaceChildren(...tabs.map(([r, t, ic]) => { const id = r || 'home'; const on = cur === id || cur.startsWith(id + '/') || (r === 'salas' && cur.startsWith('sala/')); return h('a', { class: 'tab rip-host', href: '#/' + r, 'aria-current': on ? 'page' : null }, h('span', { class: 'tab-ico' }, ic === 'spark' ? window.AI.spark('icon') : icon(ic), r === 'salas' ? badge(R.invites.length) : null), h('span', { text: t })); }));
   }
