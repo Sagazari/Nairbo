@@ -66,7 +66,7 @@ A liberação procura uma conta Nairbo pelo e-mail enviado no payload da compra.
 
 ## Observações importantes
 
-- O checkout só abre quando o respectivo link estiver configurado no Render.
+- O endpoint público de checkout só devolve links previamente configurados no Render e valida o domínio HTTPS antes de responder. A página também exige sessão ativa e e-mail confirmado antes de redirecionar o comprador.
 - O servidor não aceita uma URL de checkout enviada pelo navegador; ele usa apenas as variáveis configuradas.
 - O webhook atual exige que o e-mail do comprador já corresponda a uma conta Nairbo.
 - Não considere a integração pronta até validar compra aprovada, duplicidade de evento, reembolso, cancelamento, atraso e renovação.
